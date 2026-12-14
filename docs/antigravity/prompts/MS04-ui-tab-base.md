@@ -69,7 +69,9 @@ Tabs: "Base — đề bài" → `ui.tab_base.render(ctx)`; "Base + pin" → `ui.
    `InstanceError` is shown with `st.error` and the previous instance is kept.
 4. **Kết quả**: status badge (solved = green "Khả thi", infeasible = red "Vô nghiệm (đã chứng minh)",
    timeout = amber "Hết thời gian — chưa kết luận"), diagnosis message, stats (calls, backtracks,
-   solve time, leg-table time).
+   solve time, leg-table time). A `task_domain_empty` message has several lines (a header, then one
+   `- Task …` line per task); render it as Markdown (e.g. inside `st.error`) so the task lines show as
+   a list. Do not reword or parse the message.
 5. Map with each task's round trip (`draw_map` with routes from the plan, or the outward legs when the
    plan is infeasible), round-trip table (`round_trip_table`: Task, Đi, Về, Đi-về, Slot khả thi),
    timetable as a table (robot × slot like the brief's "Worked demonstration", "Idle" for idle rows)
@@ -90,7 +92,7 @@ Tabs: "Base — đề bài" → `ui.tab_base.render(ctx)`; "Base + pin" → `ui.
   import streamlit. Use the non-interactive `Agg` backend.
 - `tests/test_ui_smoke.py` with `streamlit.testing.v1.AppTest`:
   - `AppTest.from_file("app.py", default_timeout=60).run()` ⇒ no exception;
-  - click `base_step_base-3` ⇒ the page shows "Vô nghiệm" and mentions task A;
+  - click `base_step_base-3` ⇒ the page shows "Vô nghiệm" and mentions tasks A and D;
   - click `base_reset` ⇒ the page shows "Khả thi".
 
 ## 6. Out of scope

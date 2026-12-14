@@ -11,7 +11,7 @@
 | MS00 | Khung dự án, models, instance_io, dữ liệu | ✅ đã duyệt | [MS00-bootstrap-models-io.md](milestones/MS00-bootstrap-models-io.md) | `ms00` |
 | MS01 | Lưới, 5 thuật toán tìm đường, bảng chặng | ✅ đã duyệt | [MS01-grid-search-legs.md](milestones/MS01-grid-search-legs.md) | `ms01` |
 | MS02 | Bộ giải CSP + global checks | ✅ đã duyệt | [MS02-csp-solver.md](milestones/MS02-csp-solver.md) | `ms02` |
-| MS03 | CSP Base, plan_base, demo 4 bước | ⏳ chưa làm | — | — |
+| MS03 | CSP Base, plan_base, demo 4 bước | ✅ đã duyệt | [MS03-base-scheduling-planner.md](milestones/MS03-base-scheduling-planner.md) | `ms03` |
 | MS04 | UI tab 1 | ⏳ chưa làm | — | — |
 | MS05 | Sinh instance, Exp 1, Exp 2 → đóng băng Base | ⏳ chưa làm | — | — |
 | MS06 | Energy map, mô hình pin | ⏳ chưa làm | — | — |
@@ -56,11 +56,15 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `warehouse/grid.py` | lưới: loại ô, τ, e, ô kề lên/xuống/trái/phải | `NEIGHBOR_ORDER`, `Grid` (`from_instance`, `in_bounds`, `kind`, `passable`, `tau`, `energy`, `neighbors`, `min_tau`) | [MS01](milestones/MS01-grid-search-legs.md) |
 | `warehouse/search.py` | 5 thuật toán tìm đường, bảng chặng | `search`, `bfs`, `dfs`, `ucs`, `greedy`, `astar`, `ALGORITHMS`, `manhattan`, `heuristic`, `path_cost`, `leg_points`, `build_leg_table` | [MS01](milestones/MS01-grid-search-legs.md) |
 | `warehouse/csp.py` | bộ giải CSP tổng quát: `bt`, `bt_mrv`, `bt_mrv_fc`, ràng buộc toàn cục trên phép gán dở dang | `METHODS`, `solve(csp, method, time_limit_s=10)` | [MS02](milestones/MS02-csp-solver.md) |
+| `warehouse/scheduling.py` | CSP Base: biến = task, giá trị = (robot, slot), U1/U2 lọc vào miền, C1/C2 | `round_trip`, `build_base_csp` | [MS03](milestones/MS03-base-scheduling-planner.md) |
+| `warehouse/planner.py` (phần Base) | lập lịch Base, chẩn đoán, bảng đi-về, hàm sửa instance | `plan_base`, `explain_base_infeasibility`, `feasible_slots`, `round_trip_table`, `with_slot_length`, `with_cell`, `with_robot_availability`, `with_task` | [MS03](milestones/MS03-base-scheduling-planner.md) |
+| `warehouse/demo.py` (phần Base) | kịch bản demo tab 1 | `DemoStep`, `base_default`, `BASE_STEPS` | [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
-| `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` (MS00), `demo_grid` (MS01) | — | [MS00](milestones/MS00-bootstrap-models-io.md), [MS01](milestones/MS01-grid-search-legs.md) |
+| `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` (MS00), `demo_grid` (MS01), `base_legs` (MS03) | — | [MS00](milestones/MS00-bootstrap-models-io.md), [MS01](milestones/MS01-grid-search-legs.md), [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `tests/test_models.py`, `test_instance_io.py`, `test_architecture.py` | 50 test: mô hình dữ liệu, loader, luật import | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `tests/test_grid.py`, `test_search.py`, `test_leg_table.py` | 65 test: lưới, 5 thuật toán, bảng chặng | — | [MS01](milestones/MS01-grid-search-legs.md) |
 | `tests/test_csp.py` | 47 test: số đếm tính tay, n-queens, tô màu, hết giờ, phạm vi ràng buộc toàn cục | — | [MS02](milestones/MS02-csp-solver.md) |
+| `tests/base_checks.py`, `test_scheduling_base.py`, `test_planner_base.py`, `test_demo_base.py` | bộ kiểm lịch Base độc lập + 42 test: CSP Base, `plan_base`, chẩn đoán, hàm sửa, 5 bước demo | `assert_valid_base_plan` | [MS03](milestones/MS03-base-scheduling-planner.md) |
 
 ## 5. Lệnh thường dùng
 
@@ -89,3 +93,12 @@ uv run python -m experiments.run_all --quick
 - 15/12/2026 — Duyệt MS02, không cần vòng sửa. Kiến trúc sư so 9.000 lần giải với một bộ giải tham chiếu
   và duyệt vét cạn, không lệch lần nào. Hết giờ kiểm bằng `>=` để `time_limit_s=0` luôn hết giờ ngay.
   Prompt MS13 ghi thêm: khi thêm `mac`, bỏ `"mac"` khỏi danh sách tên sai trong test của MS02.
+- 15/12/2026 — Trả lời 2 câu hỏi của Antigravity khi lập plan MS03.
+  - Slot 1 = 15 làm cả A và D hết slot (D đi-về 16 phút, cửa sổ [1, 2] chỉ có slot 15 và 12 phút), nên
+    chẩn đoán Base liệt kê `("A", "D")`; prompt trước đó ghi nhầm `("A",)`. Đã sửa prompt MS03, MS04
+    và ARCHITECTURE §11.
+  - Khoá cột đi-về của `round_trip_table` là `"round_trip"`, khớp tên cột "Round trip" trong bảng của
+    đề; đã sửa chú thích ở ARCHITECTURE §5.6 (trước ghi `total`).
+- 15/12/2026 — Duyệt MS03 sau 1 vòng sửa (câu chẩn đoán thành nhiều dòng: tiêu đề + mỗi task một dòng
+  `- Task …`). Kiến trúc sư so 1.500 instance ngẫu nhiên × 3 phương pháp với duyệt vét cạn, không lệch.
+  Prompt MS04 ghi thêm: hiển thị câu chẩn đoán dạng Markdown để các dòng thành danh sách.

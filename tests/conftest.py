@@ -8,7 +8,8 @@ import pytest
 
 from warehouse.grid import Grid
 from warehouse.instance_io import load
-from warehouse.models import Instance
+from warehouse.models import Instance, LegTable
+from warehouse.search import build_leg_table
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
@@ -42,3 +43,9 @@ def legacy_instance() -> Instance:
 def demo_grid(energy_instance: Instance) -> Grid:
     """Đối tượng Grid tạo từ bản đồ demo (data/assignment_energy.json)."""
     return Grid.from_instance(energy_instance)
+
+
+@pytest.fixture
+def base_legs(base_instance: Instance) -> LegTable:
+    """Bảng chặng A* cho instance demo Base (data/assignment_instance.json)."""
+    return build_leg_table(base_instance, "astar")

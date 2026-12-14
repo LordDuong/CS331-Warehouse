@@ -384,7 +384,7 @@ Binary: C1 `(r, j)` differ — only between tasks whose domains share some `(r, 
 ```python
 # MS03 (Base)
 def plan_base(instance, algo="astar", method="bt_mrv_fc", time_limit_s=10) -> Plan
-def round_trip_table(instance, legs) -> list[dict]           # task, outward, return, total, feasible_slots
+def round_trip_table(instance, legs) -> list[dict]           # task, outward, return, round_trip, feasible_slots
 def feasible_slots(instance, legs) -> dict[str, list[int]]
 def explain_base_infeasibility(instance, legs, csp) -> Diagnosis
 def with_slot_length(instance, slot, minutes) -> Instance    # all edits are pure and re-validated
@@ -633,6 +633,9 @@ K `(1, 4)`, L `(3, 2)`:
 All legs are symmetric. Round trips A/B/C/D = 16/12/8/16. BFS depot→A: 4 moves, 12 min (straight
 through the two slow cells). UCS/A* depot→A: 8 moves, 8 min. Shelf at `(6, 6)` ⇒ depot→A = 10
 (round trip 20 ⇒ Base infeasible); B, C, D unchanged. Feasible slots: A [1], B [2, 3], C [1, 2, 3], D [1].
+Slot 1 = 15 ⇒ A **and** D have empty domains (A: window [1, 1]; D: window [1, 2], slots of 15 and 12
+minutes < 16), so the Base diagnosis lists `("A", "D")`. BFS legs: A and D round trips 24 (both through
+the slow cells) ⇒ both domains empty.
 
 Figure-2 map (`data/figure2_instance.json`): rows `..~~.`, `.###.`, `.....`, `.###.`, `.....`;
 depot `(0, 0)`, A `(0, 4)`, B `(2, 4)`, C `(4, 0)`, D `(4, 4)` ⇒ one-way 8/6/4/8; BFS→A 4 moves/12 min.

@@ -57,10 +57,13 @@ only), `tests/test_scheduling_base.py`, `tests/test_planner_base.py`, `tests/tes
    (sum of domain sizes).
 
 `explain_base_infeasibility(instance, legs, csp) -> Diagnosis`:
-- tasks with an empty domain (instance order) ⇒ `code="task_domain_empty"`, `tasks=(...)`, message in
-  Vietnamese with one reason per task: no path to the pickup; or the round trip (minutes) exceeds every
-  allowed slot in its window (name the slots and lengths); or no eligible robot is available in the
-  window. Example for Slot 1 = 15: the message for A must contain `16` and `15`.
+- **every** task with an empty domain, in instance order (never only the first one) ⇒
+  `code="task_domain_empty"`, `tasks=(...)`, message in Vietnamese with one reason per task: no path to
+  the pickup; or the round trip (minutes) exceeds every allowed slot in its window (name the slots and
+  lengths); or no eligible robot is available in the window. Example for Slot 1 = 15: `tasks == ("A",
+  "D")`; A's reason contains `16` and `15` (window [1, 1]); D's reason contains `16`, `15` and `12`
+  (window [1, 2], slots of 15 and 12 minutes). This mirrors battery step 2, which lists A and D for
+  B_max = 15 (spec §12.2, Appendix B item 9).
 - otherwise ⇒ `code="pairwise_conflict"`, message explaining that every task has candidate values but
   C1 (one task per robot per slot) and C2 (precedence) cannot hold together.
 
@@ -84,7 +87,7 @@ instance):
 |---|---|---|---|
 | `base-1` | Nạp kho mẫu, tính đường cho mọi task | identity | solved |
 | `base-2` | Xếp lịch khả thi, vẽ từng chuyến trong slot | identity | solved |
-| `base-3` | Đổi Slot 1 từ 16 xuống 15 phút | `with_slot_length(1, 15)` | infeasible, `task_domain_empty`, tasks `("A",)` |
+| `base-3` | Đổi Slot 1 từ 16 xuống 15 phút | `with_slot_length(1, 15)` | infeasible, `task_domain_empty`, tasks `("A", "D")` |
 | `base-4a` | Khôi phục Slot 1; R1 nghỉ Slot 2 | `with_robot_availability("R1", [1, 3])` | solved |
 | `base-4b` | Khôi phục Slot 1; đặt kệ tại (6, 6) | `with_cell((6, 6), "#")` | infeasible, `task_domain_empty`, tasks `("A",)` |
 
@@ -101,19 +104,21 @@ exactly one row per (robot, slot); idle rows have `mode == "none"`.
 - demo domains (A* legs): A `[(R1,1), (R2,1)]`; B 6 values (both robots × slots 1–3); C
   `[(R2,1), (R2,2), (R2,3)]`; D `[(R1,1), (R2,1)]`;
 - a C2 constraint links A → B; C1 constraints only between overlapping domains;
-- an unreachable task has an empty domain; with BFS legs (A round trip 24) A's domain is empty.
+- an unreachable task has an empty domain; with BFS legs (A and D round trips 24) the domains of A and
+  D are empty.
 
 `tests/test_planner_base.py`
 - demo solved with each method; `assert_valid_base_plan` passes; row count = 2 robots × 3 slots;
 - `round_trip_table(demo)` = A (8, 8, 16, [1]), B (6, 6, 12, [2, 3]), C (4, 4, 8, [1, 2, 3]),
   D (8, 8, 16, [1]);
-- Slot 1 = 15 ⇒ infeasible for every method; diagnosis `task_domain_empty`, tasks `("A",)`, message
-  contains `16`;
+- Slot 1 = 15 ⇒ infeasible for every method; diagnosis `task_domain_empty`, tasks `("A", "D")`, message
+  contains `16`, `15` and `12`;
 - durations come from legs: `with_cell((6, 6), "#")` + `with_slot_length(1, 20)` ⇒ solved and A's row
   has `end - start == 20`;
 - figure-2 instance solved; legacy instance solved; legacy + shelf at `(9, 3)` ⇒ infeasible with
   tasks `("C",)` (C round trip 22 > 20);
-- `plan_base(demo, algo="bfs")` ⇒ infeasible (A round trip 24) — documents why the UI warns;
+- `plan_base(demo, algo="bfs")` ⇒ infeasible, tasks `("A", "D")` (both round trips 24) — documents why
+  the UI warns;
 - `time_limit_s=0` ⇒ status `timeout`, diagnosis code `inconclusive`;
 - edits: `with_cell(demo, depot, "#")` raises `InstanceError`; the original instance is unchanged;
   `with_task(..., window=(1, 2))` works; unknown keys raise `ValueError`.
