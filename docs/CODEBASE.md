@@ -9,7 +9,7 @@
 | MS | Nội dung | Trạng thái | Mô tả chi tiết | Tag |
 |---|---|---|---|---|
 | MS00 | Khung dự án, models, instance_io, dữ liệu | ✅ đã duyệt | [MS00-bootstrap-models-io.md](milestones/MS00-bootstrap-models-io.md) | `ms00` |
-| MS01 | Lưới, 5 thuật toán tìm đường, bảng chặng | ⏳ chưa làm | — | — |
+| MS01 | Lưới, 5 thuật toán tìm đường, bảng chặng | ✅ đã duyệt | [MS01-grid-search-legs.md](milestones/MS01-grid-search-legs.md) | `ms01` |
 | MS02 | Bộ giải CSP + global checks | ⏳ chưa làm | — | — |
 | MS03 | CSP Base, plan_base, demo 4 bước | ⏳ chưa làm | — | — |
 | MS04 | UI tab 1 | ⏳ chưa làm | — | — |
@@ -53,9 +53,12 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 |---|---|---|---|
 | `warehouse/models.py` | kiểu dữ liệu dùng chung | `Instance` (`m`, `slot_start`, `slot_end`, `robot`, `task`, `energy_enabled`, `active_stations`, `point_cell`), `Robot`, `Task`, `Station`, `EnergyConfig`, các kiểu kết quả (`SearchResult`, `Leg`, `CSP`, `SolveResult`, `Plan`, …), `DIAGNOSIS_CODES` | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `warehouse/instance_io.py` | đọc, kiểm tra, ghi instance JSON | `load`, `loads`, `from_dict`, `validate`, `to_dict`, `dumps`, `save`, `InstanceError` | [MS00](milestones/MS00-bootstrap-models-io.md) |
+| `warehouse/grid.py` | lưới: loại ô, τ, e, ô kề lên/xuống/trái/phải | `NEIGHBOR_ORDER`, `Grid` (`from_instance`, `in_bounds`, `kind`, `passable`, `tau`, `energy`, `neighbors`, `min_tau`) | [MS01](milestones/MS01-grid-search-legs.md) |
+| `warehouse/search.py` | 5 thuật toán tìm đường, bảng chặng | `search`, `bfs`, `dfs`, `ucs`, `greedy`, `astar`, `ALGORITHMS`, `manhattan`, `heuristic`, `path_cost`, `leg_points`, `build_leg_table` | [MS01](milestones/MS01-grid-search-legs.md) |
 | `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
-| `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
+| `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` (MS00), `demo_grid` (MS01) | — | [MS00](milestones/MS00-bootstrap-models-io.md), [MS01](milestones/MS01-grid-search-legs.md) |
 | `tests/test_models.py`, `test_instance_io.py`, `test_architecture.py` | 50 test: mô hình dữ liệu, loader, luật import | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
+| `tests/test_grid.py`, `test_search.py`, `test_leg_table.py` | 65 test: lưới, 5 thuật toán, bảng chặng | — | [MS01](milestones/MS01-grid-search-legs.md) |
 
 ## 5. Lệnh thường dùng
 
@@ -78,3 +81,6 @@ uv run python -m experiments.run_all --quick
     tắt pin; chỉ `B_max`, `b0` được bỏ qua (`ARCHITECTURE.md` §5.1).
   - ruff bỏ qua mọi file `*.md`, vì ruff 0.17 tự định dạng cả code Python trong Markdown.
   - Từ nay prompt sửa lỗi lưu ở `docs/antigravity/fixes/MSxx-fix-N.md`.
+- 15/12/2026 — Duyệt MS01, không cần vòng sửa. Kiến trúc sư so 3.990 kết quả tìm đường với một bản cài
+  đặt tham chiếu độc lập, không lệch kết quả nào. Lưu ý cho các milestone sau: `search` chỉ nhận toạ độ
+  dạng tuple.

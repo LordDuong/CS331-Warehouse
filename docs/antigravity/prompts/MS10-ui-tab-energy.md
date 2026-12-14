@@ -33,6 +33,9 @@ Session key `"energy_instance"` (default `demo.energy_default()`); cached
 `cached_plan_energy(instance_json, algo, method, time_limit_s)`; cached
 `cached_energy_search(instance_json, start, b_start, goal, algo, prune_energy_map, prune_dominance, b_max)`.
 If the sidebar algorithm is not UCS/A*, tab 2 shows a notice and plans with A* (C12).
+Convert cells read from widgets to tuples `(row, col)` before calling `energy_search` or `search`: the
+search code uses cells as dict keys and compares them with `==`, so a list start raises `TypeError` and a
+list goal is never reached (MS01 write-up §8).
 
 ### 4.2 `ui/draw.py` additions
 

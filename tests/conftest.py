@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from warehouse.grid import Grid
 from warehouse.instance_io import load
 from warehouse.models import Instance
 
@@ -35,3 +36,9 @@ def figure2_instance() -> Instance:
 def legacy_instance() -> Instance:
     """Instance bản đồ 10x10 chuyển đổi từ kho mẫu cũ (data/legacy_10x10.json)."""
     return load(DATA_DIR / "legacy_10x10.json")
+
+
+@pytest.fixture
+def demo_grid(energy_instance: Instance) -> Grid:
+    """Đối tượng Grid tạo từ bản đồ demo (data/assignment_energy.json)."""
+    return Grid.from_instance(energy_instance)
