@@ -1,0 +1,34 @@
+{
+  "name": "Kho mẫu đề bài (Chapter 3 – Project 1)",
+  "description": "Kho 10x10, 1 depot, 2 robot, 2 slot. Task A cần 16 phút và bắt buộc ở Slot 1; D phải làm sau B.",
+  "map": {
+    "slow_cost": 5,
+    "rows": [
+      "..........",
+      "..#..#..s.",
+      "..#..#..s.",
+      "..#..#....",
+      "....ss....",
+      "..........",
+      "..##..##..",
+      "..........",
+      ".s.....#..",
+      "D........."
+    ]
+  },
+  "depot": [0, 9],
+  "slots": [
+    {"id": "Slot 1", "duration": 16},
+    {"id": "Slot 2", "duration": 20}
+  ],
+  "robots": [
+    {"id": "R1"},
+    {"id": "R2"}
+  ],
+  "tasks": [
+    {"id": "A", "pickup": [1, 2], "deadline_slot": "Slot 1"},
+    {"id": "B", "pickup": [4, 7]},
+    {"id": "C", "pickup": [9, 9]},
+    {"id": "D", "pickup": [5, 7], "after": ["B"]}
+  ]
+}

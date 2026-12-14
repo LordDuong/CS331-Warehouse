@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Kết quả chạy nhanh (nút "chạy bản nhanh" trên UI, test) — không commit
+results/quick/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Claude Code: cấu hình cá nhân và lưu trữ cấu hình của dự án cũ
+.claude/settings.local.json
+.claude/_archive/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
