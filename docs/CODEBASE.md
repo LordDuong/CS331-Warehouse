@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | MS00 | Khung dự án, models, instance_io, dữ liệu | ✅ đã duyệt | [MS00-bootstrap-models-io.md](milestones/MS00-bootstrap-models-io.md) | `ms00` |
 | MS01 | Lưới, 5 thuật toán tìm đường, bảng chặng | ✅ đã duyệt | [MS01-grid-search-legs.md](milestones/MS01-grid-search-legs.md) | `ms01` |
-| MS02 | Bộ giải CSP + global checks | ⏳ chưa làm | — | — |
+| MS02 | Bộ giải CSP + global checks | ✅ đã duyệt | [MS02-csp-solver.md](milestones/MS02-csp-solver.md) | `ms02` |
 | MS03 | CSP Base, plan_base, demo 4 bước | ⏳ chưa làm | — | — |
 | MS04 | UI tab 1 | ⏳ chưa làm | — | — |
 | MS05 | Sinh instance, Exp 1, Exp 2 → đóng băng Base | ⏳ chưa làm | — | — |
@@ -55,10 +55,12 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `warehouse/instance_io.py` | đọc, kiểm tra, ghi instance JSON | `load`, `loads`, `from_dict`, `validate`, `to_dict`, `dumps`, `save`, `InstanceError` | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `warehouse/grid.py` | lưới: loại ô, τ, e, ô kề lên/xuống/trái/phải | `NEIGHBOR_ORDER`, `Grid` (`from_instance`, `in_bounds`, `kind`, `passable`, `tau`, `energy`, `neighbors`, `min_tau`) | [MS01](milestones/MS01-grid-search-legs.md) |
 | `warehouse/search.py` | 5 thuật toán tìm đường, bảng chặng | `search`, `bfs`, `dfs`, `ucs`, `greedy`, `astar`, `ALGORITHMS`, `manhattan`, `heuristic`, `path_cost`, `leg_points`, `build_leg_table` | [MS01](milestones/MS01-grid-search-legs.md) |
+| `warehouse/csp.py` | bộ giải CSP tổng quát: `bt`, `bt_mrv`, `bt_mrv_fc`, ràng buộc toàn cục trên phép gán dở dang | `METHODS`, `solve(csp, method, time_limit_s=10)` | [MS02](milestones/MS02-csp-solver.md) |
 | `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` (MS00), `demo_grid` (MS01) | — | [MS00](milestones/MS00-bootstrap-models-io.md), [MS01](milestones/MS01-grid-search-legs.md) |
 | `tests/test_models.py`, `test_instance_io.py`, `test_architecture.py` | 50 test: mô hình dữ liệu, loader, luật import | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `tests/test_grid.py`, `test_search.py`, `test_leg_table.py` | 65 test: lưới, 5 thuật toán, bảng chặng | — | [MS01](milestones/MS01-grid-search-legs.md) |
+| `tests/test_csp.py` | 47 test: số đếm tính tay, n-queens, tô màu, hết giờ, phạm vi ràng buộc toàn cục | — | [MS02](milestones/MS02-csp-solver.md) |
 
 ## 5. Lệnh thường dùng
 
@@ -84,3 +86,6 @@ uv run python -m experiments.run_all --quick
 - 15/12/2026 — Duyệt MS01, không cần vòng sửa. Kiến trúc sư so 3.990 kết quả tìm đường với một bản cài
   đặt tham chiếu độc lập, không lệch kết quả nào. Lưu ý cho các milestone sau: `search` chỉ nhận toạ độ
   dạng tuple.
+- 15/12/2026 — Duyệt MS02, không cần vòng sửa. Kiến trúc sư so 9.000 lần giải với một bộ giải tham chiếu
+  và duyệt vét cạn, không lệch lần nào. Hết giờ kiểm bằng `>=` để `time_limit_s=0` luôn hết giờ ngay.
+  Prompt MS13 ghi thêm: khi thêm `mac`, bỏ `"mac"` khỏi danh sách tên sai trong test của MS02.

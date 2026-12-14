@@ -44,6 +44,9 @@ the arc queue (spec §8.6).
 - `mac` agrees with the other methods on n-queens 1..8, map colouring, all Base and battery demo
   cases, and the slow brute-force agreement suite (seeds 0..319).
 - Exp 2 and Exp 2+ include `mac`; their quick runs keep `status_disagreements == 0`.
+- `tests/test_csp.py::test_unknown_method_raises_value_error` lists `"mac"` among the invalid names.
+  Remove `"mac"` from that list (it becomes valid) and add a test that `solve(..., "mac")` runs. This
+  is the only change allowed to an existing MS02 test; it is not a weakening.
 
 ## 6. Definition of Done
 
