@@ -12,7 +12,7 @@
 | MS01 | Lưới, 5 thuật toán tìm đường, bảng chặng | ✅ đã duyệt | [MS01-grid-search-legs.md](milestones/MS01-grid-search-legs.md) | `ms01` |
 | MS02 | Bộ giải CSP + global checks | ✅ đã duyệt | [MS02-csp-solver.md](milestones/MS02-csp-solver.md) | `ms02` |
 | MS03 | CSP Base, plan_base, demo 4 bước | ✅ đã duyệt | [MS03-base-scheduling-planner.md](milestones/MS03-base-scheduling-planner.md) | `ms03` |
-| MS04 | UI tab 1 | ⏳ chưa làm | — | — |
+| MS04 | UI tab 1 | ✅ đã duyệt | [MS04-ui-tab-base.md](milestones/MS04-ui-tab-base.md) | `ms04` |
 | MS05 | Sinh instance, Exp 1, Exp 2 → đóng băng Base | ⏳ chưa làm | — | — |
 | MS06 | Energy map, mô hình pin | ⏳ chưa làm | — | — |
 | MS07 | Tìm đường trên (ô, pin) | ⏳ chưa làm | — | — |
@@ -59,12 +59,18 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `warehouse/scheduling.py` | CSP Base: biến = task, giá trị = (robot, slot), U1/U2 lọc vào miền, C1/C2 | `round_trip`, `build_base_csp` | [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `warehouse/planner.py` (phần Base) | lập lịch Base, chẩn đoán, bảng đi-về, hàm sửa instance | `plan_base`, `explain_base_infeasibility`, `feasible_slots`, `round_trip_table`, `with_slot_length`, `with_cell`, `with_robot_availability`, `with_task` | [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `warehouse/demo.py` (phần Base) | kịch bản demo tab 1 | `DemoStep`, `base_default`, `BASE_STEPS` | [MS03](milestones/MS03-base-scheduling-planner.md) |
+| `app.py` | điểm vào Streamlit: thanh bên chung + 2 tab | `main` | [MS04](milestones/MS04-ui-tab-base.md) |
+| `ui/state.py` | thanh bên, `Context`, instance trong `st.session_state`, cache theo `dumps` | `Context`, `sidebar`, `get_instance`, `set_instance`, `reset_instance`, `cached_plan_base` | [MS04](milestones/MS04-ui-tab-base.md) |
+| `ui/draw.py` | vẽ bản đồ và Gantt bằng matplotlib thuần (không import streamlit) | `draw_map`, `draw_gantt`, `task_color_map` | [MS04](milestones/MS04-ui-tab-base.md) |
+| `ui/tab_base.py` | tab 1: kịch bản demo, chỉnh dữ liệu, kết quả, bản đồ, bảng, Gantt | `render(ctx)` | [MS04](milestones/MS04-ui-tab-base.md) |
+| `ui/tab_energy.py` | tab 2 (tạm, MS10 làm tiếp) | `render(ctx)` | [MS04](milestones/MS04-ui-tab-base.md) |
 | `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` (MS00), `demo_grid` (MS01), `base_legs` (MS03) | — | [MS00](milestones/MS00-bootstrap-models-io.md), [MS01](milestones/MS01-grid-search-legs.md), [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `tests/test_models.py`, `test_instance_io.py`, `test_architecture.py` | 50 test: mô hình dữ liệu, loader, luật import | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `tests/test_grid.py`, `test_search.py`, `test_leg_table.py` | 65 test: lưới, 5 thuật toán, bảng chặng | — | [MS01](milestones/MS01-grid-search-legs.md) |
 | `tests/test_csp.py` | 47 test: số đếm tính tay, n-queens, tô màu, hết giờ, phạm vi ràng buộc toàn cục | — | [MS02](milestones/MS02-csp-solver.md) |
 | `tests/base_checks.py`, `test_scheduling_base.py`, `test_planner_base.py`, `test_demo_base.py` | bộ kiểm lịch Base độc lập + 42 test: CSP Base, `plan_base`, chẩn đoán, hàm sửa, 5 bước demo | `assert_valid_base_plan` | [MS03](milestones/MS03-base-scheduling-planner.md) |
+| `tests/test_draw.py`, `test_ui_smoke.py` | 9 test: hàm vẽ (backend Agg) và chạy app bằng `AppTest` | — | [MS04](milestones/MS04-ui-tab-base.md) |
 
 ## 5. Lệnh thường dùng
 
@@ -102,3 +108,6 @@ uv run python -m experiments.run_all --quick
 - 15/12/2026 — Duyệt MS03 sau 1 vòng sửa (câu chẩn đoán thành nhiều dòng: tiêu đề + mỗi task một dòng
   `- Task …`). Kiến trúc sư so 1.500 instance ngẫu nhiên × 3 phương pháp với duyệt vét cạn, không lệch.
   Prompt MS04 ghi thêm: hiển thị câu chẩn đoán dạng Markdown để các dòng thành danh sách.
+- 15/12/2026 — Duyệt MS04, không cần vòng sửa. Kiến trúc sư chạy app trong trình duyệt tích hợp, bấm qua
+  đủ các bước demo và lưu ảnh chụp vào `docs/milestones/img/`. Thêm `.claude/launch.json` để chạy app
+  khi review. Prompt MS10 ghi thêm: dựng lộ trình theo thứ tự task để màu trên bản đồ khớp Gantt.

@@ -35,7 +35,15 @@ uv run ruff format .       # định dạng mã nguồn
 
 ## Chạy giao diện
 
-*(Sẽ bổ sung ở cột mốc giao diện.)*
+Khởi chạy ứng dụng Streamlit hai tab bằng lệnh:
+
+```bash
+uv run streamlit run app.py
+```
+
+(Hoặc `streamlit run app.py` nếu đã kích hoạt môi trường ảo `.venv`.)
+
+Thanh bên dùng chung cho phép chọn thuật toán tìm đường (`BFS`, `DFS`, `UCS`, `Greedy`, `A*`), phương pháp giải CSP (`Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + FC`) và giới hạn thời gian CSP (1–60 giây). Tab **Base — đề bài** hỗ trợ chạy kịch bản demo 4 bước của đề bài, chỉnh sửa độ dài slot, lịch sẵn sàng của robot, vật cản trên bản đồ và nhập/xuất file instance JSON; Tab **Base + pin** sẽ được bổ sung ở milestone MS10.
 
 ## Thí nghiệm
 

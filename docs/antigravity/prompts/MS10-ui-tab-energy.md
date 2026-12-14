@@ -50,6 +50,9 @@ list goal is never reached (MS01 write-up §8).
   slot boundaries as vertical lines. Use `battery.transition`/`activity_cost` to get intermediate values.
 - `draw_energy_path(instance, result: EnergySearchResult) -> Figure`: the map with the path and the
   charging cell(s) marked, title with outcome, minutes and charging minutes.
+- Colours: `draw_map` colours routes by their order in the `routes` dict, while `draw_gantt` uses
+  `task_color_map(instance)` (task order). Build `routes` in instance task order, as `ui/tab_base.py`
+  does, so a task has the same colour on the map, the Gantt chart and the battery chart.
 
 ### 4.3 `ui/tab_energy.py` — `render(ctx)`
 
