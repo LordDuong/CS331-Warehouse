@@ -42,8 +42,9 @@ Create the project skeleton, the shared data model (`warehouse/models.py`), the 
   `addopts = "-q -m 'not slow'"`, `markers = ["slow: heavy suites, run with: uv run pytest -m slow"]`,
   `norecursedirs = ["legacy", ".venv", "results", "docs", "data"]`.
   (A later `-m slow` on the command line overrides the default marker expression.)
-- `[tool.ruff]`: `line-length = 100`, `target-version = "py312"`, `extend-exclude = ["legacy"]`;
-  `[tool.ruff.lint] select = ["E", "F", "W", "I", "B", "UP", "SIM"]`.
+- `[tool.ruff]`: `line-length = 100`, `target-version = "py312"`, `extend-exclude = ["legacy", "*.md"]`
+  (ruff ≥ 0.17 also formats Python blocks inside Markdown; without `*.md`, `uv run ruff format .` would
+  rewrite architect-owned docs); `[tool.ruff.lint] select = ["E", "F", "W", "I", "B", "UP", "SIM"]`.
 - Run `uv sync` to create `uv.lock`.
 
 ### 4.2 `warehouse/models.py`
@@ -71,10 +72,12 @@ API and rules: `docs/ARCHITECTURE.md` §5.1. Details:
 - `from_dict(data)`: apply defaults (`terrain`, `cost`, `window = [1, m]`, `available = all slots`,
   `after = []`, `eligible = all robots`), then validate; raise `InstanceError` listing **all**
   problems (one per line, Vietnamese). Convert lists to tuples / frozensets as the model requires.
-- `energy` key absent ⇒ `Instance.energy = None`. Present with `enabled: false` ⇒ keep an
-  `EnergyConfig(enabled=False, ...)` (stations preserved) and **skip** battery validation
+- `energy` key absent ⇒ `Instance.energy = None`. Present, enabled or not ⇒ integer `rho ≥ 1`
+  (default 1) and integer `mu ≥ 0` (default 0), never silently replaced; stations on normal cells,
+  not on the depot, unique ids. Present with `enabled: false` ⇒ keep an
+  `EnergyConfig(enabled=False, ...)` (stations preserved) and **skip** the per-robot battery checks
   (`B_max`/`b0` may be missing). Present and enabled ⇒ every robot needs integer `B_max ≥ 1` and
-  `mu ≤ b0 ≤ B_max`; `rho ≥ 1`, `mu ≥ 0`; stations on normal cells, not on the depot, unique ids.
+  `mu ≤ b0 ≤ B_max`. (`rho`/`mu` rule tightened after the MS00 review — fix round 1.)
 - Cells must be 2-element integer lists `[row, col]` inside the grid. Depot, pickups and stations must
   be on a cell whose terrain kind is `"normal"`.
 - Ids: robot ids unique; ids unique across `{"depot"} ∪ task ids ∪ station ids`.
@@ -122,7 +125,8 @@ API and rules: `docs/ARCHITECTURE.md` §5.1. Details:
     `"depot"`; task id equal to a station id; duplicate robot id; `b0 > B_max`; `b0 < mu`; `rho = 0`;
     `mu = -1`; slot length `0`; `available` containing slot 4; cell out of bounds; cell with 3 numbers.
   - Several problems in one input are all reported in a single `InstanceError`.
-  - `enabled: false` with robots lacking `B_max` loads fine.
+  - `enabled: false` with robots lacking `B_max` loads fine; with `enabled: false`, `rho = 0`,
+    `mu = -1` and `rho = "x"` are still rejected.
 - `tests/test_architecture.py` (AST-based, no imports of the scanned modules):
   - every `.py` under `warehouse/` imports only modules in `sys.stdlib_module_names` or `warehouse`
     (relative imports allowed);

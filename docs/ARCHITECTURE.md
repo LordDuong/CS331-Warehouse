@@ -292,14 +292,17 @@ def save(instance: Instance, path) -> None      # indent=2, ensure_ascii=False
 
 Defaults (§14.1): `terrain = {"#": "shelf", ".": "normal", "~": "slow"}`, `cost = {"normal": 1, "slow": 5}`,
 `window = [1, m]`, `available = all slots`, `after = []`, `eligible = all robots` (architect default),
-`energy` absent or `enabled: false` ⇒ Base (B_max/b0 ignored).
+`energy` absent or `enabled: false` ⇒ Base (B_max/b0 ignored). When `energy` is present, `rho` and `mu`
+default to 1 and 0.
 
 Validation (§14.1 + C10): rectangular non-empty grid; every char in `terrain`; depot/pickups/stations in
 bounds and on a `normal` cell; positive integer slot lengths; unique ids across `{"depot"} ∪ tasks ∪
 stations` and unique robot ids; `eligible ⊆ robots` and non-empty; `available ⊆ [1, m]`;
-`1 ≤ e_t ≤ l_t ≤ m`; `after ⊆ tasks` without self-reference; when energy is enabled: `rho ≥ 1`,
-`mu ≥ 0`, `B_max ≥ 1` and `mu ≤ b0 ≤ B_max` for every robot, stations not on the depot.
-Precedence cycles are **not** a loader error (the CSP proves infeasibility).
+`1 ≤ e_t ≤ l_t ≤ m`; `after ⊆ tasks` without self-reference. Whenever `energy` is present (enabled or
+not): integer `rho ≥ 1` and integer `mu ≥ 0` (spec §4), stations not on the depot; a value given in the
+file is never replaced silently. Only when energy is enabled: integer `B_max ≥ 1` and
+`mu ≤ b0 ≤ B_max` for every robot. Precedence cycles are **not** a loader error (the CSP proves
+infeasibility).
 
 ### 5.2 `grid` (M1)
 

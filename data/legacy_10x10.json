@@ -1,0 +1,36 @@
+{
+  "name": "legacy_10x10",
+  "grid": [
+    "..........",
+    "..#..#..~.",
+    "..#..#..~.",
+    "..#..#....",
+    "....~~....",
+    "..........",
+    "..##..##..",
+    "..........",
+    ".~.....#..",
+    ".........."
+  ],
+  "terrain": {
+    "#": "shelf",
+    ".": "normal",
+    "~": "slow"
+  },
+  "cost": {
+    "normal": 1,
+    "slow": 5
+  },
+  "depot": [9, 0],
+  "slots": [16, 20],
+  "robots": [
+    {"id": "R1", "available": [1, 2]},
+    {"id": "R2", "available": [1, 2]}
+  ],
+  "tasks": [
+    {"id": "A", "pickup": [2, 1], "eligible": ["R1", "R2"], "window": [1, 1], "after": []},
+    {"id": "B", "pickup": [7, 4], "eligible": ["R1", "R2"], "window": [1, 2], "after": []},
+    {"id": "C", "pickup": [9, 9], "eligible": ["R1", "R2"], "window": [1, 2], "after": []},
+    {"id": "D", "pickup": [7, 5], "eligible": ["R1", "R2"], "window": [1, 2], "after": ["B"]}
+  ]
+}

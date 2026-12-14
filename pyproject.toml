@@ -1,0 +1,36 @@
+[project]
+name = "smart-warehouse"
+version = "0.1.0"
+description = "Smart Warehouse Robot Simulator (Base + pin) — tìm đường và xếp lịch CSP cho đội robot kho hàng"
+requires-python = ">=3.12"
+dependencies = [
+    "streamlit>=1.40",
+    "pandas>=2.2",
+    "matplotlib>=3.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q -m 'not slow'"
+markers = [
+    "slow: heavy suites, run with: uv run pytest -m slow",
+]
+norecursedirs = ["legacy", ".venv", "results", "docs", "data"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["legacy", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

@@ -24,7 +24,8 @@ maps every requirement to evidence, and a report skeleton the team can fill in.
 
 `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `README.md`, `docs/CHECKLIST.md`,
 `docs/report/**`, `experiments/make_report_tables.py`, `results/**` (regenerated),
-`docs/milestones/MS12-handoff.md`. Bug fixes elsewhere only with a regression test, listed in the hand-off.
+`.python-version`, `.github/workflows/ci.yml`, `docs/milestones/MS12-handoff.md`. Bug fixes elsewhere
+only with a regression test, listed in the hand-off.
 
 ## 4. Specification
 
@@ -68,6 +69,13 @@ sections), which tables/figures to include (links into `docs/report/tables/` and
 who owns it (spec §19). `pseudocode.md`: pseudocode for the five searches, BT / MRV / FC, the
 (cell, battery) search, `BATTERY_OK`/`ACTIVITY`, and the 5-step diagnosis, consistent with the code.
 Do not write the analysis prose — that is the team's job.
+
+### 4.6 CI and Python version
+
+- Add `.python-version` containing `3.12`, so local runs, CI and the Docker image use the same
+  Python line.
+- In `.github/workflows/ci.yml`, move `actions/checkout` and `astral-sh/setup-uv` to their latest major
+  versions (MS00 used `@v4` and `@v6`). Keep the steps unchanged.
 
 ## 5. Required checks
 

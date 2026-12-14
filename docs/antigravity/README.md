@@ -39,7 +39,7 @@ Tài liệu này dành cho người điều phối (bạn). Agent không cần �
  │ 3. Code + test + DoD                 │      │                                     │
  │ 4. Viết docs/milestones/MSxx-handoff │ ───▶ │ 5. "review MSxx" → PASS hoặc FIX    │
  │    rồi DỪNG                          │      │    (FIX kèm prompt sửa lỗi)         │
- │ 6. (nếu FIX) dán prompt sửa vào      │ ◀─── │                                     │
+ │ 6. (nếu FIX) gửi prompt sửa vào      │ ◀─── │                                     │
  │    CÙNG conversation → quay lại 4    │      │                                     │
  └──────────────────────────────────────┘      │ 7. Bạn duyệt: "duyệt MSxx" → Claude  │
                                                │    viết mô tả chi tiết + cập nhật    │
@@ -49,8 +49,9 @@ Tài liệu này dành cho người điều phối (bạn). Agent không cần �
 
 Câu mẫu:
 - Gửi Antigravity (conversation mới): `Execute @docs/antigravity/prompts/MS03-base-scheduling-planner.md`
-- Gửi Claude: `review MS03`. Nếu cần sửa, Claude trả về prompt sửa lỗi theo mẫu
-  [`FIX_PROMPT_TEMPLATE.md`](FIX_PROMPT_TEMPLATE.md).
+- Gửi Claude: `review MS03`. Nếu cần sửa, Claude lưu prompt sửa lỗi (theo mẫu
+  [`FIX_PROMPT_TEMPLATE.md`](FIX_PROMPT_TEMPLATE.md)) thành `docs/antigravity/fixes/MS03-fix-1.md`.
+  Bạn gửi `Execute @docs/antigravity/fixes/MS03-fix-1.md` vào **cùng** conversation đã làm MS03.
 - Khi bạn đồng ý: gửi Claude `duyệt MS03`. Claude sẽ viết `docs/milestones/MS03-<slug>.md` (tiếng
   Việt, giải thích từng file và hàm, cách demo, câu hỏi có thể bị hỏi) rồi hỏi có commit không.
 

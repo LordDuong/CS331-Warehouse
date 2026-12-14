@@ -1,6 +1,7 @@
 # Fix request — MSxx, round N
 
-> The architect fills this in after a review; paste it into the **same** Antigravity conversation that
+> The architect fills this in after a review and saves it as `docs/antigravity/fixes/MSxx-fix-N.md`.
+> Send `Execute @docs/antigravity/fixes/MSxx-fix-N.md` in the **same** Antigravity conversation that
 > implemented MSxx.
 
 Re-read `AGENTS.md`. Stay within the file list of `docs/antigravity/prompts/MSxx-*.md` (§3).

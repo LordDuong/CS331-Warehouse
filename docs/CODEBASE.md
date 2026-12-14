@@ -8,7 +8,7 @@
 
 | MS | Nội dung | Trạng thái | Mô tả chi tiết | Tag |
 |---|---|---|---|---|
-| MS00 | Khung dự án, models, instance_io, dữ liệu | ⏳ chưa làm | — | — |
+| MS00 | Khung dự án, models, instance_io, dữ liệu | ✅ đã duyệt | [MS00-bootstrap-models-io.md](milestones/MS00-bootstrap-models-io.md) | `ms00` |
 | MS01 | Lưới, 5 thuật toán tìm đường, bảng chặng | ⏳ chưa làm | — | — |
 | MS02 | Bộ giải CSP + global checks | ⏳ chưa làm | — | — |
 | MS03 | CSP Base, plan_base, demo 4 bước | ⏳ chưa làm | — | — |
@@ -47,7 +47,17 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | M7 Dữ liệu, thí nghiệm | `warehouse/generator.py`, `experiments/`, `data/` | TV4 (thí nghiệm theo TV) | MS05, MS11 |
 | M8 Giao diện | `app.py`, `ui/` | TV5 | MS04, MS10 |
 
-## 4. Lệnh thường dùng
+## 4. Mã nguồn hiện có
+
+| File | Vai trò | API chính | Milestone |
+|---|---|---|---|
+| `warehouse/models.py` | kiểu dữ liệu dùng chung | `Instance` (`m`, `slot_start`, `slot_end`, `robot`, `task`, `energy_enabled`, `active_stations`, `point_cell`), `Robot`, `Task`, `Station`, `EnergyConfig`, các kiểu kết quả (`SearchResult`, `Leg`, `CSP`, `SolveResult`, `Plan`, …), `DIAGNOSIS_CODES` | [MS00](milestones/MS00-bootstrap-models-io.md) |
+| `warehouse/instance_io.py` | đọc, kiểm tra, ghi instance JSON | `load`, `loads`, `from_dict`, `validate`, `to_dict`, `dumps`, `save`, `InstanceError` | [MS00](milestones/MS00-bootstrap-models-io.md) |
+| `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
+| `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
+| `tests/test_models.py`, `test_instance_io.py`, `test_architecture.py` | 50 test: mô hình dữ liệu, loader, luật import | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
+
+## 5. Lệnh thường dùng
 
 ```bash
 uv sync
@@ -58,8 +68,13 @@ uv run streamlit run app.py
 uv run python -m experiments.run_all --quick
 ```
 
-## 5. Nhật ký kiến trúc
+## 6. Nhật ký kiến trúc
 
 - 15/12/2026 — Khởi tạo repo. Đã chuyển đề bài và đặc tả sang `docs/spec/`, viết `ARCHITECTURE.md`,
   `AGENTS.md` và prompt MS00–MS13. Có 15 điểm làm rõ hợp đồng (C1–C15, `ARCHITECTURE.md` §6) cần báo
   cả nhóm.
+- 15/12/2026 — Duyệt MS00 sau 1 vòng sửa.
+  - Siết luật loader: khi có mục `energy` thì luôn kiểm ρ (nguyên ≥ 1) và μ (nguyên ≥ 0), kể cả khi
+    tắt pin; chỉ `B_max`, `b0` được bỏ qua (`ARCHITECTURE.md` §5.1).
+  - ruff bỏ qua mọi file `*.md`, vì ruff 0.17 tự định dạng cả code Python trong Markdown.
+  - Từ nay prompt sửa lỗi lưu ở `docs/antigravity/fixes/MSxx-fix-N.md`.

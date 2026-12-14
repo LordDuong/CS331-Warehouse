@@ -25,8 +25,10 @@
 5. Compare outputs with the verified numbers in `docs/ARCHITECTURE.md` §11.
 6. UI milestones: start the app and take screenshots in the browser pane. Experiment milestones:
    run quick mode twice and diff the non-time columns.
-7. Verdict: **PASS**, or **FIX** with a ready-to-paste prompt built from
-   `docs/antigravity/FIX_PROMPT_TEMPLATE.md` (numbered defects, file:line, expected behaviour).
+7. Verdict: **PASS**, or **FIX** with a prompt built from `docs/antigravity/FIX_PROMPT_TEMPLATE.md`
+   (numbered defects, file:line, expected behaviour), saved as `docs/antigravity/fixes/MSxx-fix-N.md`.
+   The user sends `Execute @docs/antigravity/fixes/MSxx-fix-N.md` in the same Antigravity conversation.
+   If a fix needs a rule change, update `docs/ARCHITECTURE.md` and the milestone prompt first.
 
 ## "duyệt MSxx" (user approves) — write-up procedure
 

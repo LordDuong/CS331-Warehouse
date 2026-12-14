@@ -1,0 +1,144 @@
+"""Kiểm thử rào chắn kiến trúc bằng AST (không import các module được quét)."""
+
+from __future__ import annotations
+
+import ast
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+WAREHOUSE_DIR = REPO_ROOT / "warehouse"
+EXCLUDED_DIRS = frozenset(
+    {".venv", "legacy", ".git", "__pycache__", ".pytest_cache", ".ruff_cache"}
+)
+
+FORBIDDEN_TOP_LEVEL = frozenset(
+    {
+        "networkx",
+        "constraint",
+        "ortools",
+        "simpleai",
+        "igraph",
+        "pyswip",
+        "legacy",
+    }
+)
+
+WAREHOUSE_FORBIDDEN_LAYERS = frozenset(
+    {
+        "streamlit",
+        "pandas",
+        "matplotlib",
+        "numpy",
+        "ui",
+        "experiments",
+    }
+)
+
+
+def _iter_python_files(root: Path) -> list[Path]:
+    """Liệt kê mọi file .py dưới root, bỏ qua các thư mục bị loại trừ."""
+    files: list[Path] = []
+    for path in sorted(root.rglob("*.py")):
+        rel_parts = path.relative_to(REPO_ROOT).parts
+        if any(part in EXCLUDED_DIRS for part in rel_parts):
+            continue
+        files.append(path)
+    return files
+
+
+def _extract_imports(path: Path) -> list[tuple[int, str | None, list[str]]]:
+    """Trích xuất mọi lệnh import từ AST: (level, module, danh sách tên alias)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    imports: list[tuple[int, str | None, list[str]]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                imports.append((0, alias.name, []))
+        elif isinstance(node, ast.ImportFrom):
+            names = [alias.name for alias in node.names]
+            imports.append((node.level, node.module, names))
+    return imports
+
+
+def test_warehouse_only_imports_stdlib_or_warehouse() -> None:
+    """Mọi file dưới warehouse/ chỉ được import thư viện chuẩn Python hoặc warehouse."""
+    py_files = _iter_python_files(WAREHOUSE_DIR)
+    assert py_files, "Không tìm thấy file Python nào dưới warehouse/."
+
+    violations: list[str] = []
+    allowed_top = sys.stdlib_module_names | {"warehouse"}
+
+    for path in py_files:
+        rel = path.relative_to(REPO_ROOT)
+        for level, module, _names in _extract_imports(path):
+            if level > 0:
+                continue  # import tương đối nội bộ gói warehouse được phép
+            if module is None:
+                continue
+            top = module.split(".")[0]
+            if top not in allowed_top:
+                violations.append(f"{rel}: import '{module}' không thuộc stdlib hoặc warehouse")
+
+    assert not violations, "\n".join(violations)
+
+
+def test_no_forbidden_libraries_anywhere() -> None:
+    """Không file .py nào trong repo (trừ .venv/, legacy/) được import thư viện cấm."""
+    py_files = _iter_python_files(REPO_ROOT)
+    assert py_files
+
+    violations: list[str] = []
+
+    for path in py_files:
+        rel = path.relative_to(REPO_ROOT)
+        for level, module, names in _extract_imports(path):
+            if level > 0 or module is None:
+                continue
+            top = module.split(".")[0]
+            if top in FORBIDDEN_TOP_LEVEL or top.startswith("aima"):
+                violations.append(f"{rel}: cấm import '{module}'")
+            # Kiểm tra scipy.sparse.csgraph ở mọi dạng import
+            if module == "scipy.sparse.csgraph" or module.startswith("scipy.sparse.csgraph."):
+                violations.append(f"{rel}: cấm import '{module}'")
+            if module == "scipy.sparse" and "csgraph" in names:
+                violations.append(f"{rel}: cấm import 'scipy.sparse.csgraph'")
+            if module == "scipy" and "sparse.csgraph" in names:
+                violations.append(f"{rel}: cấm import 'scipy.sparse.csgraph'")
+
+    assert not violations, "\n".join(violations)
+
+
+def test_planner_does_not_import_search_energy() -> None:
+    """warehouse/planner.py (nếu tồn tại) không được import search_energy (đặc tả §9)."""
+    planner_path = WAREHOUSE_DIR / "planner.py"
+    if not planner_path.exists():
+        return
+
+    violations: list[str] = []
+    for level, module, names in _extract_imports(planner_path):
+        if module is not None:
+            parts = module.split(".")
+            if "search_energy" in parts:
+                violations.append(f"warehouse/planner.py: cấm import '{module}'")
+        if "search_energy" in names and (level > 0 or module in {"warehouse", None}):
+            violations.append("warehouse/planner.py: cấm import 'search_energy'")
+
+    assert not violations, "\n".join(violations)
+
+
+def test_warehouse_does_not_import_upper_layers() -> None:
+    """warehouse/** không được import streamlit, pandas, matplotlib, numpy, ui, experiments."""
+    py_files = _iter_python_files(WAREHOUSE_DIR)
+    violations: list[str] = []
+
+    for path in py_files:
+        rel = path.relative_to(REPO_ROOT)
+        for level, module, _names in _extract_imports(path):
+            if level > 0 or module is None:
+                continue
+            top = module.split(".")[0]
+            if top in WAREHOUSE_FORBIDDEN_LAYERS:
+                violations.append(f"{rel}: tầng warehouse không được import '{module}'")
+
+    assert not violations, "\n".join(violations)
