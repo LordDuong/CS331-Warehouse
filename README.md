@@ -1,10 +1,22 @@
 # Smart Warehouse Robot Simulator (Base + pin)
 
-Bộ mô phỏng lập kế hoạch cho đội robot lấy hàng trong kho thông minh (môn Nhập môn Trí tuệ Nhân tạo, Chương 3). Hệ thống gồm hai bài toán lõi tự cài đặt từ đầu — tìm đường trên lưới có trọng số (BFS, DFS, UCS, Greedy Best-First, A*) và xếp lịch CSP (Backtracking, +MRV, +MRV+FC) — cùng phần mở rộng **Base + pin** (pin hữu hạn mang qua slot, trạm sạc tách khỏi depot, chẩn đoán vô nghiệm 5 bước), giao diện Streamlit 2 tab và bộ thí nghiệm tái lập theo seed.
+Bộ mô phỏng lập kế hoạch cho đội robot lấy hàng trong kho thông minh (môn *Nhập môn Trí tuệ Nhân tạo*, Chương 3).
+
+- **Base (bắt buộc theo đề bài):** tự cài đặt 5 thuật toán tìm đường trên lưới 2D có trọng số (`BFS`, `DFS`, `UCS`, `Greedy Best-First`, `A*`) và bộ giải bài toán thỏa mãn ràng buộc CSP (`Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + Forward Checking`) để phân công từng task lấy hàng vào cặp `(robot, slot)`, chứng minh vô nghiệm và phân biệt rạch ròi với hết thời gian (`timeout`).
+- **Base + pin (phần mở rộng):** bổ sung dung lượng pin hữu hạn `B_max` và pin đầu `b0` mang qua các slot, trạm sạc đặt tách khỏi depot (tối đa 1 robot/trạm/slot, thời gian sạc tính trực tiếp vào slot), tìm đường độc lập trên trạng thái `(ô, pin)` có 2 quy tắc cắt tỉa, ràng buộc chuỗi `BATTERY_OK` có kiểm tra trên phép gán dở dang, và chẩn đoán vô nghiệm 5 bước.
+- **Giao diện & thí nghiệm:** ứng dụng web Streamlit 2 tab (`Base — đề bài` và `Base + pin`) cùng 6 bộ thí nghiệm tái lập hoàn toàn theo `--seed`.
+
+---
+
+## Yêu cầu hệ thống
+
+- **Python `3.12+`** (đã cố định dòng `3.12` tại [`.python-version`](.python-version)).
+- **`uv`** (khuyến nghị) hoặc `pip` + `venv`.
+- **Docker** và **Docker Compose** (tùy chọn, nếu chạy trong container).
+
+---
 
 ## Cài đặt
-
-Yêu cầu Python 3.12+.
 
 ### Cách khuyến nghị (dùng `uv`)
 
@@ -12,10 +24,10 @@ Yêu cầu Python 3.12+.
 uv sync
 ```
 
-### Cách thay thế (không dùng `uv`)
+### Cách thay thế (dùng `venv` + `pip`)
 
 ```bash
-python -m venv .venv
+python3.12 -m venv .venv
 # Linux / macOS:
 source .venv/bin/activate
 # Windows (PowerShell):
@@ -24,68 +36,179 @@ source .venv/bin/activate
 pip install streamlit pandas matplotlib pytest ruff
 ```
 
-## Lệnh thường dùng
+---
 
-```bash
-uv run pytest              # chạy bộ test nhanh
-uv run pytest -m slow      # chạy bộ test nặng (duyệt vét cạn, quét tham số)
-uv run ruff check .        # kiểm tra lint
-uv run ruff format .       # định dạng mã nguồn
-```
+## Chạy giao diện Streamlit
 
-## Chạy giao diện
-
-Khởi chạy ứng dụng Streamlit hai tab bằng lệnh:
+Khởi chạy ứng dụng hai tab:
 
 ```bash
 uv run streamlit run app.py
 ```
 
-(Hoặc `streamlit run app.py` nếu đã kích hoạt môi trường ảo `.venv`.)
+(Hoặc `streamlit run app.py` nếu đã kích hoạt môi trường ảo `.venv`.) Mặc định ứng dụng mở tại `http://localhost:8501`.
 
-Thanh bên dùng chung cho phép chọn thuật toán tìm đường (`BFS`, `DFS`, `UCS`, `Greedy`, `A*`), phương pháp giải CSP (`Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + FC`) và giới hạn thời gian CSP (1–60 giây).
+**Thanh bên dùng chung (Sidebar):**
+- **Thuật toán tìm đường:** `BFS`, `DFS`, `UCS`, `Greedy Best-First`, `A*` (mặc định `A*`). Chọn thuật toán không tối ưu (`BFS`, `DFS`, `Greedy`) sẽ hiện cảnh báo ở Tab 1; tại Tab 2, hệ thống tự động dùng `A*` cho bảng chặng tối ưu theo quy ước C12 và hiển thị thông báo rõ ràng.
+- **Phương pháp CSP:** `Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + FC` (mặc định `Backtracking + MRV + FC`).
+- **Giới hạn thời gian CSP:** thanh trượt `1–60` giây (mặc định `10` giây).
 
-- **Tab 1 — Base — đề bài**: chạy kịch bản demo 4 bước của đề bài, chỉnh sửa độ dài slot, lịch sẵn sàng của robot, vật cản trên bản đồ, nhập/xuất file instance JSON, xem bản đồ lộ trình, bảng chặng đi-về, thời gian biểu Robot × Slot, biểu đồ Gantt và kết quả thí nghiệm Exp 1, Exp 2.
-- **Tab 2 — Base + pin**: chạy kịch bản demo 6 bước (7 tình huống), chỉnh thông số pin (`B_max`, `b0` từng robot, tốc độ sạc `ρ`, dự trữ `μ`, bật/tắt từng trạm sạc và cờ `refill`), xem chẩn đoán vô nghiệm 5 bước, bản đồ kèm trạm sạc và lớp **energy map**, ma trận chặng & bảng chế độ hoạt động (`mode_table`), biểu đồ Gantt có đoạn sạc, biểu đồ pin theo từng robot và ô truy vấn độc lập **Tìm đường có pin** (bài toán con 1b, module M2). (Mục thí nghiệm Exp 1+ … 4+ sẽ được bổ sung ở milestone MS11.)
+---
 
-## Thí nghiệm
+## Hướng dẫn chạy kịch bản demo
+
+Mỗi tab tự nạp sẵn instance demo chuẩn và có sẵn các nút kịch bản kèm thanh đối chiếu **`Kỳ vọng: … • Thực tế: … ✓/✗`**. Để theo dõi đúng các con số chuẩn dưới đây, giữ thanh bên ở mặc định **`A*`** và **`Backtracking + MRV + FC`**.
+
+### Tab 1 — `Base — đề bài` (kịch bản 4 bước của đề)
+
+Mặc định nạp [`data/assignment_instance.json`](data/assignment_instance.json) (2 robot `R1`, `R2`; 3 slot `16 / 12 / 16` phút; 4 task `A, B, C, D`).
+
+| Bước | Nút cần bấm trên giao diện | Kết quả kỳ vọng |
+|---|---|---|
+| 1 | **`Nạp kho mẫu, tính đường cho mọi task`** | **Khả thi**. Bảng chặng đi-về cho đúng `A = 16′` (`8+8`), `B = 12′` (`6+6`), `C = 8′` (`4+4`), `D = 16′` (`8+8`); slot khả thi lần lượt `A: [1]`, `B: [2, 3]`, `C: [1, 2, 3]`, `D: [1]`. |
+| 2 | **`Xếp lịch khả thi, vẽ từng chuyến trong slot`** | **Khả thi**. Bảng thời gian biểu và biểu đồ Gantt hiện lịch hợp lệ (ví dụ `R1`: `A` ở Slot 1 `0–16′`, `B` ở Slot 2 `16–28′`; `R2`: `D` ở Slot 1 `0–16′`, `C` ở Slot 2 `16–24′`; Slot 3 `Idle`); bản đồ vẽ lộ trình đi-về từng task. |
+| 3 | **`Đổi Slot 1 từ 16 xuống 15 phút`** | **Vô nghiệm (đã chứng minh)**. Chẩn đoán liệt kê cả **`Task A`** (cửa sổ `[1, 1]`, cần 16′ > 15′) và **`Task D`** (cửa sổ `[1, 2]`, Slot 1 = 15′, Slot 2 = 12′ < 16′). |
+| 4a | **`Khôi phục Slot 1; R1 nghỉ Slot 2`** | **Khả thi**. Slot 1 trở lại 16′, `R1` bỏ trống Slot 2 (`Idle`), bộ giải tự sắp xếp lại lịch (chuyển `B` sang Slot 3 hoặc phân công hợp lệ khác). |
+| 4b | **`Khôi phục Slot 1; đặt kệ tại (6, 6)`** | **Vô nghiệm (đã chứng minh)**. Ô `(6, 6)` được tô nhấn trên bản đồ; chuyến đi-về của `A` tăng từ `16′` lên `20′` (> 16′ của Slot 1) trong khi `D` vẫn `16′`, nên chỉ **`Task A`** rỗng miền. |
+| Khôi phục | **`Khôi phục mặc định`** | Đưa Tab 1 về lại instance gốc (trạng thái **Khả thi**). |
+
+> **Mẹo kiểm chứng thêm ở Tab 1:** đổi thuật toán tìm đường ở thanh bên sang **`BFS`** trên kho mặc định — BFS đi xuyên hai ô chậm (`~`) nên `A` và `D` tốn `24′` đi-về (`12 + 12`), lịch lập tức thành **Vô nghiệm**. Mục **`Chỉnh dữ liệu`** cho phép tự sửa độ dài slot, lịch sẵn sàng của robot, bật/tắt kệ hàng tại `(row, col)` và tải lên/tải xuống JSON.
+
+### Tab 2 — `Base + pin` (kịch bản 6 bước / 7 tình huống)
+
+Mặc định nạp [`data/assignment_energy.json`](data/assignment_energy.json) (`B_max = b0 = 26`, `ρ = 1`, `μ = 0`, `refill = False`, trạm `K` bật, trạm `L` tắt).
+
+| Bước | Nút cần bấm trên giao diện | Kết quả kỳ vọng |
+|---|---|---|
+| 1 | **`Bước 1: B_max = 30 (lịch Base vẫn đúng)`** | **Khả thi**. Robot làm `A + B` hết `28` pin, robot kia làm `D + C` hết `24` pin (`≤ 30`); không cần sạc — chứng minh Base là trường hợp riêng. |
+| 2 | **`Bước 2: B_max = 26 (sạc giữa lịch, dời B)`** | **Khả thi (đổi lịch)**. Sau Slot 1 cả hai robot còn `10` pin nên `B` (`12` pin, `12′ = L_2`) không thể ở Slot 2; robot làm `B` phải **Chỉ sạc** tại trạm `K` ở Slot 2 (`10 → 8 → 16 → 14`, sạc `8′`) rồi làm `B` ở Slot 3 (`14 → 2`). Biểu đồ Gantt hiện đoạn sạc gạch chéo và biểu đồ pin giải thích trực quan. |
+| 3 | **`Bước 3: B_max = 15 (A, D vượt khả năng pin)`** | **Vô nghiệm — Chẩn đoán Bước 2/5 (`task_battery`)**: `Task A` và `Task D` cần `16` pin > `15`, ghé trạm dài `20′ > 16′` nên rỗng miền sau lọc pin `U3`. |
+| 4 | **`Bước 4: B_max = 26, tắt trạm K`** | **Vô nghiệm — Chẩn đoán Bước 5/5 (`chain_battery`, không có trạm sạc)**: mỗi chuyến đơn lẻ `≤ 16 ≤ 26`, nhưng chuỗi slot cho `A + B` cần `28 > 26` khi `K = ∅`. |
+| 5 | **`Bước 5: Tắt trạm K + bật refill`** | **Khả thi** ngay không cần sạc vì pin được đặt lại `26` đầu mỗi slot, cho thấy độ khó đến từ ràng buộc pin mang qua slot. |
+| 6a | **`Bước 6a: b0(R2) = 22, chỉ trạm K`** | **Vô nghiệm — Chẩn đoán Bước 4/5 (`station_shortage`)**: sau Slot 1, `R1` còn `10` pin (cần sạc cho `B`) và `R2` còn `6` pin (cần sạc cho `C`), cả hai cùng tranh trạm `K` ở Slot 2. |
+| 6b | **`Bước 6b: b0(R2) = 22, bật thêm trạm L`** | **Khả thi**. Ở Slot 2, một robot sạc tại `K` và robot kia sạc tại `L` (cùng giải tỏa tranh trạm), rồi hoàn thành `B` và `C` ở Slot 3 (còn `2` pin). |
+| Khôi phục | **`Khôi phục mặc định`** | Trả Tab 2 về tình huống mặc định (`B_max = 26`, chỉ trạm `K` bật). |
+
+> **Hai tính năng tương tác bổ sung ở Tab 2:**
+> - Tích **`Lớp energy map`** ngay trên bản đồ để hiện nhiệt đồ năng lượng tối thiểu từ từng ô tới trạm sạc đang bật gần nhất (Dijkstra ngược).
+> - Kéo xuống mục **`Tìm đường có pin (truy vấn độc lập M2)`** và bấm **`Tìm đường có pin`** với giá trị mặc định (`depot`, `b_start = 5` → `A`, `A*`): khi `K` bật sẽ trả về **`Tới được nhờ sạc`** (`19` phút, `7` phút sạc); khi tắt `K` (ví dụ sau khi bấm Bước 4) sẽ trả về **`Có đường nhưng không đủ pin`**.
+
+---
+
+## Chạy thí nghiệm và xuất bảng báo cáo
 
 Hệ thống gồm **6 thí nghiệm tái lập theo `--seed`** (mặc định `0`), chia làm 2 nhóm:
 
-- **Base:** **Exp 1** (so sánh 5 thuật toán tìm đường trên lưới 10×10, 20×20, 50×50 với chi phí đều/không đều, mật độ vật cản 0.1/0.2/0.3 và ca không tới được) và **Exp 2** (so sánh 3 phương pháp CSP `bt`, `bt_mrv`, `bt_mrv_fc` theo số task, số robot và mức ràng buộc `low`/`high`).
-- **Base + pin:** **Exp 1+** (5 thuật toán trên trạng thái `(ô, pin)`, lưới 10×10/20×20/50×50, 1/2/4 trạm, mức pin `{0.5, 0.75, 1.0, 1.5} × E*` và 4 chế độ cắt tỉa), **Exp 2+** (3 phương pháp CSP có pin theo 4 họ `tasks`, `robots`, `slots`, `stations` kèm chẩn đoán 5 bước), **Exp 3+** (quét ngưỡng pin `α ∈ [0.5, 4.0]` kèm toàn bộ mốc demo `no-station-24..30` và `station-x1..x3`), và **Exp 4+** (bật/tắt 4 ràng buộc/cơ chế `refill`, `c4_station`, `modes`, `partial_check` trên cả 3 phương pháp CSP).
+- **Base:**
+  - **Exp 1 (`exp1_search`):** so sánh 5 thuật toán tìm đường trên lưới `10×10`, `20×20`, `50×50`, chi phí đều/không đều, mật độ vật cản `0.1 / 0.2 / 0.3` và các ca bị chặn kín (`walled_case`).
+  - **Exp 2 (`exp2_csp`):** so sánh 3 phương pháp CSP (`bt`, `bt_mrv`, `bt_mrv_fc`) theo họ `tasks` (`4..12`) và `robots` (`2..4`) ở mức ràng buộc `low` / `high`.
+- **Base + pin:**
+  - **Exp 1+ (`exp1p_energy_search`):** 5 thuật toán trên trạng thái `(ô, pin)`, lưới `10×10 / 20×20 / 50×50`, `1 / 2 / 4` trạm, mức pin `{0.5, 0.75, 1.0, 1.5} × E*` và 4 chế độ cắt tỉa (`none`, `energy_map`, `dominance`, `both`).
+  - **Exp 2+ (`exp2p_energy_csp`):** 3 phương pháp CSP có pin theo 4 họ (`tasks`, `robots`, `slots`, `stations`) kèm phân bố chẩn đoán 5 bước.
+  - **Exp 3+ (`exp3p_threshold`):** quét ngưỡng `B_max` theo `α ∈ [0.5, 4.0]` (lọc Base-feasible) kèm toàn bộ mốc demo (`no-station-24..30`, `station-x1..x3`).
+  - **Exp 4+ (`exp4p_ablation`):** so sánh cấu hình mặc định với 4 biến thể (`refill=on`, `c4_station=off`, `modes=charge_only`, `partial_check=off`) trên cả 3 phương pháp CSP (`b_max_factor = 0.7`, lọc Base-feasible).
+
+### Lệnh chạy thí nghiệm
 
 ```bash
-# Chạy toàn bộ 6 thí nghiệm đầy đủ (30 seed mỗi điểm) -> lưu CSV, PNG và results/README.md
+# Chạy toàn bộ 6 thí nghiệm bản đầy đủ (30 seed mỗi điểm, ~7–8 phút)
+# -> ghi CSV, PNG và results/README.md vào results/
 uv run python -m experiments.run_all
 
-# Chạy toàn bộ bản nhanh -> lưu vào results/quick/ (đã git-ignore) và results/quick/README.md
+# Chạy toàn bộ bản nhanh (~3–4 giây)
+# -> ghi vào results/quick/ (đã git-ignore) và results/quick/README.md
 uv run python -m experiments.run_all --quick
 
-# Chạy riêng từng module (thêm --quick cho bản nhanh, --seed <n> để đổi seed)
+# Chạy riêng từng module (thêm --quick cho bản nhanh, --seed <n> để đổi seed):
 uv run python -m experiments.exp1_search
 uv run python -m experiments.exp2_csp
 uv run python -m experiments.exp1p_energy_search
 uv run python -m experiments.exp2p_energy_csp
 uv run python -m experiments.exp3p_threshold
 uv run python -m experiments.exp4p_ablation
+
+# Chuyển 6 file results/exp*_summary.csv thành 6 bảng Markdown trong docs/report/tables/
+uv run python -m experiments.make_report_tables
 ```
 
-Toàn bộ kết quả đầy đủ (`results/exp*_raw.csv`, `results/exp*_summary.csv`, các biểu đồ PNG và tóm tắt tại `results/README.md`) có thể xem trực tiếp hoặc chạy lại bản nhanh ngay trong giao diện Streamlit ở mục **Thí nghiệm (Exp 1, Exp 2)** (Tab 1) và **Thí nghiệm (Exp 1+ … 4+)** (Tab 2).
+**Nơi lưu kết quả:**
+- Bản đầy đủ: [`results/`](results/) gồm `exp*_raw.csv`, `exp*_summary.csv`, 17 biểu đồ `exp*_*.png` và tóm tắt [`results/README.md`](results/README.md).
+- Bản nhanh (`--quick` hoặc nút **`Chạy bản nhanh`** ngay trong Tab 1 / Tab 2 của Streamlit): `results/quick/` (không commit vào Git).
+- Bảng Markdown cho báo cáo: [`docs/report/tables/`](docs/report/tables/) (`exp1_search.md` … `exp4p_ablation.md`).
+
+---
+
+## Chạy kiểm thử và kiểm tra mã nguồn
+
+```bash
+uv run pytest                  # bộ kiểm thử nhanh (< 60 giây; gồm kiểm tra kiến trúc AST, UI AppTest, validator độc lập)
+uv run pytest -m slow          # bộ kiểm thử nặng (đối chiếu 320 instance ngẫu nhiên với duyệt vét cạn độc lập)
+uv run ruff check .            # kiểm tra lint
+uv run ruff format --check .   # kiểm tra định dạng mã nguồn
+```
+
+---
+
+## Chạy bằng Docker
+
+Dự án cung cấp sẵn [`Dockerfile`](Dockerfile), [`docker-compose.yml`](docker-compose.yml) và [`.dockerignore`](.dockerignore) đóng gói một service `app` chạy Streamlit trên cổng `8501` (sử dụng `python:3.12-slim` và `uv`).
+
+```bash
+# Dựng image và chạy container ở chế độ nền
+docker compose build
+docker compose up -d
+
+# Kiểm tra trạng thái sống của Streamlit (kỳ vọng trả về: ok)
+curl -fsS http://localhost:8501/_stcore/health
+
+# Mở trình duyệt tại http://localhost:8501
+# Dừng và gỡ container sau khi dùng xong
+docker compose down
+```
+
+---
 
 ## Cấu trúc thư mục
 
 ```text
-warehouse/      Lõi thuật toán và mô hình bài toán (chỉ dùng thư viện chuẩn Python)
-data/           Các file instance JSON chuẩn (demo Base, Base + pin, Figure 2, bản đồ 10x10)
-tests/          Bộ kiểm thử pytest (bao gồm kiểm tra kiến trúc và oracle độc lập)
-results/        Kết quả CSV và biểu đồ PNG của thí nghiệm
-docs/           Đặc tả, kiến trúc, hướng dẫn cột mốc và báo cáo
-legacy/         Mã nguồn cũ chỉ dùng để đối chiếu (không import)
+.
+├── app.py                          Điểm vào Streamlit (sidebar dùng chung + 2 tab)
+├── Dockerfile                      Image Python 3.12 + uv chạy giao diện Streamlit
+├── docker-compose.yml              Cấu hình 1 service `app` mở cổng 8501:8501
+├── .dockerignore                   Loại trừ .git, .venv, cache, docs, legacy, results/quick
+├── .python-version                 Cố định dòng Python 3.12
+├── pyproject.toml / uv.lock        Khai báo thư viện, cấu hình pytest và ruff
+├── .github/workflows/ci.yml        CI tự động (ruff format, ruff check, pytest)
+├── warehouse/                      Lõi thuật toán & mô hình (chỉ dùng thư viện chuẩn Python)
+│   ├── models.py                   M0: các dataclass dùng chung (đặc tả §14.2)
+│   ├── instance_io.py              M0: đọc/ghi/kiểm hợp lệ JSON (đặc tả §14.1)
+│   ├── grid.py                     M1: lưới địa hình, τ(c), e(c), thứ tự ô kề
+│   ├── search.py                   M1: BFS, DFS, UCS, Greedy, A*, build_leg_table
+│   ├── energy.py                   M2: Dijkstra ngược tạo energy map (e_g, e_K)
+│   ├── search_energy.py            M2: tìm đường trên trạng thái (ô, pin) có cắt tỉa
+│   ├── csp.py                      M3: bộ giải CSP tổng quát (bt, bt_mrv, bt_mrv_fc + global checks)
+│   ├── scheduling.py               M4: mô hình CSP Base
+│   ├── battery.py                  M5 helper: 5 hoạt động, hàm chuyển F_a, cận trên pin
+│   ├── scheduling_energy.py        M5: mô hình CSP Base + pin, BATTERY_OK / ACTIVITY
+│   ├── planner.py                  M6: plan_base, plan_energy, chẩn đoán 5 bước, hàm sửa thuần
+│   ├── demo.py                     M6/M8: kịch bản demo Base (4 bước) & Base + pin (6 bước)
+│   └── generator.py                M7: bộ sinh lưới và instance tất định theo seed
+├── ui/                             M8: giao diện Streamlit (state, draw thuần matplotlib, 2 tab, thí nghiệm)
+├── experiments/                    M7: 6 script Exp 1..4+, run_all.py, make_report_tables.py
+├── data/                           4 file instance JSON chuẩn (assignment, energy, figure2, legacy)
+├── results/                        CSV, 17 biểu đồ PNG bản đầy đủ và results/README.md
+├── tests/                          22 bộ kiểm thử pytest (gồm brute_force.py, schedule_validator.py)
+├── docs/                           Đặc tả, kiến trúc, kiểm kê tiêu chí, khung báo cáo và nhật ký cột mốc
+└── legacy/                         Mã nguồn cũ chỉ để đối chiếu (không import)
 ```
+
+---
 
 ## Tài liệu tham khảo
 
-- Đặc tả nhóm & đề bài: [`docs/spec/`](docs/spec/)
-- Tài liệu kiến trúc: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- Quy trình chạy theo cột mốc: [`docs/antigravity/README.md`](docs/antigravity/README.md)
+- Đặc tả nhóm & đề bài gốc: [`docs/spec/`](docs/spec/) ([`SPEC-base-pin.md`](docs/spec/SPEC-base-pin.md), [`ASSIGNMENT.md`](docs/spec/ASSIGNMENT.md))
+- Tài liệu kiến trúc & hợp đồng: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Bản đồ mã nguồn (dành cho nhóm ôn tập): [`docs/CODEBASE.md`](docs/CODEBASE.md)
+- Bảng đối chiếu tiêu chí hoàn thành & bằng chứng: [`docs/CHECKLIST.md`](docs/CHECKLIST.md)
+- Khung báo cáo, mã giả & bảng số liệu: [`docs/report/`](docs/report/) ([`README.md`](docs/report/README.md), [`pseudocode.md`](docs/report/pseudocode.md), [`tables/`](docs/report/tables/))
+- Tổng hợp kết quả thí nghiệm: [`results/README.md`](results/README.md)

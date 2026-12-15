@@ -20,7 +20,7 @@
 | MS09 | plan_energy, chẩn đoán, validator | ✅ đã duyệt | [MS09-plan-energy-diagnosis.md](milestones/MS09-plan-energy-diagnosis.md) | `ms09` |
 | MS10 | UI tab 2 | ✅ đã duyệt | [MS10-ui-tab-energy.md](milestones/MS10-ui-tab-energy.md) | `ms10` |
 | MS11 | Exp 1+ … 4+ | ✅ đã duyệt | [MS11-energy-experiments.md](milestones/MS11-energy-experiments.md) | `ms11` |
-| MS12 | Đóng gói, CHECKLIST, khung báo cáo | ⏳ chưa làm | — | — |
+| MS12 | Đóng gói, CHECKLIST, khung báo cáo | ✅ đã duyệt | [MS12-packaging-delivery.md](milestones/MS12-packaging-delivery.md) | `ms12` |
 | MS13 | (tùy chọn) MAC/AC-3 | ⏳ chưa làm | — | — |
 
 Trạng thái: ⏳ chưa làm · 🔨 đang làm · 🔍 đang review · ✅ đã duyệt.
@@ -80,6 +80,10 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `experiments/exp3p_threshold.py` | Exp 3+: quét α của B_max trên 30 instance Base-khả thi, cùng các mốc demo | `NAME`, `run`, `summarize`, `plot`, `main`, `status_disagreements` | [MS11](milestones/MS11-energy-experiments.md) |
 | `experiments/exp4p_ablation.py` | Exp 4+: bật tắt refill, C4, chế độ sạc, kiểm tra dở dang trên 30 instance Base-khả thi (hệ số pin 0,7) | `NAME`, `run`, `summarize`, `plot`, `main` | [MS11](milestones/MS11-energy-experiments.md) |
 | `experiments/run_all.py` | chạy cả 6 thí nghiệm, viết `results/README.md`; `--quick`, `--seed`, `--reuse-base` | `main`, `write_results_readme` | [MS11](milestones/MS11-energy-experiments.md) |
+| `experiments/make_report_tables.py` | biến 6 file `results/exp*_summary.csv` thành 6 bảng Markdown cho báo cáo | `build_all_tables`, `format_exp…_table`, `main` | [MS12](milestones/MS12-packaging-delivery.md) |
+| `Dockerfile`, `docker-compose.yml`, `.dockerignore` | image Python 3.12 + uv chạy app ở cổng 8501; đã build và chạy thử bằng podman | — | [MS12](milestones/MS12-packaging-delivery.md) |
+| `docs/CHECKLIST.md` | đối chiếu 27 yêu cầu (§21 và đề) với bằng chứng: 22 ✅, 5 ⚠️ (việc của nhóm) | — | [MS12](milestones/MS12-packaging-delivery.md) |
+| `docs/report/` | khung báo cáo theo §16.3, mã giả khớp code, 6 bảng số liệu | — | [MS12](milestones/MS12-packaging-delivery.md) |
 | `ui/experiments_view.py` (MS11) | cache đọc CSV và ảnh; mục thí nghiệm của tab 2 | `render_energy_experiments` | [MS11](milestones/MS11-energy-experiments.md) |
 | `results/` | CSV và PNG bản đầy đủ của Exp 1, 2 (MS05) và Exp 1+ … 4+ (MS11), `README.md` tóm tắt (`results/quick/` không đưa vào git) | — | [MS05](milestones/MS05-generator-exp1-exp2.md), [MS11](milestones/MS11-energy-experiments.md) |
 | `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
@@ -187,3 +191,10 @@ hoặc không có `--quick` (bản đầy đủ, khoảng 7,5 phút, ghi đè `r
     thi từ 33,3% lên 100%; Exp 3+ lên đủ 100% từ α = 2,5.
   - Prompt MS13 ghi thêm: Exp 2+, 3+, 4+ lấy danh sách phương pháp từ `csp.METHODS`, nên thêm `mac` thì
     phải chạy lại cả ba.
+- 15/12/2026 — Duyệt MS12, không cần vòng sửa.
+  - Kiến trúc sư so kết quả chạy lại với bản MS11 (trùng trừ cột thời gian), kiểm mọi tên test dẫn trong
+    CHECKLIST và README, so mã giả với code, và tra phiên bản Action trên GitHub.
+  - Máy không có Docker: kiến trúc sư build và chạy image bằng podman (health `ok`, app đủ 2 tab) và ghi
+    vào CHECKLIST. Với podman không cần root, dùng `127.0.0.1` thay `localhost`.
+  - Còn lại là việc của nhóm: viết phần phân tích của báo cáo, quay video 2 phút, ôn module, thuyết
+    trình. MS13 (MAC/AC-3) là tuỳ chọn.

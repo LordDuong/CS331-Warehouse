@@ -1,0 +1,13 @@
+.git
+.venv
+__pycache__
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+.ruff_cache
+results/quick
+legacy
+docs
+.claude
+.github
+.DS_Store
