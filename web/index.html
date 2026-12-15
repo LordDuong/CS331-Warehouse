@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mô phỏng Robot Kho Hàng Thông Minh — Base + pin</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="top-bar" class="top-bar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">🤖</div>
+      <div>
+        <h1 class="brand-title">Mô phỏng Robot Kho Hàng Thông Minh</h1>
+        <p class="brand-subtitle">Base + pin · Tìm đường &amp; Lập lịch CSP bằng Python thật qua Pyodide</p>
+      </div>
+    </div>
+
+    <div class="global-controls">
+      <label class="ctrl-group" for="global-algo">
+        <span data-explain="heuristic">Tìm đường</span>
+        <select id="global-algo">
+          <option value="astar" selected>A*</option>
+          <option value="ucs">UCS</option>
+          <option value="bfs">BFS</option>
+          <option value="dfs">DFS</option>
+          <option value="greedy">Greedy</option>
+        </select>
+      </label>
+
+      <label class="ctrl-group" for="global-method">
+        <span id="global-method-label" data-explain="method_fc">Phương pháp CSP</span>
+        <select id="global-method">
+          <option value="bt_mrv_fc" selected>Backtracking + MRV + FC</option>
+          <option value="bt_mrv">Backtracking + MRV</option>
+          <option value="bt">Backtracking</option>
+        </select>
+      </label>
+
+      <label class="ctrl-group ctrl-slider" for="global-time-limit">
+        <span>Giới hạn CSP: <strong id="global-time-limit-val">10s</strong></span>
+        <input id="global-time-limit" type="range" min="1" max="60" step="1" value="10">
+      </label>
+
+      <button id="btn-stop-worker" type="button" class="btn btn-danger btn-sm" disabled
+              title="Dừng phép tính đang chạy và khởi động lại Web Worker (giữ nguyên kho đang sửa)">
+        ⏹ Dừng
+      </button>
+
+      <div id="pyodide-status" class="status-pill status-loading" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="pyodide-status-text">Đang khởi động Pyodide...</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="loading-bar-wrap" class="loading-bar-wrap">
+    <div class="loading-bar-track">
+      <div id="loading-bar-fill" class="loading-bar-fill" style="width: 6%"></div>
+    </div>
+    <div id="loading-bar-text" class="loading-bar-text">Đang khởi tạo Web Worker và tải Pyodide 314.0.8...</div>
+  </div>
+
+  <div id="global-error-banner" class="alert alert-error hidden" role="alert"></div>
+
+  <nav id="tab-nav" class="tab-nav" role="tablist" aria-label="Các chế độ xem">
+    <button id="tab-btn-base" type="button" class="tab-btn active" role="tab"
+            aria-selected="true" data-tab="base">
+      1. Kho &amp; lịch Base
+    </button>
+    <button id="tab-btn-energy" type="button" class="tab-btn" role="tab"
+            aria-selected="false" data-tab="energy">
+      2. Base + pin
+    </button>
+    <button id="tab-btn-search" type="button" class="tab-btn" role="tab"
+            aria-selected="false" data-tab="search">
+      3. Tìm đường từng bước
+    </button>
+    <button id="tab-btn-experiments" type="button" class="tab-btn" role="tab"
+            aria-selected="false" data-tab="experiments">
+      4. Thí nghiệm
+    </button>
+    <button id="tab-btn-qa" type="button" class="tab-btn" role="tab"
+            aria-selected="false" data-tab="qa">
+      5. Hỏi đáp bảo vệ
+    </button>
+  </nav>
+
+  <main id="main-content" class="main-content">
+    <section id="view-base" class="view-panel" role="tabpanel" aria-labelledby="tab-btn-base"></section>
+
+    <section id="view-energy" class="view-panel hidden" role="tabpanel" aria-labelledby="tab-btn-energy"></section>
+
+    <section id="view-search" class="view-panel hidden" role="tabpanel" aria-labelledby="tab-btn-search"></section>
+
+    <section id="view-experiments" class="view-panel hidden" role="tabpanel" aria-labelledby="tab-btn-experiments"></section>
+
+    <section id="view-qa" class="view-panel hidden" role="tabpanel" aria-labelledby="tab-btn-qa"></section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

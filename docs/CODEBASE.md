@@ -23,6 +23,7 @@
 | MS12 | Đóng gói, CHECKLIST, khung báo cáo | ✅ đã duyệt | [MS12-packaging-delivery.md](milestones/MS12-packaging-delivery.md) | `ms12` |
 | MS13 | (tùy chọn) MAC/AC-3 | ⏳ chưa làm | — | — |
 | MS14 | Giao diện: so sánh 5 thuật toán tìm đường, kho ngẫu nhiên, sửa task, Kiểm tra lịch | ✅ đã duyệt | [MS14-ui-route-panel-editing.md](milestones/MS14-ui-route-panel-editing.md) | `ms14` |
+| MS15 | Trang web tương tác (HTML/JS + Pyodide), animation, giải thích, hỏi đáp bảo vệ | ✅ đã duyệt | [MS15-web-interactive-demo.md](milestones/MS15-web-interactive-demo.md) | `ms15` |
 
 Trạng thái: ⏳ chưa làm · 🔨 đang làm · 🔍 đang review · ✅ đã duyệt.
 
@@ -46,7 +47,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | M5 Lịch có pin | `warehouse/battery.py`, `warehouse/scheduling_energy.py`, `tests/brute_force.py` | TV3 | MS06, MS08 |
 | M6 Tích hợp, chẩn đoán | `warehouse/planner.py`, `warehouse/demo.py` | TV4 | MS03, MS09 |
 | M7 Dữ liệu, thí nghiệm | `warehouse/generator.py`, `experiments/`, `data/` | TV4 (thí nghiệm theo TV) | MS05, MS11 |
-| M8 Giao diện | `app.py`, `ui/` | TV5 (mục so sánh 5 thuật toán: TV1) | MS04, MS10, MS14 |
+| M8 Giao diện | `app.py`, `ui/`, `web/` | TV5 (mục so sánh 5 thuật toán và phát lại tìm đường: TV1) | MS04, MS10, MS14, MS15 |
 
 ## 4. Mã nguồn hiện có
 
@@ -55,7 +56,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `warehouse/models.py` | kiểu dữ liệu dùng chung | `Instance` (`m`, `slot_start`, `slot_end`, `robot`, `task`, `energy_enabled`, `active_stations`, `point_cell`), `Robot`, `Task`, `Station`, `EnergyConfig`, các kiểu kết quả (`SearchResult`, `Leg`, `CSP`, `SolveResult`, `Plan`, …), `DIAGNOSIS_CODES` | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `warehouse/instance_io.py` | đọc, kiểm tra, ghi instance JSON | `load`, `loads`, `from_dict`, `validate`, `to_dict`, `dumps`, `save`, `InstanceError` | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `warehouse/grid.py` | lưới: loại ô, τ, e, ô kề lên/xuống/trái/phải | `NEIGHBOR_ORDER`, `Grid` (`from_instance`, `in_bounds`, `kind`, `passable`, `tau`, `energy`, `neighbors`, `min_tau`) | [MS01](milestones/MS01-grid-search-legs.md) |
-| `warehouse/search.py` | 5 thuật toán tìm đường, bảng chặng | `search`, `bfs`, `dfs`, `ucs`, `greedy`, `astar`, `ALGORITHMS`, `manhattan`, `heuristic`, `path_cost`, `leg_points`, `build_leg_table` | [MS01](milestones/MS01-grid-search-legs.md) |
+| `warehouse/search.py` | 5 thuật toán tìm đường, bảng chặng | `search`, `bfs`, `dfs`, `ucs`, `greedy`, `astar` (MS15: tham số tuỳ chọn `trace`, sự kiện `push`/`expand`/`skip`, C16), `ALGORITHMS`, `manhattan`, `heuristic`, `path_cost`, `leg_points`, `build_leg_table` | [MS01](milestones/MS01-grid-search-legs.md), [MS15](milestones/MS15-web-interactive-demo.md) |
 | `warehouse/csp.py` | bộ giải CSP tổng quát: `bt`, `bt_mrv`, `bt_mrv_fc`, ràng buộc toàn cục trên phép gán dở dang | `METHODS`, `solve(csp, method, time_limit_s=10)` | [MS02](milestones/MS02-csp-solver.md) |
 | `warehouse/scheduling.py` | CSP Base: biến = task, giá trị = (robot, slot), U1/U2 lọc vào miền, C1/C2 | `round_trip`, `build_base_csp` | [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `warehouse/planner.py` (phần Base) | lập lịch Base, chẩn đoán, bảng đi-về, hàm sửa instance | `plan_base`, `explain_base_infeasibility`, `feasible_slots`, `round_trip_table`, `with_slot_length`, `with_cell`, `with_robot_availability`, `with_task` | [MS03](milestones/MS03-base-scheduling-planner.md) |
@@ -71,6 +72,10 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `ui/task_editor.py` | đọc/ghi bảng task để thêm, sửa, xoá task (qua `instance_io.to_dict`/`from_dict`) | `TASK_COLUMNS`, `tasks_to_rows`, `instance_with_task_rows` | [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `ui/validation.py` | khung "Kiểm tra lịch" (Figure 1): 6 điều kiện, không gọi CSP/planner | `Check`, `base_checks` | [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `ui/timeline.py` | vị trí từng robot ở phút t (thanh trượt tab 1) | `robot_positions` | [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `web/bridge.py` | cầu nối JSON chạy trong Pyodide: demo, kiểm instance, lập lịch (kèm `events` cho animation và câu `explain`), so sánh 5 thuật toán có trace, kho ngẫu nhiên, tìm đường có pin, energy map | `demo_catalog`, `check_instance`, `plan`, `compare_search`, `random_search_case`, `random_instance`, `energy_path`, `energy_layer` | [MS15](milestones/MS15-web-interactive-demo.md) |
+| `web/build.py` | đóng gói tất định `web/bundle/py.zip` + `manifest.json` + `results/` (thư mục `web/bundle/` không đưa vào git) | `build_bundle`, `main` | [MS15](milestones/MS15-web-interactive-demo.md) |
+| `web/index.html`, `web/js/*.js`, `web/css/style.css` | trang 5 màn hình: sửa kho bằng chuột, lập lịch, animation robot, phát lại tìm đường, thí nghiệm, hỏi đáp; Pyodide chạy trong module worker | `WarehouseWorkspace`, `RobotAnimator`, `SearchReplayView`, `PyodideClient` | [MS15](milestones/MS15-web-interactive-demo.md) |
+| `web/content/*.json` | 51 thuật ngữ, 12 bước thuyết minh, 114 câu hỏi đáp (lấy từ mục 9.2 các bản mô tả) | — | [MS15](milestones/MS15-web-interactive-demo.md) |
 | `ui/experiments_view.py` | mục thí nghiệm: bảng tổng hợp và PNG từ `results/`, nút "Chạy bản nhanh" ghi vào `results/quick/` | `render_base_experiments` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 | `warehouse/generator.py` | sinh lưới, ca tìm đường và instance Base theo seed; slot dài bằng chuyến đi-về dài nhất + 0..4 phút; instance có pin cỡ nhỏ để đối chiếu vét cạn (MS08); ca tìm đường có pin và instance có pin cho thí nghiệm (MS11) | `random_grid`, `largest_component`, `search_case`, `walled_case`, `base_instance`, `small_energy_instance`, `energy_search_case`, `energy_instance` | [MS05](milestones/MS05-generator-exp1-exp2.md), [MS08](milestones/MS08-energy-csp.md), [MS11](milestones/MS11-energy-experiments.md) |
 | `experiments/common.py` | khung thí nghiệm: 12 cột CSV chung, thư mục kết quả, ghi CSV/PNG, `--quick`/`--seed`, kiểu vẽ | `COMMON_COLUMNS`, `REPO_ROOT`, `results_dir`, `ordered`, `write_csv`, `save_fig`, `parse_args`, `new_figure`, `style_axes`, `PALETTE`, `STATUS_COLORS` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
@@ -100,6 +105,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `tests/schedule_validator.py` | bộ kiểm lịch độc lập cho lịch Base và lịch có pin: đi lại từng ô, kiểm thời gian, pin ≥ μ, sạc đúng trạm, độc quyền trạm (không import `battery`, `scheduling_energy`, `planner`) | `validate_plan` | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `tests/test_schedule_validator.py`, `test_planner_energy.py`, `test_demo_energy.py` | 63 test: validator bắt từng kiểu lỗi, thời gian biểu bước 2, Base là trường hợp riêng, 5 bước chẩn đoán, hàm sửa, 7 bước demo × 3 phương pháp, 5 mốc | — | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `tests/test_draw.py`, `test_ui_smoke.py` | 20 test: hàm vẽ (backend Agg) và chạy app bằng `AppTest`; MS10 thêm 4 test vẽ, 3 test tab 2 và tìm bảng theo cột; MS14 thêm 2 test vẽ, 2 test `AppTest` | — | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `tests/test_search_trace.py`, `test_web_bridge.py`, `test_web_bundle.py`, `test_web_static.py` | 48 test: số sự kiện trace, khớp 2.000 lượt có/không trace; 12 bước demo qua bridge, bất biến events; bundle tất định và chạy cô lập; luật URL, module worker, thuật ngữ, hỏi đáp | — | [MS15](milestones/MS15-web-interactive-demo.md) |
 | `tests/test_route_panel.py`, `test_ui_helpers.py` | 27 test: số liệu 5 thuật toán trên kho demo, 3 ca Exp 1 dựng lại từ seed, ca vây kín; sửa task; 6 kiểm tra lịch với lịch cố ý làm sai; vị trí robot theo phút | — | [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `tests/test_energy_map.py`, `test_battery.py` | 17 test: energy map so với UCS, số demo của hàm chuyển pin, instance hồi quy v1, ba tính chất; `conftest.py` thêm `energy_legs`, `v1_regression_instance` | — | [MS06](milestones/MS06-energy-battery-model.md) |
 | `tests/test_search_energy.py` | 60 test: số demo (19/7, 17/5, 8), 5 thuật toán × 4 tổ hợp cắt tỉa, ca biên, 40 ca ngẫu nhiên | — | [MS07](milestones/MS07-energy-search.md) |
@@ -213,3 +219,15 @@ hoặc không có `--quick` (bản đầy đủ, khoảng 7,5 phút, ghi đè `r
     task và Kiểm tra lịch đúng trên 39 instance; thanh trượt mỗi phút dịch tối đa 1 ô.
   - Antigravity cache mọi hình thành PNG; bộ test từ 55,6 s còn 30 s dù thêm 31 test.
   - `docs/ON-TAP-BAO-VE.md` (tài liệu ôn tập, không thuộc MS14) để ngoài commit MS14.
+- 16/12/2026 — Viết prompt MS15: trang web HTML/JS chạy chính `warehouse/` trong trình duyệt bằng Pyodide
+  314.0.8. Cho phép một ngoại lệ R11 (C16): thêm tham số tuỳ chọn `trace` vào `search.py` để phát lại từng
+  bước tìm đường; mọi kết quả cũ giữ nguyên.
+  - Kiến trúc sư thử trước: hook nháp khớp 2.000/2.000 lượt tìm đường; các bước demo chạy đúng trên
+    Python 3.15; khung hình pin khớp `battery_end` trên 67 lịch có pin.
+- 16/12/2026 — Duyệt MS15 (2 phase, 2 vòng sửa, cả hai do đặc tả của kiến trúc sư).
+  - Vòng 1: Pyodide 314 không chạy trong classic worker; chuyển sang module worker, thêm test hồi quy.
+  - Vòng 2: bộ đếm frontier dư vì chưa trừ phần tử cũ bị bỏ qua → thêm sự kiện `skip` vào C16;
+    thời gian dưới 0,1 ms hiện "< 0,1 ms".
+  - Kiến trúc sư chạy trang thật: 12 bước demo đúng trên Python 3.14.2, Pyodide tải 1,2–1,65 s; hỏi đáp
+    đủ 114/114 câu của các mục 9.2, mọi con số có trong nguồn.
+  - Prompt MS13 ghi thêm: thêm `mac` vào danh sách phương pháp của `web/index.html` và build lại bundle.

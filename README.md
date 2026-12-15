@@ -55,6 +55,46 @@ uv run streamlit run app.py
 
 ---
 
+## Trang web tương tác
+
+Ngoài ứng dụng Streamlit (sản phẩm chính thức theo đặc tả §1, §15), thư mục `web/` cung cấp một trang web tĩnh HTML/JS chạy **chính mã Python của dự án** (`warehouse/`, `ui/validation.py`, `ui/timeline.py`) trực tiếp trên trình duyệt nhờ **Pyodide 314.0.8** (CPython 3.14 biên dịch sang WebAssembly) bên trong một Web Worker. JavaScript chỉ dựng giao diện, vẽ SVG và gọi cầu nối JSON `web/bridge.py`, tuyệt đối không cài đặt lại thuật toán tìm đường, CSP, pin hay chẩn đoán.
+
+### Đóng gói và chạy cục bộ
+
+```bash
+# 1. Đóng gói mã Python và dữ liệu JSON thành web/bundle/py.zip (tất định)
+uv run python web/build.py
+
+# 2. Khởi chạy máy chủ HTTP tĩnh cho thư mục web/
+uv run python -m http.server 8600 --directory web
+```
+
+Sau đó mở trình duyệt tại **`http://localhost:8600`**.
+
+> **Lưu ý:** Không mở trực tiếp `web/index.html` bằng giao thức `file://`, vì chính sách bảo mật của trình duyệt chặn nạp Web Worker và `fetch("bundle/py.zip")` trên `file://`. Trang web dùng **module Web Worker** (`{ type: "module" }`), cần trình duyệt hiện đại có hỗ trợ module worker (Chrome, Edge hoặc Firefox phiên bản hiện hành).
+
+### Tính năng (đầy đủ 5 tab)
+
+- **Tab 1 — `Kho & lịch Base`** và **Tab 2 — `Base + pin`**:
+  - Vẽ địa hình trực tiếp bằng chuột (kéo thả kệ `#`, ô thường `.`, ô chậm `~`), đặt/chọn Depot, Task, Trạm sạc (Tab 2) và Xoá điểm; đổi kích thước lưới `2–30`, tạo kho mới trống, sinh kho ngẫu nhiên theo seed (`8–20`), hoàn tác/làm lại (`Ctrl+Z` / `Ctrl+Y`), xuất/nhập tệp JSON chuẩn `data/*.json`.
+  - Kiểm tra hợp lệ trực tiếp qua `instance_io` sau mỗi chỉnh sửa (hiển thị thông báo lỗi tiếng Việt dưới lưới và khoá nút **Lập lịch** khi chưa hợp lệ).
+  - Đầy đủ 5 bước demo Base và 7 bước demo Base + pin kèm thanh đối chiếu `Kỳ vọng … • Thực tế … ✓/✗`, tô nhấn ô `(6, 6)` ở bước 4b, chế độ **🎙 Thuyết minh** hướng dẫn từng bước (`Tiếp` / `Lùi`), và nút **Dừng** để ngắt phép tính dài mà vẫn giữ nguyên kho đang sửa.
+  - **Hoạt hình robot theo thời gian:** chạy/tạm dừng, bước `±1′`, tốc độ `×0.5–×8`, thanh kéo `0…horizon`; robot di chuyển mượt kèm nhãn task, thanh pin (đổi màu vàng khi sạc, đỏ khi `≤ μ + 2` ở Tab 2), dấu `✓` trên task đã lấy, thanh playhead đồng bộ trên biểu đồ Gantt/pin và tô sáng slot hiện tại trên thời gian biểu.
+  - Bản đồ SVG phủ lộ trình đồng bộ màu `ROUTE_COLORS`, lớp nhiệt `energy map` (Tab 2), biểu đồ Gantt SVG có đoạn sạc gạch chéo, biểu đồ pin SVG (Tab 2), bảng kiểm tra 6 tiêu chí độc lập (Tab 1), hộp **Vì sao?** kèm liên kết từ điển thuật ngữ (rê chuột xem tóm tắt, bấm mở ngăn kéo chi tiết), bảng chặng / bảng chế độ hoạt động và truy vấn độc lập **Tìm đường có pin (M2)**.
+- **Tab 3 — `Tìm đường từng bước`:** phát lại từng bước quá trình mở rộng của 1 hoặc 2 thuật toán song song (mặc định `BFS` vs `A*`) trên kho hiện tại của Tab 1 hoặc kho ngẫu nhiên Exp 1 (`10×10 / 20×20 / 50×50`, ví dụ seed `100100`, `105000`), hiển thị frontier / closed / ô vừa mở / đường đi cuối, bộ đếm trực tiếp và bảng so sánh đủ 5 thuật toán.
+- **Tab 4 — `Thí nghiệm`:** xem 6 bảng tổng hợp CSV có sắp xếp cột và 17 biểu đồ PNG phóng to của `Exp 1, 2, 1+, 2+, 3+, 4+` được đóng gói từ `results/` vào `web/bundle/results/` (không chạy lại thí nghiệm trong trình duyệt).
+- **Tab 5 — `Hỏi đáp bảo vệ`:** ngân hàng câu hỏi trích từ mục §9.2 của toàn bộ nhật ký cột mốc (`MS00`–`MS14`), hỗ trợ tìm kiếm nhanh, lọc theo thành viên `TV1–TV5`, mở/thu gọn tất cả và nút **Xem trên trang** để chuyển thẳng sang minh họa tương ứng.
+
+### Dùng hoàn toàn offline (tùy chọn, thao tác thủ công)
+
+Mặc định module Web Worker sẽ tự tìm bản Pyodide cục bộ tại `web/vendor/pyodide/pyodide.mjs`; nếu không có, trang tự động tải từ CDN cố định `https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs`. Để trình chiếu không cần mạng Internet:
+
+1. Tải thủ công tệp `pyodide-core-314.0.8.tar.bz2` (~6.8 MB) từ trang phát hành Pyodide `314.0.8` trên GitHub (`https://github.com/pyodide/pyodide/releases/tag/314.0.8`).
+2. Giải nén vào `web/vendor/pyodide/` sao cho tồn tại tệp `web/vendor/pyodide/pyodide.mjs` (gói `core` đã đủ, không cần cài thêm gói Python nào khác).
+3. Thư mục `web/bundle/` và `web/vendor/` đều đã nằm trong `.gitignore`.
+
+---
+
 ## Hướng dẫn chạy kịch bản demo
 
 Mỗi tab tự nạp sẵn instance demo chuẩn và có sẵn các nút kịch bản kèm thanh đối chiếu **`Kỳ vọng: … • Thực tế: … ✓/✗`**. Để theo dõi đúng các con số chuẩn dưới đây, giữ thanh bên ở mặc định **`A*`** và **`Backtracking + MRV + FC`**.

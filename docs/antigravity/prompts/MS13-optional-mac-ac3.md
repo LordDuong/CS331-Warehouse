@@ -25,7 +25,10 @@ the arc queue (spec §8.6).
 `warehouse/csp.py` (additive), `tests/test_csp.py` (extend), `tests/test_brute_force_agreement.py`
 (extend), `experiments/exp2_csp.py` and `experiments/exp2p_energy_csp.py` (add the method),
 `ui/state.py` (sidebar option "Backtracking + MRV + MAC (AC-3)"), `results/exp2_*`, `results/exp2p_*`,
-`results/exp3p_*`, `results/exp4p_*`, `results/README.md` (re-run), `docs/milestones/MS13-handoff.md`.
+`results/exp3p_*`, `results/exp4p_*`, `results/README.md` (re-run), `web/index.html` (add
+`<option value="mac">` to `#global-method`; the web page passes the method straight to `bridge.plan`),
+`docs/milestones/MS13-handoff.md`. After changing `warehouse/csp.py`, rebuild the web bundle
+(`uv run python web/build.py`).
 
 Note (MS11): `exp2p_energy_csp`, `exp3p_threshold` and `exp4p_ablation` take their method list from
 `warehouse.csp.METHODS`, so adding `"mac"` adds it to all three without code changes. `exp2_csp` has a

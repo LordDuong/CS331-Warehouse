@@ -1,0 +1,308 @@
+{
+  "moves": {
+    "title": "Số bước đi (moves)",
+    "short": "Tổng số lần robot bước sang một ô kề trên đường đi, không tính các phút đứng yên sạc pin.",
+    "long": "Mỗi bước di chuyển hợp lệ đưa robot từ ô hiện tại sang một trong 4 ô kề (lên, xuống, trái, phải) không phải kệ hàng. Số bước bằng số ô trên lộ trình trừ 1. Trên lưới có ô chậm (~), đường ít bước nhất chưa chắc là đường nhanh nhất theo phút.",
+    "example": "Trên kho mẫu từ depot (3, 4) tới A (7, 4): BFS đi 4 bước (nhưng tốn 12 phút qua 2 ô chậm), còn A* đi vòng 8 bước nhưng chỉ tốn 8 phút."
+  },
+  "cost": {
+    "title": "Chi phí thời gian (cost)",
+    "short": "Tổng số phút di chuyển đi vào từng ô trên lộ trình (cộng thêm số phút sạc nếu là tìm đường có pin).",
+    "long": "Mô hình tính chi phí theo ô được bước vào: vào ô thường (.) tốn 1 phút, vào ô chậm (~) tốn 5 phút, còn ô xuất phát tốn 0 phút. Với bài toán tìm đường có pin (M2), mỗi phút dừng sạc tại trạm cộng thêm 1 phút vào tổng chi phí.",
+    "example": "Từ depot (3, 4) tới A (7, 4): A* và UCS tốn 8 phút; tìm đường có pin xuất phát với 5 pin (ghé trạm K sạc 7 phút) tốn tổng cộng 19 phút."
+  },
+  "expanded": {
+    "title": "Số node mở rộng (expanded)",
+    "short": "Số lần thuật toán lấy một trạng thái hợp lệ ra khỏi hàng đợi biên (frontier) để xét tiếp, tính cả ô đích.",
+    "long": "Các trạng thái bị bỏ qua khi lấy ra (vì đã nằm trong tập đóng hoặc bị cắt tỉa trội) không được cộng vào expanded. Cả 5 thuật toán đều kiểm tra đích khi lấy ra nên con số này so sánh công bằng giữa các thuật toán. Node mở rộng càng ít nghĩa là thuật toán tốn ít công tìm kiếm hơn.",
+    "example": "Trên kho mẫu depot → A: Greedy mở rộng 5 node, DFS 7, BFS 11, A* 14 và UCS 21."
+  },
+  "time_ms": {
+    "title": "Thời gian chạy (ms)",
+    "short": "Thời gian thực thi tính bằng mili-giây, chỉ đo quanh bản thân thuật toán tìm kiếm hoặc giải CSP.",
+    "long": "Hệ thống dùng bộ đếm độ phân giải cao perf_counter() ngay trước và sau thuật toán. Thời gian đọc JSON, dựng lưới, dựng bài toán CSP hay vẽ biểu đồ đều không tính vào chỉ số này để đánh giá đúng hiệu năng thuật toán. Trên trình duyệt, đồng hồ bị làm tròn thô ở mức 0,1 ms nên so sánh tốc độ chính xác dùng số liệu Exp 1/Exp 2 trên CPython.",
+    "example": "Cả lượt lập lịch (bảng chặng + CSP) trên kho mẫu mất khoảng 1–11 ms trong trình duyệt (kiến trúc sư đo)."
+  },
+  "frontier": {
+    "title": "Biên tìm kiếm (frontier)",
+    "short": "Tập các ô đã được phát hiện và đẩy vào hàng đợi/ngăn xếp nhưng chưa được lấy ra mở rộng.",
+    "long": "Mỗi thuật toán quản lý frontier theo cấu trúc riêng: BFS dùng hàng đợi FIFO, DFS dùng ngăn xếp LIFO, còn UCS, Greedy và A* dùng hàng đợi ưu tiên (heap). Các mục trùng lặp hoặc đã nằm trong tập đóng sẽ bị loại bỏ (skip) khi lấy ra, nên kích thước frontier luôn bằng số lần đẩy trừ số lần mở rộng trừ số lần bỏ qua. Các ô frontier được tô màu xanh dương nhạt trong màn hình phát lại từng bước.",
+    "example": "Trên kho mẫu depot → A, A* thực hiện 19 lần đẩy (push), 14 lần mở rộng (expand) và 0 lần bỏ qua (skip), nên tại thời điểm kết thúc còn lại 5 phần tử trong frontier."
+  },
+  "closed": {
+    "title": "Tập đóng (closed)",
+    "short": "Tập các ô đã được lấy ra mở rộng để thuật toán không quay lại xét trùng lặp.",
+    "long": "Nhờ ghi nhớ tập đóng (hoặc tập đã thăm), các thuật toán tìm đường luôn dừng trên lưới hữu hạn ngay cả khi không có lối đi. Trong màn hình phát lại từng bước, các ô đã mở rộng được tô xanh đậm hơn các ô frontier.",
+    "example": "Ở ca đích bị vây kín (seed 105000, lưới 10×10), cả 5 thuật toán đều phải mở rộng toàn bộ 68 ô đi được trong vùng liên thông trước khi kết luận không có đường."
+  },
+  "heuristic": {
+    "title": "Hàm ước lượng (heuristic h)",
+    "short": "Ước lượng lạc quan chi phí còn lại từ ô hiện tại tới đích: h(c) = khoảng cách Manhattan × τ nhỏ nhất.",
+    "long": "Vì mỗi bước di chuyển giảm khoảng cách Manhattan nhiều nhất 1 và tốn ít nhất τ nhỏ nhất (1 phút), hàm h không bao giờ ước lượng quá chi phí thật (chấp nhận được — admissible) và thỏa bất đẳng thức tam giác (nhất quán — consistent). Nhờ đó A* luôn tìm được đường đi rẻ nhất như UCS nhưng mở rộng ít ô hơn nhiều.",
+    "example": "Từ depot (3, 4) tới A (7, 4), khoảng cách Manhattan là 4 nên h = 4; A* chỉ mở rộng 14 node so với 21 node của UCS mà vẫn đạt đúng chi phí 8 phút."
+  },
+  "optimal": {
+    "title": "Tính tối ưu chi phí (optimal)",
+    "short": "Khả năng đảm bảo đường đi tìm được có tổng chi phí thời gian (phút) nhỏ nhất có thể.",
+    "long": "Trên lưới có ô chậm (~), chỉ UCS và A* (với heuristic hợp lệ) bảo đảm tối ưu theo phút. BFS chỉ tối ưu số bước nên dễ đi xuyên ô chậm, còn DFS và Greedy không bảo đảm tối ưu. Bảng so sánh lấy chi phí của UCS làm mốc tối ưu để đánh dấu ✓ hoặc ✗.",
+    "example": "Từ depot tới A, UCS và A* đạt 8 phút (✓), trong khi BFS tốn 12 phút (✗ +4 phút) vì đi xuyên hai ô chậm (5, 4) và (6, 4)."
+  },
+  "round_trip": {
+    "title": "Chuyến đi-về (round trip)",
+    "short": "Tổng thời gian robot đi từ depot tới ô lấy hàng của task rồi quay trở về depot.",
+    "long": "Thời gian đi-về được tính trực tiếp từ bảng chặng: T(depot, task) + T(task, depot), không bao giờ gõ cứng. Để xếp được vào slot j, chuyến đi-về phải nhỏ hơn hoặc bằng độ dài L_j của slot đó.",
+    "example": "Trên kho mẫu (A*): đi-về của A = 16 phút, B = 12 phút, C = 8 phút và D = 16 phút; đặt kệ tại (6, 6) đẩy chuyến đi-về của A lên 20 phút."
+  },
+  "slot": {
+    "title": "Khung thời gian (slot)",
+    "short": "Một khoảng thời gian làm việc cố định có độ dài L_j phút, trong đó mỗi robot thực hiện tối đa một hoạt động.",
+    "long": "Các slot được đánh số từ 1 đến m và nối tiếp nhau theo thời gian (slot j bắt đầu ở T_j = L_1 + … + L_{j−1}). Ở đầu mỗi slot, robot xuất phát từ depot và phải hoàn thành chuyến đi (cộng thời gian sạc nếu có) để quay về depot trước khi slot kết thúc.",
+    "example": "Kho mẫu có 3 slot dài 16, 12 và 16 phút (tổng chân trời 44 phút), bắt đầu lần lượt tại phút 0, 16 và 28."
+  },
+  "window": {
+    "title": "Cửa sổ thời gian (window [e, l])",
+    "short": "Khoảng slot từ e đến l mà một task được phép thực hiện.",
+    "long": "Mọi task đều có ràng buộc đơn U2 yêu cầu slot được gán phải nằm trong [e_t, l_t]. Nếu không có slot nào trong cửa sổ đủ dài cho chuyến đi-về (hoặc không có robot sẵn sàng), miền giá trị của task sẽ rỗng ngay trước khi tìm kiếm.",
+    "example": "Trên kho mẫu, task A có cửa sổ [1, 1] nên bắt buộc làm ở Slot 1; khi Slot 1 rút xuống 15 phút (< 16 phút), A rỗng miền ngay."
+  },
+  "eligible": {
+    "title": "Robot đủ điều kiện (eligible)",
+    "short": "Tập các robot được phép đảm nhận một task cụ thể.",
+    "long": "Đây là ràng buộc đơn U1 lọc miền của từng task trước khi giải CSP. Một robot không nằm trong danh sách eligible của task sẽ không bao giờ được phân công làm task đó.",
+    "example": "Trên kho mẫu, task C chỉ cho phép R2 thực hiện (eligible = [R2]), trong khi A, B, D cho phép cả R1 và R2."
+  },
+  "available": {
+    "title": "Slot sẵn sàng của robot (available)",
+    "short": "Các slot mà robot có mặt làm việc và không bị nghỉ.",
+    "long": "Nếu một robot nghỉ ở slot j, mọi giá trị (robot, j) đều bị loại khỏi miền của các task (U1) và robot chỉ có thể ở trạng thái nghỉ trong slot đó.",
+    "example": "Ở bước demo Base 4a, R1 chỉ sẵn sàng ở Slot 1 và Slot 3 (nghỉ Slot 2), nên lịch tự dời task B sang Slot 3 hoặc giao cho R2."
+  },
+  "precedence": {
+    "title": "Thứ tự trước–sau (after / C2)",
+    "short": "Ràng buộc yêu cầu một task phải được làm ở slot lớn hơn hẳn mọi task tiền nhiệm của nó.",
+    "long": "Nếu task v liệt kê task u trong trường 'after', thì ràng buộc đôi C2 bắt buộc slot(u) < slot(v) (khác slot, dù có thể cùng hoặc khác robot). Chu trình thứ tự như A sau B và B sau A vẫn được bộ nạp chấp nhận nhưng CSP sẽ chứng minh vô nghiệm.",
+    "example": "Trên kho mẫu, B có after = [A]; vì A chỉ làm được ở Slot 1 nên B chỉ có thể xếp vào Slot 2 hoặc Slot 3."
+  },
+  "calls": {
+    "title": "Số lời gọi CSP (calls)",
+    "short": "Tổng số lần bộ giải bước vào hàm tìm kiếm đệ quy trong quá trình giải CSP.",
+    "long": "Chỉ số này đo kích thước cây tìm kiếm mà thuật toán đã duyệt qua. Nếu có biến bị rỗng miền ngay sau khi lọc đơn, bộ giải kết luận vô nghiệm ngay với calls = 0. Phương pháp dùng MRV và Forward Checking thường giảm mạnh số lời gọi so với Backtracking thuần.",
+    "example": "Trên kho mẫu Base, Backtracking + MRV + FC giải ra lịch chỉ với 5 lời gọi và 0 lần quay lui."
+  },
+  "backtracks": {
+    "title": "Số lần quay lui (backtracks)",
+    "short": "Số lần một lời gọi đệ quy khác gốc thử hết mọi giá trị mà không tìm được hướng đi tiếp nên phải lùi về cha.",
+    "long": "Theo quy ước C7, thất bại ở nút gốc không tính là một lần quay lui. Số lần quay lui phản ánh mức độ bộ giải đi vào ngõ cụt trước khi phát hiện mâu thuẫn.",
+    "example": "Trên kho mẫu Base, Backtracking thuần phải quay lui khi C lỡ chiếm chỗ (R2, 1) của D, còn MRV + FC đạt 0 lần quay lui."
+  },
+  "status_solved": {
+    "title": "Trạng thái: Khả thi (solved)",
+    "short": "Bộ giải đã tìm ra một thời gian biểu thỏa mãn đồng thời mọi ràng buộc của bài toán.",
+    "long": "Mọi task đều được phân công đúng một lần, đúng robot, đúng cửa sổ, đúng thứ tự, vừa thời lượng slot, và (ở chế độ Base + pin) bảo đảm pin luôn ≥ μ và không hai robot nào tranh cùng một trạm sạc trong cùng slot.",
+    "example": "Cả kho Base mặc định và kho Base + pin mặc định (B_max = 26, trạm K bật) đều đạt trạng thái Khả thi."
+  },
+  "status_infeasible": {
+    "title": "Trạng thái: Vô nghiệm (infeasible)",
+    "short": "Bộ giải đã duyệt đầy đủ không gian (với các phép cắt tỉa an toàn) và chứng minh chắc chắn không tồn tại lịch hợp lệ.",
+    "long": "Khác hoàn toàn với hết thời gian (timeout), trạng thái vô nghiệm là kết luận toán học chắc chắn. Hệ thống chạy thêm bước chẩn đoán để chỉ rõ nguyên nhân (miền rỗng, xung đột Base, thiếu trạm hay thiếu pin chuỗi slot).",
+    "example": "Bước Base 3 (Slot 1 = 15 phút) chứng minh vô nghiệm vì A và D rỗng miền; bước Pin 6a chứng minh vô nghiệm vì thiếu trạm sạc ở Slot 2."
+  },
+  "status_timeout": {
+    "title": "Trạng thái: Hết thời gian (timeout)",
+    "short": "Bộ giải đã chạm giới hạn thời gian cấu hình trước khi tìm thấy nghiệm hay chứng minh được vô nghiệm.",
+    "long": "Khi hết thời gian, bộ giải dừng ngay và trả về kết luận 'chưa kết luận' (inconclusive) thay vì đoán sai là vô nghiệm. Người dùng có thể tăng thanh trượt giới hạn thời gian hoặc chuyển sang phương pháp mạnh hơn như Backtracking + MRV + FC.",
+    "example": "Trong Exp 2, ca 12 task mức ràng buộc thấp s112228 làm Backtracking và MRV hết 10 giây, còn MRV + FC chứng minh xong."
+  },
+  "method_bt": {
+    "title": "Backtracking thuần (bt)",
+    "short": "Thuật toán quay lui cơ bản: lần lượt gán các biến chưa gán theo đúng thứ tự khai báo.",
+    "long": "Ở mỗi bước, Backtracking thử từng giá trị trong miền và chỉ kiểm tra mâu thuẫn với các biến đã gán trước đó. Vì không nhìn trước các biến còn lại, thuật toán có thể đi sâu vào nhánh sai trước khi quay lui, đặc biệt trên các bài vô nghiệm.",
+    "example": "Trên kho Base mặc định, bt đi theo thứ tự A, B, C, D nên có lúc gán C vào (R2, 1) trước rồi mới phát hiện D hết chỗ và phải quay lui."
+  },
+  "method_mrv": {
+    "title": "Backtracking + MRV (bt_mrv)",
+    "short": "Cải tiến chọn biến còn ít giá trị hợp lệ nhất trước (Minimum Remaining Values) để phát hiện ngõ cụt sớm.",
+    "long": "Tại mỗi bước, MRV đếm số giá trị còn hợp lệ của từng biến chưa gán (phá hòa theo bậc lớn nhất tới các biến chưa gán rồi thứ tự khai báo). Chiến lược 'thất bại sớm' giúp rút gọn cây tìm kiếm, dù trên bài rất nhỏ chi phí đếm giá trị có thể làm thời gian nhỉnh hơn bt.",
+    "example": "Trên kho Base mặc định, MRV chọn ngay các task có miền hẹp nhất (A và D chỉ vừa Slot 1) trước C và B."
+  },
+  "method_fc": {
+    "title": "Backtracking + MRV + Forward Checking (bt_mrv_fc)",
+    "short": "Kết hợp MRV với lọc miền nhìn trước (Forward Checking) để xóa ngay giá trị xung đột ở các biến chưa gán.",
+    "long": "Ngay sau khi gán một biến, Forward Checking lọc bỏ các giá trị vi phạm ràng buộc đôi và ràng buộc toàn cục (như BATTERY_OK) khỏi miền của những biến chưa gán liên quan. Nếu miền nào bị xóa rỗng (wipe-out), nhánh bị cắt ngay mà không gọi đệ quy thêm.",
+    "example": "Trong Exp 2+, trung bình số lời gọi giảm từ 10.223 (bt) xuống chỉ còn 105,7 với bt_mrv_fc."
+  },
+  "battery": {
+    "title": "Mức pin robot (battery)",
+    "short": "Năng lượng còn lại của robot, giảm e(c) mỗi khi vào ô c và tăng ρ mỗi phút dừng sạc tại trạm.",
+    "long": "Trong mô hình Base + pin, mức pin của robot được mang liên tục từ slot này sang slot sau (trừ khi bật refill) và không bao giờ được phép giảm xuống dưới ngưỡng dự trữ μ tại bất kỳ ô nào trên hành trình.",
+    "example": "Ở bước Pin 2 (B_max = 26), R1 bắt đầu 26 pin, làm A hết 16 còn 10 pin; ở Slot 2 ghé trạm K (10 → 8 → sạc 8 phút lên 16 → về depot còn 14 pin) rồi làm B ở Slot 3 còn 2 pin."
+  },
+  "b_max": {
+    "title": "Dung lượng pin tối đa (B_max)",
+    "short": "Giới hạn pin cao nhất mà pin của robot có thể chứa, kể cả khi sạc tại trạm.",
+    "long": "Pin sau khi sạc bị chặn trên bởi min(B_max, b + ρ·Δ). Nếu B_max quá nhỏ so với một chuyến đơn lẻ và không kịp ghé trạm trong slot, task đó bị loại ngay ở bước lọc pin U3.",
+    "example": "Khi tắt trạm K trên kho mẫu, B_max = 27 vô nghiệm (chuỗi A + B cần 28 pin) nhưng tăng lên B_max = 28 thì khả thi ngay."
+  },
+  "b0": {
+    "title": "Pin khởi đầu (b₀)",
+    "short": "Mức pin mà robot có sẵn ở thời điểm bắt đầu Slot 1 (t = 0), luôn thỏa μ ≤ b₀ ≤ B_max.",
+    "long": "Mỗi robot có thể mang một mức pin khởi đầu b₀ khác nhau. Pin đầu thấp làm robot phải sạc sớm hơn, có thể gây tranh chấp trạm sạc với robot khác trong cùng một slot.",
+    "example": "Ở bước Pin 6a, hạ b₀(R2) xuống 22 (trong khi R1 vẫn 26) khiến cả R1 lẫn R2 đều thiếu pin sau Slot 1 và cùng tranh trạm K ở Slot 2."
+  },
+  "rho": {
+    "title": "Tốc độ sạc (ρ)",
+    "short": "Số đơn vị pin robot nạp thêm được cho mỗi phút đứng sạc tại một trạm đang hoạt động.",
+    "long": "Tốc độ sạc ρ là số nguyên dương (≥ 1). Số phút sạc nguyên trong một slot được tính theo nguyên lý sạc tối đa (Tính chất 2) sao cho vừa không vượt B_max vừa không vượt thời gian dư L − τ của slot.",
+    "example": "Trên kho mẫu mặc định ρ = 1 (1 pin/phút): ở Slot 2 dài 12 phút, sau 4 phút đi-về trạm K, R1 sạc 8 phút nên tăng đúng 8 pin (từ 8 lên 16)."
+  },
+  "mu": {
+    "title": "Mức pin dự trữ tối thiểu (μ)",
+    "short": "Ngưỡng an toàn thấp nhất mà mức pin của robot không bao giờ được giảm xuống dưới ở bất kỳ ô nào.",
+    "long": "Mọi di chuyển đều phải giữ b − e(c) ≥ μ. Trong hoạt hình và kiểm tra ràng buộc, pin luôn chạm đáy tại lúc vừa tới trạm sạc hoặc lúc vừa về tới depot; biểu đồ pin vẽ μ bằng đường nét đứt màu đỏ.",
+    "example": "Trên kho mẫu mặc định μ = 0; ở bước Pin 2, R1 về tới depot sau Slot 3 với mức pin 2 ≥ μ."
+  },
+  "refill": {
+    "title": "Chế độ nạp đầy mỗi slot (refill)",
+    "short": "Cờ tùy chọn đặt lại pin của mọi robot về B_max ở đầu mỗi slot, ngắt sự phụ thuộc pin giữa các slot.",
+    "long": "Bật refill giúp kiểm chứng xem bài toán khó do từng chuyến đơn lẻ hay do pin phải mang xuyên suốt nhiều slot. Trong biểu đồ pin, bật refill sẽ tạo bước nhảy thẳng đứng lên B_max ở ranh giới các slot.",
+    "example": "Bước Pin 4 (B_max = 26, tắt trạm K) vô nghiệm, nhưng chỉ cần bật refill ở bước Pin 5 thì lập tức khả thi (Exp 4+: từ 33,3% lên 100%)."
+  },
+  "station": {
+    "title": "Trạm sạc (station)",
+    "short": "Ô thường cố định đặt tách khỏi depot nơi robot có thể dừng sạc pin, tối đa 1 robot mỗi trạm trong một slot.",
+    "long": "Trạm sạc có thể bật hoặc tắt (active). Ràng buộc C4 cấm hai robot dùng cùng một trạm sạc trong cùng một slot (dù ở chế độ pre, post hay chỉ sạc). Di chuyển tới trạm và thời gian sạc đều tính trực tiếp vào độ dài slot.",
+    "example": "Kho mẫu có trạm K tại (1, 4) (cách depot 2 phút, mặc định bật) và trạm L tại (3, 2) (mặc định tắt, bật ở bước 6b để giải tỏa tranh trạm)."
+  },
+  "mode_direct": {
+    "title": "Chế độ đi thẳng (direct)",
+    "short": "Robot đi thẳng từ depot tới ô lấy hàng của task rồi quay về depot mà không ghé trạm sạc.",
+    "long": "Đây là chế độ ngắn nhất về thời gian di chuyển (τ = T(d, p) + T(p, d)), không chiếm trạm sạc nào, nhưng yêu cầu pin đầu slot đủ chi trả toàn bộ năng lượng đi-về mà vẫn ≥ μ.",
+    "example": "Trên kho mẫu, cả 4 task A (16′), B (12′), C (8′) và D (16′) ở bước Pin 1 (B_max = 30) đều thực hiện ở chế độ direct."
+  },
+  "mode_pre": {
+    "title": "Chế độ sạc trước (pre)",
+    "short": "Robot đi depot → trạm sạc k (sạc tại đây) → ô lấy hàng của task → depot trong cùng một slot.",
+    "long": "Phù hợp khi pin đầu slot thấp nhưng đủ để tới trạm k (b − E₁ ≥ μ) và slot đủ dài cho cả 3 chặng cộng thời gian sạc. Trạm k bị robot giữ độc quyền trong suốt slot đó (ràng buộc C4).",
+    "example": "Trên kho mẫu, pre(A, K) có tổng thời gian di chuyển τ = 2 + 10 + 8 = 20 phút, dài hơn Slot 1 (16 phút) nên không dùng được cho A."
+  },
+  "mode_post": {
+    "title": "Chế độ sạc sau (post)",
+    "short": "Robot đi depot → ô lấy hàng của task → trạm sạc k (sạc tại đây) → depot trong cùng một slot.",
+    "long": "Phù hợp khi robot đủ pin lấy hàng rồi tới trạm k (b − E₁ ≥ μ), sau đó sạc để đủ pin về depot và tích trữ pin cho các slot tiếp theo. Trạm k cũng bị giữ độc quyền cả slot theo C4.",
+    "example": "Chế độ post giúp một robot làm xong task nhẹ rồi tranh thủ nạp đầy pin trước khi quay về depot chuẩn bị cho slot kế tiếp."
+  },
+  "activity_charge": {
+    "title": "Hoạt động chỉ sạc (charge)",
+    "short": "Robot dành trọn một slot không làm task nào để đi depot → trạm sạc k (sạc tối đa) → depot.",
+    "long": "Trong mô hình CSP Base + pin, lựa chọn này được biểu diễn bởi biến phụ Y(r, j). Robot tận dụng toàn bộ thời gian dư L_j − τ để sạc tối đa, tích lũy pin cho các slot sau.",
+    "example": "Ở bước Pin 2 (B_max = 26), R1 dành Slot 2 (12 phút) để chỉ sạc tại K: đi 2′ (10 → 8), sạc 8′ (8 → 16), về 2′ (16 → 14), đủ sức làm B ở Slot 3."
+  },
+  "energy_map": {
+    "title": "Bản đồ năng lượng (energy map e_K)",
+    "short": "Năng lượng tối thiểu cần thiết để từ mỗi ô đi tới trạm sạc đang bật gần nhất, tính bằng Dijkstra ngược.",
+    "long": "Chạy một lần multi-source Dijkstra trên đồ thị ngược từ mọi trạm đang bật cho ngay khoảng cách năng lượng tối thiểu của toàn bộ lưới. Ngoài việc tô nhiệt đồ trên Tab 2, bảng này còn dùng để cắt tỉa trong bài toán tìm đường có pin (M2).",
+    "example": "Khi trạm K tại (1, 4) đang bật, ô (1, 4) có e_K = 0 và depot (3, 4) có e_K = 2; khi tắt hết trạm, mọi ô đều mang giá trị ∞."
+  },
+  "diag_step1": {
+    "title": "Chẩn đoán Bước 1 — Thiếu thời gian / vi phạm Base riêng task",
+    "short": "Kiểm tra xem có task nào rỗng miền ngay sau khi lọc U1–U2 (chưa xét pin) hay không.",
+    "long": "Bước đầu tiên và rẻ nhất (không cần chạy tìm kiếm CSP): chỉ lọc độ dài slot, cửa sổ thời gian, robot đủ điều kiện và lịch sẵn sàng. Nếu có task rỗng miền, hệ thống liệt kê ngay danh sách các task đó với mã task_time_or_base.",
+    "example": "Nếu rút Slot 1 xuống 15 phút trên kho Base + pin, A và D bị bắt ngay ở Bước 1 vì cả hai cần 16 phút đi-về."
+  },
+  "diag_step2": {
+    "title": "Chẩn đoán Bước 2 — Task vượt khả năng pin (U3)",
+    "short": "Task vẫn còn ứng viên về thời gian/Base nhưng rỗng miền ngay khi bật lọc pin U3 ở mức pin lạc quan nhất.",
+    "long": "Hệ thống thử lọc thêm điều kiện pin tại cận trên lạc quan b̄_j(r). Nếu một task chỉ rỗng miền sau khi bật U3, chắc chắn dung lượng pin không đủ cho riêng task đó dù có ghé trạm (mã task_battery).",
+    "example": "Bước Pin 3 (B_max = 15): A và D cần 16 pin đi-về (> 15) và ghé trạm K dài 20′ > 16′, nên bị chẩn đoán ở Bước 2 với task A, D."
+  },
+  "diag_step3": {
+    "title": "Chẩn đoán Bước 3 — Nguyên nhân thuộc Base",
+    "short": "Bỏ hoàn toàn ràng buộc pin để giải CSP Base; nếu vẫn vô nghiệm thì lỗi không phải do pin.",
+    "long": "Đây là phép nới lỏng đầu tiên phải gọi bộ giải CSP. Nếu bài toán nới lỏng (bỏ pin) mà vẫn vô nghiệm, mâu thuẫn nằm ở sức chứa slot (C1) hoặc thứ tự trước–sau (C2), trả về mã base_infeasible.",
+    "example": "Khi hai task bắt buộc cùng một slot và chỉ một robot đủ điều kiện, Bước 3 kết luận nguyên nhân thuộc Base dù pin có lớn bao nhiêu."
+  },
+  "diag_step4": {
+    "title": "Chẩn đoán Bước 4 — Thiếu trạm sạc (tranh chấp C4)",
+    "short": "Bỏ ràng buộc độc quyền trạm C4 rồi giải lại CSP có pin; nếu giải được thì nguyên nhân là thiếu trạm.",
+    "long": "Khi cho phép nhiều robot dùng chung một trạm trong cùng slot mà bài toán trở nên khả thi, chính sự tranh chấp trạm (C4) đã làm lịch vô nghiệm (mã station_shortage). Bước này được bỏ qua nếu không có trạm nào đang bật.",
+    "example": "Bước Pin 6a (b₀(R2) = 22, chỉ trạm K bật): cả R1 và R2 đều cần sạc ở Slot 2 nên tranh trạm K; bật thêm trạm L ở 6b giải được ngay."
+  },
+  "diag_step5": {
+    "title": "Chẩn đoán Bước 5 — Thiếu pin theo chuỗi slot",
+    "short": "Mọi chuyến đơn lẻ và bài toán Base đều ổn, bỏ C4 vẫn vô nghiệm: tổng chuỗi hoạt động vượt khả năng pin.",
+    "long": "Đây là nguyên nhân tổng quát nhất (mã chain_battery): từng chuyến riêng lẻ đều hợp lệ nhưng robot không đủ pin để nối tiếp các slot (kèm cờ no_stations = true nếu không có trạm sạc nào đang hoạt động).",
+    "example": "Bước Pin 4 (B_max = 26, tắt trạm K): mỗi task ≤ 16 ≤ 26 nhưng chuỗi A + B cần 28 pin > 26 khi không có trạm sạc."
+  },
+  "no_charge": {
+    "title": "Kết quả M2: Tới được, không cần sạc (no_charge)",
+    "short": "Robot đi thẳng tới được ô đích từ mức pin xuất phát mà không cần dừng sạc phút nào.",
+    "long": "Trong bài toán tìm đường có pin (M2), tổng số phút sạc trên lộ trình trả về bằng 0 và pin tại mọi ô luôn ≥ μ.",
+    "example": "Trên kho mẫu từ depot tới A với pin đầu 8 (hoặc 26), A* tìm được đường 8 phút không cần sạc (no_charge)."
+  },
+  "with_charge": {
+    "title": "Kết quả M2: Tới được nhờ sạc (with_charge)",
+    "short": "Robot không đủ pin đi thẳng nhưng đã ghé trạm sạc đủ số phút cần thiết để tới đích an toàn.",
+    "long": "Đường đi trả về có ít nhất 1 phút sạc (charge_minutes > 0) tại một trạm đang hoạt động. Với UCS và A*, tổng thời gian di chuyển + sạc là tối thiểu.",
+    "example": "Trên kho pin mặc định, đi từ depot (pin 5) tới A với trạm K bật cho kết quả with_charge: tổng 19 phút, gồm 7 phút sạc tại K."
+  },
+  "no_path": {
+    "title": "Kết quả M2: Không có đường (no_path)",
+    "short": "Ngay cả khi bỏ qua pin, trên bản đồ lưới cũng không tồn tại lối đi nào giữa điểm đầu và điểm đích.",
+    "long": "Khi tìm kiếm trạng thái (ô, pin) thất bại, hệ thống chạy thêm một lượt BFS thường trên lưới để phân biệt không có lối đi vật lý (no_path) với thiếu pin (insufficient_battery).",
+    "example": "Nếu điểm đích bị kệ hàng vây kín bốn phía, kết quả luôn là no_path bất kể pin đầu lớn đến đâu."
+  },
+  "insufficient_battery": {
+    "title": "Kết quả M2: Có đường nhưng không đủ pin (insufficient_battery)",
+    "short": "Có lối đi trên lưới nhưng với mức pin hiện có và các trạm đang bật, robot không thể tới đích mà giữ pin ≥ μ.",
+    "long": "Trạng thái này xảy ra khi robot không đủ pin đi thẳng tới đích và cũng không đủ pin tới trạm sạc (hoặc không có trạm nào bật, hoặc từ trạm sạc đầy B_max vẫn không tới được đích).",
+    "example": "Trên kho pin, nếu tắt trạm K (bước Pin 4) rồi tìm đường từ depot (pin 5) tới A (cần 8 pin), kết quả là insufficient_battery."
+  },
+  "prune_energy_map": {
+    "title": "Cắt tỉa theo energy map",
+    "short": "Loại ngay trạng thái (c, b) nếu pin dư b − μ nhỏ hơn cả năng lượng tới đích e_g(c) lẫn tới trạm gần nhất e_K(c).",
+    "long": "Vì pin chỉ có thể tăng khi robot đứng tại một trạm đang bật, một trạng thái không đủ pin tới đích và cũng không đủ pin về bất kỳ trạm nào chắc chắn là ngõ cụt. Phép cắt tỉa này an toàn tuyệt đối và không bao giờ làm mất lời giải tối ưu.",
+    "example": "Kết hợp cùng cắt tỉa trội trong Exp 1+, A* giảm số node mở rộng trung bình từ 1.870,9 xuống 407,8 (giảm 4,59×)."
+  },
+  "prune_dominance": {
+    "title": "Cắt tỉa trội (dominance pruning)",
+    "short": "Bỏ qua trạng thái (c, b, g) nếu cùng ô c đã có trạng thái trội hơn (pin ≥ b và chi phí ≤ g).",
+    "long": "Ở cùng một ô, trạng thái có nhiều pin hơn và tốn ít thời gian hơn (với UCS/A*) luôn làm được mọi việc trạng thái kia làm được mà không đắt hơn. Với BFS, DFS, Greedy không tối ưu chi phí, quy tắc chỉ so pin (b' ≥ b).",
+    "example": "Nhờ cắt tỉa trội và energy map, tỷ số trạng thái mở rộng của A* có pin trong Exp 1+ chỉ gấp trung bình 1,78× tìm đường thường (M1)."
+  },
+  "check_1": {
+    "title": "Kiểm tra 1 — Mọi task được giao đúng một lần",
+    "short": "Xác nhận không có task nào bị bỏ sót, bị giao lặp nhiều lần hoặc mang mã task không tồn tại.",
+    "long": "Bộ kiểm tra độc lập (ui/validation.py) đếm số dòng hoạt động trong thời gian biểu ứng với từng task của instance mà không gọi lại code CSP.",
+    "example": "Trên kho Base mặc định, 4 task A, B, C, D mỗi task xuất hiện đúng 1 lần trong 6 dòng thời gian biểu."
+  },
+  "check_2": {
+    "title": "Kiểm tra 2 — Không robot nào làm hai task trong một slot",
+    "short": "Xác nhận ràng buộc C1: mỗi cặp (robot, slot) chỉ chứa tối đa một task.",
+    "long": "Gom các dòng task trong thời gian biểu theo cặp (robot, slot) và báo lỗi nếu có bất kỳ cặp nào chứa từ hai task trở lên.",
+    "example": "Ở Slot 1 của kho mẫu, R1 làm A và R2 làm D — mỗi robot đảm nhận đúng 1 task."
+  },
+  "check_3": {
+    "title": "Kiểm tra 3 — Đúng cửa sổ slot và robot đủ điều kiện",
+    "short": "Xác nhận mỗi task được xếp đúng trong cửa sổ [e_t, l_t] và giao cho robot thuộc tập eligible.",
+    "long": "Đối chiếu trực tiếp từng dòng task trong thời gian biểu với khai báo window và eligible trong instance gốc.",
+    "example": "Task A được xếp ở Slot 1 ∈ [1, 1] và task C được giao cho R2 ∈ {R2}."
+  },
+  "check_4": {
+    "title": "Kiểm tra 4 — Robot chỉ làm việc trong slot sẵn sàng",
+    "short": "Xác nhận mọi dòng task đều nằm trong tập slot available của robot đó.",
+    "long": "Nếu robot nghỉ ở một slot (như R1 nghỉ Slot 2 ở bước 4a), thời gian biểu không được phép giao task cho robot đó ở slot nghỉ.",
+    "example": "Ở bước Base 4a, R1 chỉ sẵn sàng ở [1, 3] nên Slot 2 của R1 luôn ở trạng thái Nghỉ."
+  },
+  "check_5": {
+    "title": "Kiểm tra 5 — Thứ tự trước–sau được tôn trọng",
+    "short": "Xác nhận ràng buộc C2: mọi task tiền nhiệm trong 'after' đều hoàn thành ở slot nhỏ hơn hẳn.",
+    "long": "Với mỗi cặp (u, v) mà u ∈ v.after, kiểm tra slot(u) < slot(v) trực tiếp trên thời gian biểu đã giải.",
+    "example": "Trên kho mẫu, A nằm ở Slot 1 và B nằm ở Slot 2 (hoặc Slot 3 ở bước 4a), luôn thỏa 1 < slot(B)."
+  },
+  "check_6": {
+    "title": "Kiểm tra 6 — Đi-về vừa độ dài slot",
+    "short": "Xác nhận tổng thời gian đi-về T(depot, task) + T(task, depot) không vượt quá độ dài L_j của slot được giao.",
+    "long": "Tra trực tiếp thời gian chặng đi và chặng về trong bảng chặng của kế hoạch và so sánh với độ dài slot tương ứng.",
+    "example": "Task A đi-về 16 phút ≤ Slot 1 (16 phút), B 12 phút ≤ Slot 2 (12 phút), C 8 phút ≤ Slot 2 (12 phút), D 16 phút ≤ Slot 1 (16 phút)."
+  }
+}

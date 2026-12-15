@@ -1,0 +1,369 @@
+"""Kiểm thử tĩnh cho trang web ``web/``: tệp, URL cho phép và allow-list của worker (MS15 §5)."""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+from pathlib import Path
+
+from ui.draw import ROUTE_COLORS
+from warehouse.demo import BASE_STEPS, ENERGY_STEPS
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+WEB_DIR = REPO_ROOT / "web"
+CONTENT_DIR = WEB_DIR / "content"
+
+REQUIRED_GLOSSARY_KEYS = frozenset(
+    {
+        # search
+        "moves",
+        "cost",
+        "expanded",
+        "time_ms",
+        "frontier",
+        "closed",
+        "heuristic",
+        "optimal",
+        # Base scheduling
+        "round_trip",
+        "slot",
+        "window",
+        "eligible",
+        "available",
+        "precedence",
+        "calls",
+        "backtracks",
+        "status_solved",
+        "status_infeasible",
+        "status_timeout",
+        "method_bt",
+        "method_mrv",
+        "method_fc",
+        # battery
+        "battery",
+        "b_max",
+        "b0",
+        "rho",
+        "mu",
+        "refill",
+        "station",
+        "mode_direct",
+        "mode_pre",
+        "mode_post",
+        "activity_charge",
+        "energy_map",
+        # diagnosis steps
+        "diag_step1",
+        "diag_step2",
+        "diag_step3",
+        "diag_step4",
+        "diag_step5",
+        # energy-search outcomes
+        "no_charge",
+        "with_charge",
+        "no_path",
+        "insufficient_battery",
+        # pruning
+        "prune_energy_map",
+        "prune_dominance",
+        # validation checks
+        "check_1",
+        "check_2",
+        "check_3",
+        "check_4",
+        "check_5",
+        "check_6",
+    }
+)
+VALID_MEMBERS = frozenset({"TV1", "TV2", "TV3", "TV4", "TV5"})
+VALID_VIEWS = frozenset({"base", "energy", "search", "experiments", "qa"})
+
+ALLOWED_PYODIDE_CDN_PREFIX = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
+ALLOWED_PYODIDE_RELEASE_URL = "https://github.com/pyodide/pyodide/releases/tag/314.0.8"
+ALLOWED_SVG_XMLNS = "http://www.w3.org/2000/svg"
+
+_URL_RE = re.compile(r"""https?://[^\s"'`<>)\]]+""")
+_REL_IMPORT_RE = re.compile(r"""^\s*import\s+.*?\s+from\s+["'](\.[^"']+)["']""", re.MULTILINE)
+_ATTR_REF_RE = re.compile(r"""(?:src|href)=["']([^"']+)["']""")
+
+
+def _iter_web_source_files() -> list[Path]:
+    """Liệt kê mọi tệp HTML, CSS, JS viết tay dưới ``web/`` (bỏ qua ``bundle/`` và ``vendor/``)."""
+    results: list[Path] = []
+    for ext in ("*.html", "*.css", "*.js"):
+        for path in sorted(WEB_DIR.rglob(ext)):
+            rel = path.relative_to(WEB_DIR)
+            if rel.parts and rel.parts[0] in {"bundle", "vendor"}:
+                continue
+            results.append(path)
+    return results
+
+
+def _public_bridge_functions() -> set[str]:
+    """Đọc AST của ``web/bridge.py`` để lấy tập hàm công khai top-level."""
+    bridge_path = WEB_DIR / "bridge.py"
+    tree = ast.parse(bridge_path.read_text(encoding="utf-8"), filename=str(bridge_path))
+    return {
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
+    }
+
+
+def _extract_worker_allow_list(worker_text: str) -> list[str]:
+    """Trích danh sách tên hàm trong ``const ALLOWED_FUNCTIONS = [...]`` của ``worker.js``."""
+    match = re.search(
+        r"const\s+ALLOWED_FUNCTIONS\s*=\s*\[(?P<body>[^\]]*)\]",
+        worker_text,
+        re.DOTALL,
+    )
+    assert match is not None, "Không tìm thấy khai báo ALLOWED_FUNCTIONS trong web/js/worker.js."
+    return re.findall(r"""["']([A-Za-z0-9_]+)["']""", match.group("body"))
+
+
+def test_web_core_files_and_relative_references_exist() -> None:
+    """``web/index.html``, CSS và mọi mô-đun ``web/js/*.js`` tồn tại và tham chiếu nội bộ hợp lệ."""
+    index_path = WEB_DIR / "index.html"
+    assert index_path.is_file()
+
+    js_files = sorted((WEB_DIR / "js").glob("*.js"))
+    expected_js = {
+        "anim.js",
+        "app.js",
+        "charts.js",
+        "editor.js",
+        "experiments_view.js",
+        "explain.js",
+        "pyodide_client.js",
+        "qa_view.js",
+        "results.js",
+        "search_replay.js",
+        "worker.js",
+    }
+    assert expected_js.issubset({p.name for p in js_files})
+
+    # Kiểm tra các đường dẫn src/href tương đối trong index.html
+    html_text = index_path.read_text(encoding="utf-8")
+    for ref in _ATTR_REF_RE.findall(html_text):
+        if ref.startswith(("http://", "https://", "#", "data:")):
+            continue
+        assert (WEB_DIR / ref).is_file(), f"index.html tham chiếu tệp không tồn tại: {ref}"
+
+    # Kiểm tra mọi lệnh import tương đối giữa các ES module trong web/js/
+    for js_path in js_files:
+        text = js_path.read_text(encoding="utf-8")
+        for rel_import in _REL_IMPORT_RE.findall(text):
+            resolved = (js_path.parent / rel_import).resolve()
+            assert resolved.is_file(), (
+                f"{js_path.relative_to(REPO_ROOT)} import tệp không tồn tại: {rel_import}"
+            )
+
+
+def test_web_references_only_allowed_urls() -> None:
+    """Trang web không tham chiếu CDN, font, framework hay URL ngoài danh sách cho phép (§5)."""
+    files = _iter_web_source_files()
+    assert files
+
+    violations: list[str] = []
+    for path in files:
+        rel = path.relative_to(REPO_ROOT)
+        text = path.read_text(encoding="utf-8")
+        for url in _URL_RE.findall(text):
+            cleaned = url.rstrip(".,;:")
+            if cleaned.startswith(ALLOWED_PYODIDE_CDN_PREFIX):
+                continue
+            if cleaned == ALLOWED_PYODIDE_RELEASE_URL:
+                continue
+            if cleaned == ALLOWED_SVG_XMLNS:
+                continue
+            violations.append(f"{rel}: URL ngoài danh sách cho phép: {cleaned}")
+
+    assert not violations, "\n".join(violations)
+
+
+def test_worker_allow_list_only_names_bridge_functions() -> None:
+    """Allow-list trong ``web/js/worker.js`` chỉ liệt kê các hàm công khai của ``bridge.py``."""
+    worker_path = WEB_DIR / "js" / "worker.js"
+    assert worker_path.is_file()
+
+    allow_list = _extract_worker_allow_list(worker_path.read_text(encoding="utf-8"))
+    assert allow_list, "ALLOWED_FUNCTIONS trong worker.js không được rỗng."
+    assert len(allow_list) == len(set(allow_list)), "ALLOWED_FUNCTIONS chứa tên hàm trùng lặp."
+
+    bridge_fns = _public_bridge_functions()
+    unknown = sorted(set(allow_list) - bridge_fns)
+    assert not unknown, f"Allow-list chứa hàm không có trong web/bridge.py: {unknown}"
+    # Mọi hàm công khai của bridge đều có mặt trong allow-list
+    assert set(allow_list) == bridge_fns
+
+
+def test_css_palette_matches_draw_route_colors() -> None:
+    """Bảng màu ``--route-0..7`` trong ``web/css/style.css`` khớp đúng ``ui/draw.ROUTE_COLORS``."""
+    css_text = (WEB_DIR / "css" / "style.css").read_text(encoding="utf-8")
+    for idx, hex_color in enumerate(ROUTE_COLORS):
+        pattern = rf"--route-{idx}\s*:\s*{re.escape(hex_color)}\b"
+        assert re.search(pattern, css_text, re.IGNORECASE), (
+            f"Thiếu hoặc lệch màu --route-{idx} ({hex_color}) trong web/css/style.css."
+        )
+
+
+def test_module_worker_loads_pyodide_mjs_without_import_scripts() -> None:
+    """Kiểm thử hồi quy MS15-fix-1: dùng module worker và nạp ``pyodide.mjs`` bằng ``import()``."""
+    client_text = (WEB_DIR / "js" / "pyodide_client.js").read_text(encoding="utf-8")
+    worker_text = (WEB_DIR / "js" / "worker.js").read_text(encoding="utf-8")
+
+    # 1. pyodide_client.js khởi tạo module Web Worker
+    assert re.search(
+        r"""new\s+Worker\(\s*["']js/worker\.js["']\s*,\s*\{\s*type\s*:\s*["']module["']\s*\}\s*\)""",
+        client_text,
+    ), "pyodide_client.js phải tạo Worker với { type: 'module' } (MS15 §4.3)."
+
+    # 2. worker.js tuyệt đối không dùng importScripts hoặc pyodide.js (classic worker)
+    assert "importScripts" not in worker_text, (
+        "worker.js không được chứa importScripts (Pyodide 314 từ chối classic worker)."
+    )
+    assert "pyodide.js" not in worker_text, (
+        "worker.js phải nạp pyodide.mjs, không tham chiếu pyodide.js."
+    )
+
+    # 3. Nạp bản offline ../vendor/pyodide/pyodide.mjs trước, rồi fallback đúng CDN pyodide.mjs
+    cdn_mjs = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs"
+    local_mjs = "../vendor/pyodide/pyodide.mjs"
+    assert local_mjs in worker_text
+    assert cdn_mjs in worker_text
+
+    init_idx = worker_text.index("async function initPyodide")
+    init_body = worker_text[init_idx:]
+    try_match = re.search(
+        r"try\s*\{(?P<try_body>[^}]*)\}\s*catch\s*\([^)]*\)\s*\{(?P<catch_body>[^}]*)\}",
+        init_body,
+        re.DOTALL,
+    )
+    assert try_match is not None, "initPyodide phải có khối try/catch thử bản offline rồi CDN."
+
+    try_body = try_match.group("try_body")
+    catch_body = try_match.group("catch_body")
+    assert re.search(r"await\s+import\s*\(", try_body), (
+        "Khối try phải dùng await import(...) cho bản offline."
+    )
+    assert "localModuleUrl" in try_body or local_mjs in try_body
+    assert re.search(r"await\s+import\s*\(", catch_body), (
+        "Khối catch phải dùng await import(...) cho bản CDN."
+    )
+    assert "CDN_MODULE_URL" in catch_body or cdn_mjs in catch_body
+    assert re.search(r"pyodideMod\.loadPyodide\s*\(\s*\{\s*indexURL\s*\}\s*\)", init_body), (
+        "initPyodide phải gọi loadPyodide({ indexURL }) trên module đã import."
+    )
+
+
+def test_glossary_has_all_required_keys_and_matches_all_data_explain_attrs() -> None:
+    """``glossary.json`` có đủ 51 khóa §4.5 và mọi khóa ``data-explain`` trong HTML/JS tồn tại."""
+    glossary_path = CONTENT_DIR / "glossary.json"
+    assert glossary_path.is_file()
+    glossary = json.loads(glossary_path.read_text(encoding="utf-8"))
+    assert isinstance(glossary, dict)
+
+    missing_required = sorted(REQUIRED_GLOSSARY_KEYS - set(glossary))
+    assert not missing_required, f"glossary.json thiếu khóa bắt buộc §4.5: {missing_required}"
+
+    for key, entry in glossary.items():
+        assert isinstance(entry, dict), f"Mục glossary '{key}' phải là dict."
+        for req_field in ("title", "short", "long"):
+            val = entry.get(req_field)
+            assert isinstance(val, str) and val.strip(), f"Mục '{key}' thiếu '{req_field}'."
+        if "example" in entry:
+            assert isinstance(entry["example"], str) and entry["example"].strip()
+
+    # Quét mọi data-explain="<literal>" trong web/**/*.html và web/**/*.js
+    literal_re = re.compile(r"""data-explain=["']([A-Za-z0-9_]+)["']""")
+    used_keys: set[str] = set()
+    for path in _iter_web_source_files():
+        if path.suffix not in {".html", ".js"}:
+            continue
+        used_keys.update(literal_re.findall(path.read_text(encoding="utf-8")))
+
+    assert used_keys, "Không tìm thấy thuộc tính data-explain nào trong web/."
+    unknown = sorted(used_keys - set(glossary))
+    assert not unknown, f"Khóa data-explain không tồn tại trong glossary.json: {unknown}"
+
+
+def test_tour_json_matches_demo_steps() -> None:
+    """``tour.json`` hợp lệ và phủ đủ 5 bước Base cùng 7 bước Base + pin."""
+    tour_path = CONTENT_DIR / "tour.json"
+    assert tour_path.is_file()
+    tour = json.loads(tour_path.read_text(encoding="utf-8"))
+
+    assert [item["step_id"] for item in tour["base"]] == [s.id for s in BASE_STEPS]
+    assert [item["step_id"] for item in tour["energy"]] == [s.id for s in ENERGY_STEPS]
+    for section in ("base", "energy"):
+        for item in tour[section]:
+            assert isinstance(item["title"], str) and item["title"].strip()
+            assert isinstance(item["point_at"], str) and item["point_at"].strip()
+
+
+def test_qa_json_schema_sources_and_members() -> None:
+    """``qa.json`` hợp lệ: nguồn tồn tại (không dùng ON-TAP-BAO-VE), thành viên TV1..TV5."""
+    qa_path = CONTENT_DIR / "qa.json"
+    assert qa_path.is_file()
+    entries = json.loads(qa_path.read_text(encoding="utf-8"))
+    assert isinstance(entries, list) and len(entries) >= 50
+
+    seen_ids: set[str] = set()
+    seen_members: set[str] = set()
+    valid_base_steps = {s.id for s in BASE_STEPS}
+    valid_energy_steps = {s.id for s in ENERGY_STEPS}
+
+    for item in entries:
+        for req in ("id", "member", "topic", "question", "answer", "source"):
+            val = item.get(req)
+            assert isinstance(val, str) and val.strip(), f"Mục Q&A {item!r} thiếu '{req}'."
+
+        assert item["id"] not in seen_ids, f"Trùng id Q&A: {item['id']}"
+        seen_ids.add(item["id"])
+
+        assert item["member"] in VALID_MEMBERS, f"Thành viên không hợp lệ: {item['member']}"
+        seen_members.add(item["member"])
+
+        source_file, _, anchor = item["source"].partition("#")
+        assert anchor, f"Nguồn Q&A {item['id']} thiếu anchor mục (#...): {item['source']}"
+        assert "ON-TAP-BAO-VE" not in source_file
+        assert not source_file.endswith("-handoff.md")
+        assert (REPO_ROOT / source_file).is_file(), f"Tệp nguồn Q&A không tồn tại: {source_file}"
+
+        show = item.get("show")
+        if show is not None:
+            assert isinstance(show, dict)
+            assert show.get("view") in VALID_VIEWS
+            if show["view"] == "base" and "step" in show:
+                assert show["step"] in valid_base_steps
+            if show["view"] == "energy" and "step" in show:
+                assert show["step"] in valid_energy_steps
+
+    assert seen_members == VALID_MEMBERS
+
+
+def test_experiments_view_references_existing_result_files() -> None:
+    """Mọi đường dẫn ``bundle/results/...`` trong ``experiments_view.js`` đều tồn tại ở results/."""
+    text = (WEB_DIR / "js" / "experiments_view.js").read_text(encoding="utf-8")
+    refs = re.findall(r"""bundle/results/([A-Za-z0-9_.-]+)""", text)
+    assert len(refs) == 23  # 6 summary CSV + 17 PNG
+    for name in refs:
+        assert (REPO_ROOT / "results" / name).is_file(), (
+            f"experiments_view.js tham chiếu tệp không tồn tại trong results/: {name}"
+        )
+
+
+def test_search_replay_handles_skip_and_coarse_browser_timer() -> None:
+    """Kiểm thử hồi quy MS15-fix-2: xử lý ``skip`` trong frontier và định dạng ``< 0,1 ms``."""
+    replay_text = (WEB_DIR / "js" / "search_replay.js").read_text(encoding="utf-8")
+    results_text = (WEB_DIR / "js" / "results.js").read_text(encoding="utf-8")
+
+    assert re.search(r"""kind\s*===\s*["']skip["']""", replay_text), (
+        "search_replay.js phải xử lý sự kiện 'skip' trong buildFrameState."
+    )
+    assert re.search(r"pushes\s*-\s*expands\s*-\s*skips", replay_text), (
+        "search_replay.js phải tính kích thước frontier bằng pushes - expands - skips."
+    )
+    assert "< 0,1 ms" in replay_text, "search_replay.js phải hiển thị '< 0,1 ms' khi < 0.1 ms."
+    assert "< 0,1 ms" in results_text, "results.js phải hiển thị '< 0,1 ms' khi < 0.1 ms."

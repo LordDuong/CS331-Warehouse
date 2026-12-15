@@ -1,0 +1,698 @@
+"""Cầu nối JSON duy nhất giữa trang web HTML/JS và lõi Python ``warehouse`` (MS15 §4.2).
+
+Module này chạy bên trong Pyodide với tên top-level ``bridge`` và trong bộ kiểm thử CPython
+với tên ``web.bridge``. Chỉ import thư viện chuẩn Python, ``warehouse.*``, ``ui.validation``
+và ``ui.timeline`` (quy tắc R1, R7). Mọi hàm công khai nhận tham số nguyên thủy và trả về
+chuỗi JSON UTF-8 có cờ ``"ok": true | false``, không bao giờ ném ngoại lệ sang JavaScript.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from typing import Any
+
+from ui.validation import base_checks
+from warehouse import generator, instance_io
+from warehouse.demo import BASE_STEPS, ENERGY_STEPS, DemoStep, base_default, energy_default
+from warehouse.energy import energy_map_matrix
+from warehouse.grid import Grid
+from warehouse.instance_io import InstanceError
+from warehouse.models import Cell, Instance, Plan, TimetableRow
+from warehouse.planner import (
+    activity_segments,
+    mode_table,
+    plan_base,
+    plan_energy,
+    round_trip_table,
+)
+from warehouse.scheduling import round_trip
+from warehouse.search import ALGORITHMS, leg_points, search
+from warehouse.search_energy import energy_search
+
+_ALGO_ORDER: tuple[str, ...] = ("bfs", "dfs", "ucs", "greedy", "astar")
+_OPTIMAL_ALGOS: frozenset[str] = frozenset({"ucs", "astar"})
+
+_STATUS_VI: dict[str, str] = {
+    "solved": "Khả thi",
+    "infeasible": "Vô nghiệm",
+    "timeout": "Hết thời gian",
+}
+
+_MODE_VI: dict[str, str] = {
+    "direct": "đi thẳng (direct)",
+    "pre": "sạc trước",
+    "post": "sạc sau",
+}
+
+
+def _dumps(payload: dict[str, Any]) -> str:
+    """Tuần tự hóa từ điển kết quả sang chuỗi JSON giữ nguyên tiếng Việt (MS15 §4.2)."""
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _error(message: str) -> str:
+    """Đóng gói phản hồi lỗi chuẩn ``{"ok": false, "error": ...}`` gửi về JavaScript."""
+    return _dumps({"ok": False, "error": message})
+
+
+def _to_cell(raw: Any, label: str) -> Cell:
+    """Chuyển tọa độ ``[row, col]`` từ JSON sang tuple ``(int, int)`` trước khi gọi lõi."""
+    if not isinstance(raw, (list, tuple)) or len(raw) != 2:
+        raise ValueError(f"Tọa độ {label} phải là cặp [hàng, cột], nhận được {raw!r}.")
+    r, c = raw[0], raw[1]
+    if (
+        isinstance(r, bool)
+        or isinstance(c, bool)
+        or not isinstance(r, int)
+        or not isinstance(c, int)
+    ):
+        raise ValueError(f"Tọa độ {label} phải gồm hai số nguyên, nhận được {raw!r}.")
+    return (r, c)
+
+
+def _serialize_step(step: DemoStep, default_inst: Instance) -> dict[str, Any]:
+    """Chuyển một ``DemoStep`` và instance sau khi áp dụng sang dict JSON (MS15 §4.2)."""
+    applied = step.apply(default_inst)
+    return {
+        "id": step.id,
+        "title": step.title,
+        "note": step.note,
+        "expect_status": step.expect_status,
+        "expect_code": step.expect_code,
+        "expect_tasks": list(step.expect_tasks),
+        "expect_no_stations": step.expect_no_stations,
+        "instance": instance_io.to_dict(applied),
+    }
+
+
+def demo_catalog() -> str:
+    """Trả về danh mục kịch bản demo Base (5 bước) và Base + pin (7 bước) dạng JSON (MS15 §4.2)."""
+    try:
+        base_inst = base_default()
+        energy_inst = energy_default()
+        return _dumps(
+            {
+                "ok": True,
+                "base": {
+                    "instance": instance_io.to_dict(base_inst),
+                    "steps": [_serialize_step(step, base_inst) for step in BASE_STEPS],
+                },
+                "energy": {
+                    "instance": instance_io.to_dict(energy_inst),
+                    "steps": [_serialize_step(step, energy_inst) for step in ENERGY_STEPS],
+                },
+            }
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))
+
+
+def check_instance(instance_json: str) -> str:
+    """Kiểm tra tính hợp lệ của chuỗi JSON instance bằng bộ nạp ``instance_io`` (MS15 §4.2)."""
+    try:
+        instance_io.loads(instance_json)
+        return _dumps({"ok": True})
+    except InstanceError as exc:
+        return _error(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        return _error(f"Lỗi kiểm tra instance: {exc}")
+
+
+def _build_events(instance: Instance, mode: str, plan_obj: Plan) -> dict[str, list[dict[str, Any]]]:
+    """Dựng chuỗi sự kiện theo thời gian cho từng robot để hoạt hình và biểu đồ pin (MS15 §4.2.1).
+
+    Với mỗi robot và mỗi slot ``j = 1..m`` bắt đầu tại ``T_j``:
+    1. Phát ``"start"`` tại ``depot`` với mức pin ``row.battery_start`` (``None`` ở Base).
+    2. Nếu ``idle``: dừng slot tại đây.
+    3. Với từng ô ``cells[i]`` (``i ≥ 1``): cộng ``τ(cell)``, trừ ``e(cell)`` (nếu có pin), phát
+       ``"pickup"`` ở lần đầu tới ô lấy hàng của task hoặc ``"move"``. Khi ``i == route.charge_at``
+       và ``row.charge_minutes > 0``: phát từng phút ``"charge"`` (``t += 1``,
+       ``battery = min(B_max, battery + ρ)``).
+    4. Sau ô cuối cùng: phát ``"end"`` tại cùng thời điểm ``t`` và ô cuối (depot).
+    """
+    events_by_robot: dict[str, list[dict[str, Any]]] = {r.id: [] for r in instance.robots}
+    if plan_obj.status != "solved":
+        return events_by_robot
+
+    grid = Grid.from_instance(instance)
+    row_by_key: dict[tuple[str, int], TimetableRow] = {
+        (row.robot, row.slot): row for row in plan_obj.timetable
+    }
+    is_energy = mode == "energy"
+    rho = instance.energy.rho if instance.energy is not None else 1
+    depot_xy = [instance.depot[0], instance.depot[1]]
+
+    for robot in instance.robots:
+        robot_events = events_by_robot[robot.id]
+        b_max = robot.B_max
+
+        for slot in range(1, instance.m + 1):
+            row = row_by_key[(robot.id, slot)]
+            t = instance.slot_start(slot)
+            battery: int | None = row.battery_start if is_energy else None
+
+            robot_events.append(
+                {
+                    "t": t,
+                    "cell": list(depot_xy),
+                    "battery": battery,
+                    "phase": "start",
+                    "slot": slot,
+                    "task": row.task_id,
+                }
+            )
+
+            if row.activity == "idle":
+                continue
+
+            route = plan_obj.routes[(robot.id, slot)]
+            cells = route.cells
+            pickup_cell: Cell | None = (
+                instance.task(row.task_id).pickup
+                if row.activity == "task" and row.task_id is not None
+                else None
+            )
+            picked_up = False
+
+            for idx in range(1, len(cells)):
+                cell = cells[idx]
+                t += grid.tau(cell)
+                if battery is not None:
+                    battery -= grid.energy(cell)
+
+                if pickup_cell is not None and not picked_up and cell == pickup_cell:
+                    phase = "pickup"
+                    picked_up = True
+                else:
+                    phase = "move"
+
+                robot_events.append(
+                    {
+                        "t": t,
+                        "cell": [cell[0], cell[1]],
+                        "battery": battery,
+                        "phase": phase,
+                        "slot": slot,
+                        "task": row.task_id,
+                    }
+                )
+
+                if (
+                    route.charge_at is not None
+                    and idx == route.charge_at
+                    and row.charge_minutes > 0
+                ):
+                    assert battery is not None and b_max is not None
+                    for _ in range(row.charge_minutes):
+                        t += 1
+                        battery = min(b_max, battery + rho)
+                        robot_events.append(
+                            {
+                                "t": t,
+                                "cell": [cell[0], cell[1]],
+                                "battery": battery,
+                                "phase": "charge",
+                                "slot": slot,
+                                "task": row.task_id,
+                            }
+                        )
+
+            end_cell = cells[-1] if cells else instance.depot
+            robot_events.append(
+                {
+                    "t": t,
+                    "cell": [end_cell[0], end_cell[1]],
+                    "battery": battery,
+                    "phase": "end",
+                    "slot": slot,
+                    "task": row.task_id,
+                }
+            )
+
+    return events_by_robot
+
+
+def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[str, str]]:
+    """Tạo danh sách câu giải thích tiếng Việt tất định cho bảng 'Vì sao?' (MS15 §4.2.2)."""
+    items: list[dict[str, str]] = []
+
+    status_vi = _STATUS_VI.get(plan_obj.status, plan_obj.status)
+    calls = int(plan_obj.stats.get("calls", 0))
+    backtracks = int(plan_obj.stats.get("backtracks", 0))
+    items.append(
+        {
+            "kind": "summary",
+            "text": (
+                f"{len(instance.tasks)} task, {len(instance.robots)} robot, {instance.m} slot — "
+                f"{status_vi}; CSP gọi {calls} lần, {backtracks} lần quay lui"
+            ),
+        }
+    )
+
+    if plan_obj.status == "solved":
+        for row in plan_obj.timetable:
+            slot_len = instance.slots[row.slot - 1]
+            duration = row.end - row.start
+            if row.activity == "task" and row.task_id is not None:
+                task = instance.task(row.task_id)
+                e_t, l_t = task.window
+                if mode == "base":
+                    text = (
+                        f"{task.id} → {row.robot}, slot {row.slot}: đi-về {duration} phút ≤ "
+                        f"slot {slot_len} phút; cửa sổ [{e_t}, {l_t}]; {row.robot} được phép"
+                    )
+                else:
+                    if row.mode == "direct":
+                        mode_desc = _MODE_VI["direct"]
+                    else:
+                        mode_label = _MODE_VI.get(row.mode, row.mode)
+                        mode_desc = (
+                            f"{mode_label} tại trạm {row.station} ({row.mode})"
+                            if row.station is not None
+                            else row.mode
+                        )
+                    charge_desc = (
+                        f", sạc {row.charge_minutes} phút"
+                        if row.charge_minutes > 0
+                        else ", không sạc"
+                    )
+                    text = (
+                        f"{task.id} → {row.robot}, slot {row.slot} ({mode_desc}): "
+                        f"tổng {duration} phút ≤ slot {slot_len} phút; cửa sổ [{e_t}, {l_t}]; "
+                        f"pin {row.battery_start} → {row.battery_end}{charge_desc}"
+                    )
+                items.append({"kind": "assignment", "text": text})
+            elif row.activity == "charge":
+                items.append(
+                    {
+                        "kind": "charge",
+                        "text": (
+                            f"{row.robot}, slot {row.slot}: chỉ sạc tại trạm {row.station} "
+                            f"(sạc {row.charge_minutes} phút, tổng {duration} phút ≤ "
+                            f"slot {slot_len} phút; pin {row.battery_start} → {row.battery_end})"
+                        ),
+                    }
+                )
+        return items
+
+    if plan_obj.diagnosis is not None:
+        diag = plan_obj.diagnosis
+        for raw_line in diag.message.splitlines():
+            line = raw_line.strip()
+            if line:
+                items.append({"kind": "reason", "text": line})
+
+        if diag.code in ("task_domain_empty", "task_time_or_base"):
+            all_slots_desc = ", ".join(
+                f"Slot {j} dài {instance.slots[j - 1]} phút" for j in range(1, instance.m + 1)
+            )
+            for tid in diag.tasks:
+                task = instance.task(tid)
+                rt = round_trip(plan_obj.legs, tid)
+                e_t, l_t = task.window
+                if rt is None:
+                    text = (
+                        f"{tid}: không có đường đi giữa depot và ô lấy hàng "
+                        f"({task.pickup[0]}, {task.pickup[1]})"
+                    )
+                else:
+                    win_slots = list(range(e_t, l_t + 1))
+                    short_slots = [j for j in win_slots if instance.slots[j - 1] < rt]
+                    if len(win_slots) == 1 and short_slots:
+                        j = short_slots[0]
+                        text = (
+                            f"{tid}: đi-về {rt} phút, nhưng Slot {j} chỉ dài "
+                            f"{instance.slots[j - 1]} phút (các slot: {all_slots_desc})"
+                        )
+                    elif short_slots and len(short_slots) == len(win_slots):
+                        short_desc = ", ".join(
+                            f"Slot {j} chỉ dài {instance.slots[j - 1]} phút" for j in short_slots
+                        )
+                        text = (
+                            f"{tid}: đi-về {rt} phút, dài hơn mọi slot trong cửa sổ "
+                            f"[{e_t}, {l_t}] ({short_desc}; các slot: {all_slots_desc})"
+                        )
+                    else:
+                        text = (
+                            f"{tid}: đi-về {rt} phút, cửa sổ [{e_t}, {l_t}] "
+                            f"(các slot: {all_slots_desc})"
+                        )
+                items.append({"kind": "reason", "text": text})
+
+    return items
+
+
+def plan(
+    instance_json: str,
+    mode: str,
+    algo: str,
+    method: str,
+    time_limit_s: float,
+) -> str:
+    """Chạy lập lịch Base hoặc Base + pin và trả về đầy đủ bảng, lộ trình, sự kiện, giải thích.
+
+    Thực hiện MS15 §4.2, §4.2.1, §4.2.2 và quy ước C12 (tự chuyển về ``astar`` kèm cờ
+    ``algo_fallback=True`` khi ``mode="energy"`` nhận thuật toán không tối ưu).
+    """
+    try:
+        if mode not in ("base", "energy"):
+            return _error(f"Chế độ lập lịch không hợp lệ: '{mode}'. Chọn 'base' hoặc 'energy'.")
+        if algo not in ALGORITHMS:
+            valid = ", ".join(_ALGO_ORDER)
+            return _error(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
+        if isinstance(time_limit_s, bool) or not isinstance(time_limit_s, (int, float)):
+            return _error(f"Giới hạn thời gian phải là số thực, nhận được {time_limit_s!r}.")
+        limit = float(time_limit_s)
+        if not math.isfinite(limit) or limit < 0.0:
+            return _error(f"Giới hạn thời gian phải hữu hạn và ≥ 0, nhận được {time_limit_s!r}.")
+
+        instance = instance_io.loads(instance_json)
+
+        algo_fallback = False
+        effective_algo = algo
+        if mode == "energy" and algo not in _OPTIMAL_ALGOS:
+            effective_algo = "astar"
+            algo_fallback = True
+
+        if mode == "base":
+            plan_obj = plan_base(instance, algo=effective_algo, method=method, time_limit_s=limit)
+        else:
+            plan_obj = plan_energy(instance, algo=effective_algo, method=method, time_limit_s=limit)
+
+        points_map = leg_points(instance)
+        points_json = {pid: [cell[0], cell[1]] for pid, cell in points_map.items()}
+        legs_json = [
+            {
+                "from": u,
+                "to": v,
+                "time": plan_obj.legs[(u, v)].time,
+                "energy": plan_obj.legs[(u, v)].energy,
+            }
+            for u in points_map
+            for v in points_map
+            if (u, v) in plan_obj.legs
+        ]
+
+        outward_paths: dict[str, list[list[int]]] = {}
+        for task in instance.tasks:
+            leg = plan_obj.legs.get(("depot", task.id))
+            if leg is not None and leg.found and leg.path:
+                outward_paths[task.id] = [[c[0], c[1]] for c in leg.path]
+
+        timetable_json = [
+            {
+                "slot": row.slot,
+                "robot": row.robot,
+                "activity": row.activity,
+                "task_id": row.task_id,
+                "mode": row.mode,
+                "station": row.station,
+                "start": row.start,
+                "end": row.end,
+                "charge_minutes": row.charge_minutes,
+                "battery_start": row.battery_start,
+                "battery_end": row.battery_end,
+            }
+            for row in plan_obj.timetable
+        ]
+
+        routes_json = [
+            {
+                "robot": row.robot,
+                "slot": row.slot,
+                "cells": [[c[0], c[1]] for c in plan_obj.routes[(row.robot, row.slot)].cells],
+                "charge_at": plan_obj.routes[(row.robot, row.slot)].charge_at,
+            }
+            for row in plan_obj.timetable
+            if (row.robot, row.slot) in plan_obj.routes
+        ]
+
+        segments_json = [
+            {
+                "robot": row.robot,
+                "slot": row.slot,
+                "segments": activity_segments(instance, plan_obj.legs, row),
+            }
+            for row in plan_obj.timetable
+            if row.activity != "idle"
+        ]
+
+        diagnosis_json: dict[str, Any] | None = None
+        if plan_obj.diagnosis is not None:
+            diagnosis_json = {
+                "code": plan_obj.diagnosis.code,
+                "step": plan_obj.diagnosis.step,
+                "tasks": list(plan_obj.diagnosis.tasks),
+                "message": plan_obj.diagnosis.message,
+                "no_stations": plan_obj.diagnosis.no_stations,
+            }
+
+        rt_rows = round_trip_table(instance, plan_obj.legs) if mode == "base" else []
+        m_rows = mode_table(instance, plan_obj.legs) if mode == "energy" else []
+        checks_json = (
+            [
+                {"label": chk.label, "ok": chk.ok, "detail": chk.detail}
+                for chk in base_checks(instance, plan_obj)
+            ]
+            if mode == "base"
+            else []
+        )
+
+        events = _build_events(instance, mode, plan_obj)
+        explain = _build_explain(instance, mode, plan_obj)
+
+        return _dumps(
+            {
+                "ok": True,
+                "mode": mode,
+                "algo": effective_algo,
+                "algo_fallback": algo_fallback,
+                "status": plan_obj.status,
+                "stats": dict(plan_obj.stats),
+                "diagnosis": diagnosis_json,
+                "timetable": timetable_json,
+                "routes": routes_json,
+                "segments": segments_json,
+                "outward_paths": outward_paths,
+                "points": points_json,
+                "legs": legs_json,
+                "round_trip": rt_rows,
+                "mode_table": m_rows,
+                "checks": checks_json,
+                "events": events,
+                "horizon": sum(instance.slots),
+                "explain": explain,
+            }
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))
+
+
+def _compare_search_impl(case_data: dict[str, Any], with_trace: bool) -> dict[str, Any]:
+    """Chạy cả 5 thuật toán trên một ca tìm đường và kiểm tra nhất quán khi bật trace."""
+    if not isinstance(case_data, dict):
+        raise ValueError("Dữ liệu ca tìm đường phải là một đối tượng JSON (dict).")
+
+    raw_grid = case_data.get("grid")
+    if not isinstance(raw_grid, list) or not raw_grid:
+        raise ValueError("Trường 'grid' của ca tìm đường phải là danh sách chuỗi không rỗng.")
+    terrain = case_data.get("terrain", instance_io.DEFAULT_TERRAIN)
+    cost = case_data.get("cost", instance_io.DEFAULT_COST)
+    start = _to_cell(case_data.get("start"), "start")
+    goal = _to_cell(case_data.get("goal"), "goal")
+
+    grid = Grid(raw_grid, terrain, cost)
+    results: dict[str, dict[str, Any]] = {}
+
+    for algo in _ALGO_ORDER:
+        plain = search(grid, start, goal, algo)
+        entry: dict[str, Any] = {
+            "found": plain.found,
+            "path": [[c[0], c[1]] for c in plain.path],
+            "moves": plain.moves,
+            "cost": plain.cost,
+            "expanded": plain.expanded,
+            "time_ms": plain.time_ms,
+        }
+        if with_trace:
+            trace_events: list[list[Any]] = []
+
+            def _on_event(kind: str, cell: Cell, buf: list[list[Any]] = trace_events) -> None:
+                buf.append([kind, cell[0], cell[1]])
+
+            traced = search(grid, start, goal, algo, trace=_on_event)
+            if (
+                traced.found != plain.found
+                or traced.path != plain.path
+                or traced.moves != plain.moves
+                or traced.cost != plain.cost
+                or traced.expanded != plain.expanded
+            ):
+                raise RuntimeError(
+                    f"Kết quả tìm đường có trace không khớp lần chạy thường ở thuật toán '{algo}'."
+                )
+            entry["trace"] = trace_events
+        results[algo] = entry
+
+    return {"ok": True, "results": results}
+
+
+def compare_search(case_json: str, with_trace: bool) -> str:
+    """So sánh 5 thuật toán BFS/DFS/UCS/Greedy/A* và ghi trace tùy chọn (MS15 §4.2, C16).
+
+    ``time_ms`` luôn lấy từ lượt chạy không gắn ``trace``; khi ``with_trace=True``, chạy thêm
+    lượt thứ hai gắn ``trace`` và kiểm tra mọi chỉ số đường đi/mở rộng khớp tuyệt đối.
+    """
+    try:
+        case_data = json.loads(case_json)
+        return _dumps(_compare_search_impl(case_data, bool(with_trace)))
+    except json.JSONDecodeError as exc:
+        return _error(f"Chuỗi JSON ca tìm đường không hợp lệ: {exc}")
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))
+
+
+def random_search_case(
+    size: int,
+    density: float,
+    weighted: bool,
+    seed: int,
+    walled: bool,
+) -> str:
+    """Sinh ca tìm đường ngẫu nhiên Exp 1 dùng cùng bộ sinh với ``ui/route_panel`` (MS15 §4.2)."""
+    try:
+        size_i = int(size)
+        density_f = float(density)
+        weighted_b = bool(weighted)
+        seed_i = int(seed)
+        walled_b = bool(walled)
+
+        if walled_b:
+            grid_rows, start, goal = generator.walled_case(seed_i, size_i)
+            label = (
+                f"Kho ngẫu nhiên {size_i}×{size_i} — đích bị vây kín "
+                f"(seed={seed_i}, cố định mật độ=0.2, có trọng số)"
+            )
+        else:
+            grid_rows, start, goal = generator.search_case(seed_i, size_i, density_f, weighted_b)
+            cost_desc = "chi phí không đều (15% ô chậm)" if weighted_b else "chi phí đều"
+            label = (
+                f"Kho ngẫu nhiên {size_i}×{size_i} "
+                f"(seed={seed_i}, mật độ={density_f:g}, {cost_desc})"
+            )
+
+        return _dumps(
+            {
+                "ok": True,
+                "label": label,
+                "case": {
+                    "grid": list(grid_rows),
+                    "terrain": dict(instance_io.DEFAULT_TERRAIN),
+                    "cost": dict(instance_io.DEFAULT_COST),
+                    "start": [start[0], start[1]],
+                    "goal": [goal[0], goal[1]],
+                },
+            }
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))
+
+
+def random_instance(
+    kind: str,
+    seed: int,
+    size: int,
+    n_tasks: int,
+    n_robots: int,
+    n_slots: int,
+    n_stations: int,
+) -> str:
+    """Sinh instance ngẫu nhiên Base hoặc Base + pin tất định theo seed (MS15 §4.2, §5.8)."""
+    try:
+        seed_i = int(seed)
+        size_i = int(size)
+        tasks_i = int(n_tasks)
+        robots_i = int(n_robots)
+        slots_i = int(n_slots)
+        stations_i = int(n_stations)
+
+        if kind == "base":
+            inst = generator.base_instance(
+                seed_i,
+                size=size_i,
+                n_tasks=tasks_i,
+                n_robots=robots_i,
+                n_slots=slots_i,
+            )
+        elif kind == "energy":
+            inst = generator.energy_instance(
+                seed_i,
+                size=size_i,
+                n_tasks=tasks_i,
+                n_robots=robots_i,
+                n_slots=slots_i,
+                n_stations=stations_i,
+            )
+        else:
+            return _error(f"Loại instance không hợp lệ: '{kind}'. Chọn 'base' hoặc 'energy'.")
+
+        return _dumps({"ok": True, "instance": instance_io.to_dict(inst)})
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))
+
+
+def energy_path(
+    instance_json: str,
+    start_r: int,
+    start_c: int,
+    b_start: int,
+    goal_r: int,
+    goal_c: int,
+    algo: str,
+    prune_energy_map: bool,
+    prune_dominance: bool,
+    b_max: int | None = None,
+) -> str:
+    """Chạy truy vấn độc lập 'Tìm đường có pin' trên không gian ``(ô, pin)`` (đặc tả §7, §4.2)."""
+    try:
+        instance = instance_io.loads(instance_json)
+        res = energy_search(
+            instance,
+            (int(start_r), int(start_c)),
+            int(b_start),
+            (int(goal_r), int(goal_c)),
+            algo,
+            prune_energy_map=bool(prune_energy_map),
+            prune_dominance=bool(prune_dominance),
+            b_max=None if b_max is None else int(b_max),
+        )
+        return _dumps(
+            {
+                "ok": True,
+                "algo": res.algo,
+                "found": res.found,
+                "outcome": res.outcome,
+                "cost": res.cost,
+                "charge_minutes": res.charge_minutes,
+                "moves": res.moves,
+                "expanded": res.expanded,
+                "states_generated": res.states_generated,
+                "time_ms": res.time_ms,
+                "path": [[c[0], c[1]] for c in res.path],
+                "states": [[[c[0], c[1]], b] for c, b in res.states],
+            }
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))
+
+
+def energy_layer(instance_json: str) -> str:
+    """Tính ma trận 2D năng lượng tối thiểu tới trạm sạc đang bật gần nhất (đặc tả §7, §4.2)."""
+    try:
+        instance = instance_io.loads(instance_json)
+        active_cells = [s.cell for s in instance.active_stations()]
+        matrix = energy_map_matrix(Grid.from_instance(instance), active_cells)
+        return _dumps({"ok": True, "matrix": matrix})
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))

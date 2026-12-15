@@ -1,0 +1,66 @@
+{
+  "base": [
+    {
+      "step_id": "base-1",
+      "title": "Bước 1 — Nạp kho mẫu và tính bảng chặng",
+      "point_at": "Hãy chỉ vào bản đồ 8×9 với hai ô chậm màu vàng ở cột 4 và bảng chuyến đi-về ngay bên dưới. Với A*, thời gian đi-về đúng bằng A = 16′, B = 12′, C = 8′, D = 16′ vì đường đi vòng qua cột 6 thay vì đi xuyên ô chậm (~). Chú ý cột 'Slot khả thi': A [1], B [2, 3], C [1, 2, 3], D [1] khớp hoàn toàn bảng đề bài."
+    },
+    {
+      "step_id": "base-2",
+      "title": "Bước 2 — Lập lịch khả thi và phát lại hoạt hình",
+      "point_at": "Chỉ vào huy hiệu 'Khả thi', chỉ số CSP (5 lời gọi, 0 quay lui với MRV + FC) và 6 dấu ✅ trong khung kiểm tra lịch độc lập. Bấm nút ▶ Chạy dưới bản đồ để xem R1 đi tới A (7, 4) ở phút 8, quay về depot ở phút 16 rồi đi B (5, 8) ở phút 22, trong khi thanh đỏ trên biểu đồ Gantt chạy đồng bộ từng phút."
+    },
+    {
+      "step_id": "base-3",
+      "title": "Bước 3 — Rút Slot 1 từ 16 xuống 15 phút",
+      "point_at": "Chỉ vào ô Slot 1 (giảm còn 15′) và huy hiệu đỏ 'Vô nghiệm (đã chứng minh)' cùng 0 lời gọi CSP — chứng tỏ lọc miền đơn đã bắt lỗi trước khi tìm kiếm. Lưu ý hai vòng đỏ trên bản đồ đánh dấu cả A (cửa sổ [1, 1], cần 16′ > 15′) lẫn D (cửa sổ [1, 2], Slot 1 = 15′ và Slot 2 = 12′ đều < 16′)."
+    },
+    {
+      "step_id": "base-4a",
+      "title": "Bước 4a — Khôi phục Slot 1, cho R1 nghỉ Slot 2",
+      "point_at": "Chỉ vào bảng Robot bên phải: ô chọn S2 của R1 đã bỏ tích nên R1 nghỉ hoàn toàn ở Slot 2. Trên biểu đồ Gantt và thời gian biểu, R1 bỏ trống Slot 2 và bộ giải CSP tự dời task B sang Slot 3 (hoặc phân công hợp lệ khác) mà vẫn giữ nguyên 6 dấu ✅."
+    },
+    {
+      "step_id": "base-4b",
+      "title": "Bước 4b — Đặt thêm kệ tại (6, 6)",
+      "point_at": "Chỉ vào ô (6, 6) được khoanh viền đứt màu đỏ trên bản đồ: kệ mới chặn đường vòng nhanh nhất tới A. Xem bảng chuyến đi-về: thời gian của A nhảy từ 16′ lên 20′ (> 16′ của Slot 1) trong khi D giữ nguyên 16′, nên lần này chỉ riêng task A bị khoanh đỏ rỗng miền — chứng minh thời lượng đọc từ tìm đường, không hard-code."
+    }
+  ],
+  "energy": [
+    {
+      "step_id": "energy-1",
+      "title": "Bước 1 — B_max = 30 (lịch Base vẫn đúng)",
+      "point_at": "Chỉ vào biểu đồ pin và thời gian biểu: với B_max = 30, một robot làm A + B hết 16 + 12 = 28 pin (còn 2), robot kia làm D + C hết 16 + 8 = 24 pin (còn 6). Không robot nào phải sạc — chứng minh bài toán Base là trường hợp riêng khi pin đủ dư."
+    },
+    {
+      "step_id": "energy-2",
+      "title": "Bước 2 — B_max = 26 (sạc giữa lịch ở K, dời B sang Slot 3)",
+      "point_at": "Chỉ vào đoạn gạch chéo màu vàng trên biểu đồ Gantt ở Slot 2 và đoạn dốc đi lên trên biểu đồ pin. Sau Slot 1, R1 chỉ còn 10 pin nên không làm nổi B (12 pin) ở Slot 2; R1 dành Slot 2 đi tới trạm K (phút 18 còn 8 pin), sạc 8 phút lên 16 pin (phút 26), về depot phút 28 còn 14 pin, rồi làm B ở Slot 3 còn 2 pin. Hãy bấm ▶ Chạy để thấy thanh pin của R1 chuyển màu vàng hổ phách lúc sạc tại K!"
+    },
+    {
+      "step_id": "energy-3",
+      "title": "Bước 3 — B_max = 15 (Chẩn đoán Bước 2: task_battery)",
+      "point_at": "Chỉ vào khung chẩn đoán đỏ ghi rõ Bước 2/5 (task_battery) và hai vòng đỏ ở A, D trên bản đồ. Cả A và D đều tốn 16 pin đi-về (> 15), còn phương án ghé trạm K dài 20′ > 16′ của Slot 1 nên rỗng miền ngay ở lọc pin U3 mà chưa cần chạy tìm kiếm."
+    },
+    {
+      "step_id": "energy-4",
+      "title": "Bước 4 — B_max = 26, tắt trạm K (Chẩn đoán Bước 5: chain_battery)",
+      "point_at": "Chỉ vào trạm K chuyển sang màu xám nét đứt trên bản đồ và khung chẩn đoán Bước 5/5 kèm thông báo 'Không có trạm sạc nào đang hoạt động'. Mọi chuyến đơn lẻ đều ≤ 16 ≤ 26 nên vượt qua Bước 1–3, nhưng chuỗi A + B cần 28 pin > 26 khi không có trạm sạc."
+    },
+    {
+      "step_id": "energy-5",
+      "title": "Bước 5 — Giữ trạm K tắt nhưng bật refill",
+      "point_at": "Chỉ vào ô tích 'Refill' và các bước nhảy thẳng đứng lên 26 trên biểu đồ pin ở đầu Slot 2 và Slot 3. Dù không có trạm sạc nào bật, lịch lập tức trở lại Khả thi — minh họa trực quan kết quả Exp 4+ rằng pin mang qua slot mới là ràng buộc làm bài toán khó nhất."
+    },
+    {
+      "step_id": "energy-6a",
+      "title": "Bước 6a — b₀(R2) = 22, chỉ trạm K bật (Chẩn đoán Bước 4: station_shortage)",
+      "point_at": "Chỉ vào b₀ của R2 = 22 và khung chẩn đoán Bước 4/5 (station_shortage). Sau Slot 1, R1 còn 10 pin (cần sạc cho B tốn 12 pin) và R2 còn 6 pin (cần sạc cho C tốn 8 pin); hai robot cùng tranh duy nhất trạm K ở Slot 2, nên bỏ ràng buộc C4 thì giải được."
+    },
+    {
+      "step_id": "energy-6b",
+      "title": "Bước 6b — Bật thêm trạm L (giải tỏa tranh chấp trạm)",
+      "point_at": "Chỉ vào cả hai trạm K và L đều sáng màu tím và có ký hiệu ⚡ trên bản đồ. Ở Slot 2 trên biểu đồ Gantt, hai robot cùng có đoạn sạc gạch chéo nhưng ở hai trạm khác nhau (K và L), sau đó hoàn thành B và C ở Slot 3 (đều về depot với 2 pin ≥ μ)."
+    }
+  ]
+}

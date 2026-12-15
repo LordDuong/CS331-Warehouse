@@ -32,8 +32,11 @@ WAREHOUSE_FORBIDDEN_LAYERS = frozenset(
         "numpy",
         "ui",
         "experiments",
+        "web",
     }
 )
+
+WEB_ALLOWED_UI_MODULES = frozenset({"validation", "timeline"})
 
 
 def _iter_python_files(root: Path) -> list[Path]:
@@ -42,6 +45,8 @@ def _iter_python_files(root: Path) -> list[Path]:
     for path in sorted(root.rglob("*.py")):
         rel_parts = path.relative_to(REPO_ROOT).parts
         if any(part in EXCLUDED_DIRS for part in rel_parts):
+            continue
+        if len(rel_parts) >= 2 and rel_parts[0] == "web" and rel_parts[1] in {"bundle", "vendor"}:
             continue
         files.append(path)
     return files
@@ -128,7 +133,7 @@ def test_planner_does_not_import_search_energy() -> None:
 
 
 def test_warehouse_does_not_import_upper_layers() -> None:
-    """warehouse/** không được import streamlit, pandas, matplotlib, numpy, ui, experiments."""
+    """warehouse/** không được import streamlit, pandas, matplotlib, numpy, ui, experiments, web."""
     py_files = _iter_python_files(WAREHOUSE_DIR)
     violations: list[str] = []
 
@@ -140,6 +145,41 @@ def test_warehouse_does_not_import_upper_layers() -> None:
             top = module.split(".")[0]
             if top in WAREHOUSE_FORBIDDEN_LAYERS:
                 violations.append(f"{rel}: tầng warehouse không được import '{module}'")
+
+    assert not violations, "\n".join(violations)
+
+
+def test_web_bridge_and_build_only_import_allowed_modules() -> None:
+    """web/bridge.py và web/build.py chỉ import stdlib, warehouse, ui.validation, ui.timeline."""
+    stdlib = sys.stdlib_module_names
+    targets = (
+        REPO_ROOT / "web" / "bridge.py",
+        REPO_ROOT / "web" / "build.py",
+    )
+    violations: list[str] = []
+
+    for path in targets:
+        assert path.exists(), f"Không tìm thấy tệp {path.relative_to(REPO_ROOT)}."
+        rel = path.relative_to(REPO_ROOT)
+        for level, module, names in _extract_imports(path):
+            if level > 0:
+                violations.append(f"{rel}: cấm import tương đối (level={level}, module={module!r})")
+                continue
+            if module is None:
+                continue
+            parts = module.split(".")
+            top = parts[0]
+            if top in stdlib or top == "warehouse":
+                continue
+            if top == "ui":
+                if len(parts) >= 2 and parts[1] in WEB_ALLOWED_UI_MODULES:
+                    continue
+                if len(parts) == 1 and names and all(n in WEB_ALLOWED_UI_MODULES for n in names):
+                    continue
+            violations.append(
+                f"{rel}: cấm import '{module}' (chỉ cho phép stdlib, warehouse, "
+                "ui.validation, ui.timeline)"
+            )
 
     assert not violations, "\n".join(violations)
 

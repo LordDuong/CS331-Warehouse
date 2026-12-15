@@ -79,6 +79,13 @@ Khi kiểm tra plan của Antigravity ở bước 2, hãy xem:
 | 12 | [MS12](prompts/MS12-packaging-delivery.md) | Docker, README, CHECKLIST, khung báo cáo | ms11 | `docker compose up` | TV5, TV4 |
 | 13 | [MS13](prompts/MS13-optional-mac-ac3.md) | (tùy chọn) MAC/AC-3 | ms12 | — | TV2 |
 | 14 | [MS14](prompts/MS14-ui-route-panel-editing.md) | Bảng so sánh 5 thuật toán tìm đường (trên kho hiện tại hoặc kho ngẫu nhiên từ bộ sinh Exp 1), sửa task, Kiểm tra lịch, dời trạm | ms12 | seed 100100 cho BFS 5 bước, 44 node | TV1, TV5 |
+| 15 | [MS15](prompts/MS15-web-interactive-demo.md) | Trang web HTML/JS chạy chính code Python bằng Pyodide: vẽ kho bằng chuột, animation robot và thuật toán, giải thích, hỏi đáp bảo vệ. **Làm 2 phase** (xem dưới bảng) | ms14 | depot → A: BFS mở 11 ô, A* mở 14 ô | TV5, TV1 |
+
+**Riêng MS15 làm 2 phase trong cùng một conversation Antigravity:**
+1. Gửi `Execute @docs/antigravity/prompts/MS15-web-interactive-demo.md`. Antigravity làm Phase 1 rồi dừng.
+2. Gửi Claude "review MS15" (Phase 1).
+3. Khi Claude PASS, gửi Antigravity `Continue with Phase 2 of @docs/antigravity/prompts/MS15-web-interactive-demo.md`.
+4. Gửi Claude "review MS15" lần nữa, rồi duyệt như thường.
 
 Lịch gợi ý (đặc tả §17):
 - Tuần 1: MS00–MS05 và đóng băng Base.
@@ -116,7 +123,7 @@ remote.
 
 Cắt theo thứ tự sau, cắt mục trên trước:
 1. MS13 (MAC/AC-3).
-2. Phần E của MS14 (thanh trượt vị trí robot), rồi phần D (dời trạm, JSON ở tab 2).
+2. Phần F của MS15 (xem thí nghiệm trên web), rồi phần E (giải thích, hỏi đáp), rồi phần D (animation).
 3. Exp 1+ chỉ giữ UCS và A*.
 4. Exp 4+ chỉ giữ 2 cặp bật/tắt (refill, kiểm tra trên phép gán dở dang).
 5. Lớp energy map trên bản đồ tab 2.

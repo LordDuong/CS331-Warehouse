@@ -10,6 +10,10 @@ __pycache__/
 # Kết quả chạy nhanh (nút "chạy bản nhanh" trên UI, test) — không commit
 results/quick/
 
+# Gói đóng gói Pyodide và bản Pyodide offline cho trang web tương tác (MS15)
+web/bundle/
+web/vendor/
+
 # Streamlit
 .streamlit/secrets.toml
 

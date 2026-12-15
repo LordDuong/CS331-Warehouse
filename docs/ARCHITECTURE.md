@@ -326,7 +326,7 @@ class Grid:
 ### 5.3 `search` (M1)
 
 ```python
-def search(grid, start, goal, algo) -> SearchResult          # dispatch on ALGORITHMS
+def search(grid, start, goal, algo, *, trace=None) -> SearchResult   # dispatch on ALGORITHMS; trace: C16 (MS15)
 def bfs(grid, start, goal) -> SearchResult                   # likewise dfs, ucs, greedy, astar
 ALGORITHMS: dict[str, Callable]
 def manhattan(a, b) -> int
@@ -571,6 +571,7 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 | C13 | Extra modules `battery.py` (pure battery model, shared by M5/M6) and `demo.py` (scenarios). |
 | C14 | CSP variable names: Base = task id; battery = `("X", t)`, `("Y", r, j)`. |
 | C15 | Extra data file `data/figure2_instance.json` (the 5×5 map of the brief's Figure 2). |
+| C16 | (MS15, R11 exception) `bfs`/`dfs`/`ucs`/`greedy`/`astar`/`search` take a keyword-only `trace: Callable[[str, Cell], None] \| None = None`. Events: `("push", start)` once after `expanded = 0`; `("push", cell)` after every frontier insertion (DFS duplicates included); `("expand", cell)` after every `expanded += 1`, before the goal test; `("skip", cell)` right before every discarded pop's `continue` (DFS/UCS/Greedy/A*: a cell already visited/closed; BFS never discards; added in MS15 fix 2). So #expand = `expanded`, the frontier size at any point is #push − #expand − #skip, an exhausted search ends with #push = #expand + #skip, and the last event of a found search is `("expand", goal)`. With `trace=None` results are unchanged. Used only by the web page's search replay. |
 
 ## 7. Testing strategy
 
@@ -652,6 +653,25 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
     data URI (`state.figure_to_png_uri` + `st.cache_data(max_entries=64)`, shown with `st.image`);
     search results themselves are not cached. `ui/timeline.py` (Part E) was implemented.
 
+### Web demo (`web/`, MS15, approved)
+
+- A second, static front end: `web/index.html` + ES modules in `web/js/`, no framework, no npm.
+- **Computation:** runs in the browser on the project's own Python via Pyodide 314.0.8 (CPython 3.14),
+  loaded in a **module** Web Worker (Pyodide 314 rejects classic workers) via `import(".../pyodide.mjs")`.
+  JS never re-implements algorithms (R1).
+- **`web/bridge.py`:** a JSON-in/JSON-out API over `warehouse` (and `ui.validation`, `ui.timeline`):
+  - `demo_catalog`, `check_instance`, `plan` (with `events` for animation and `explain` sentences);
+  - `compare_search` (with optional `trace`), `random_search_case`, `random_instance`;
+  - `energy_path`, `energy_layer`.
+- **`web/build.py`:** writes `web/bundle/py.zip` (deterministic) + `manifest.json`. `web/bundle/` and
+  `web/vendor/` are gitignored.
+- **Serve:** `uv run python -m http.server 8600 --directory web`.
+- **Explanations:** content lives in `web/content/` (glossary, tour, defence Q&A drawn from the
+  write-ups' §9.2).
+- As built: five views (Base, Base + pin, search replay, experiments, defence Q&A); 51 glossary entries,
+  12 tour steps, 114 Q&A entries; the search replay counts frontier = push − expand − skip.
+- The Streamlit app remains the official deliverable.
+
 ## 10. Milestone map
 
 | MS | Scope | Spec | Owner to study (§19) | Week |
@@ -671,6 +691,7 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 | MS12 | packaging, final runs, checklist, report skeleton | §16.3–16.4, §21 | TV5, TV4 | 3 |
 | MS13 | optional MAC/AC-3 (cut first) | §8.6, §17 | TV2 | 3 |
 | MS14 | UI: route panel (5 algorithms, random Exp 1 warehouse), task editor, validation panel, tab-2 station move/JSON | §6, §12.1, §15; brief Module 1, Figure 1 | TV1, TV5 | 3 |
+| MS15 | Web demo (HTML/JS + Pyodide): editor, planning, robot and search animations, explanations, defence Q&A; `trace` hook (R11 exception, C16) | §6–§9, §12, §15 | TV5, TV1 | 3 |
 
 **Base freeze** (after MS05 is approved, tag `base-freeze`): `grid.py`, `search.py`, `csp.py`
 (except MS13 additions), `scheduling.py`, the Base parts of `planner.py`/`demo.py`, Exp 1/2 (except

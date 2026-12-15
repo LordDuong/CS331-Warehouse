@@ -37,7 +37,9 @@ formula — the spec states every formula you need (§6–§10).
   MRV, forward checking and AC-3 are written by hand. Code under `warehouse/` imports **only the
   Python standard library** and other `warehouse` modules. Forbidden everywhere: `networkx`,
   `python-constraint`/`constraint`, `ortools`, `simpleai`, `aima*`, `igraph`, `scipy.sparse.csgraph`,
-  any search/CSP/graph library. `numpy` is not used in `warehouse/`.
+  any search/CSP/graph library. `numpy` is not used in `warehouse/`. The web page (`web/`, MS15) never
+  re-implements search, CSP, battery or diagnosis logic in JavaScript: it edits data, calls
+  `web/bridge.py` (the project's Python, run by Pyodide) and renders or replays what it returns.
 - **R2 — No hard-coding.** Never hard-code graphs, routes, travel times, durations or schedules.
   Schedulers read durations and energies only from the `LegTable` built by `search.build_leg_table`.
   Expected numbers belong in tests and in `warehouse/demo.py` expectations — never in algorithm code.
@@ -52,6 +54,8 @@ formula — the spec states every formula you need (§6–§10).
   `time.perf_counter()` around the algorithm only.
 - **R7 — Layers.** `warehouse/` never imports `ui`, `experiments`, `streamlit`, `pandas`,
   `matplotlib`. `warehouse/planner.py` never imports `warehouse.search_energy`. Nothing imports `legacy/`.
+  `warehouse/` never imports `web`. `web/bridge.py` and `web/build.py` import only the standard library,
+  `warehouse`, `ui.validation` and `ui.timeline`.
 - **R8 — Vocabulary.** Status ∈ `solved | infeasible | timeout`; energy outcome ∈ `no_charge |
   with_charge | no_path | insufficient_battery`; activity ∈ `direct | pre | post | charge | idle`;
   algo ∈ `bfs | dfs | ucs | greedy | astar`; method ∈ `bt | bt_mrv | bt_mrv_fc | mac`.
@@ -63,10 +67,17 @@ formula — the spec states every formula you need (§6–§10).
 - **R11 — Base freeze.** After tag `base-freeze` (MS05 approved), `grid.py`, `search.py`, `csp.py`,
   `scheduling.py` and the Base parts of `planner.py`/`demo.py` get bug fixes only, each listed in the
   hand-off with a regression test.
+  **Exception (MS15, approved by the architect):** `search.py` gains the keyword-only parameter
+  `trace: Callable[[str, Cell], None] | None = None` on `bfs`, `dfs`, `ucs`, `greedy`, `astar` and
+  `search` (ARCHITECTURE C16; events `push`, `expand`, `skip`). With `trace=None` every result must stay
+  identical (regression tests);
+  nothing else in the frozen files may change.
 - **R12 — Dependencies.** Use only what `pyproject.toml` declares. Ask before adding any package.
 - **R13 — Terminal safety.** Never run `git commit`, `git push`, `git reset`, `git checkout`/`switch`
   of other branches, `git clean`, or `rm -rf`. Never write outside the repository. No network access
-  from project code.
+  from project code. The only exception is the web page (`web/`), which may load the pinned Pyodide
+  runtime from `https://cdn.jsdelivr.net/pyodide/v314.0.8/full/` when no local copy exists in
+  `web/vendor/pyodide/`; never download it from a script.
 
 ## 4. Language
 
@@ -107,6 +118,7 @@ warehouse/search_energy.py  search on (cell, battery)                           
 warehouse/scheduling_energy.py  battery CSP, BATTERY_OK                                M5
 ui/                         Streamlit components; ui/draw.py is pure matplotlib        M8
 experiments/                Exp 1, 2, 1+, 2+, 3+, 4+ → results/                        M7
+web/                        HTML/JS demo page; bridge.py = JSON API run by Pyodide; build.py  M8 (MS15)
 tests/                      pytest; brute_force.py and schedule_validator.py are independent oracles
 data/                       instance JSON files
 legacy/                     old code — reference only, never import or edit

@@ -75,7 +75,13 @@ def _not_found_result(algo: str, expanded: int, t0: float) -> SearchResult:
     )
 
 
-def bfs(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
+def bfs(
+    grid: Grid,
+    start: Cell,
+    goal: Cell,
+    *,
+    trace: Callable[[str, Cell], None] | None = None,
+) -> SearchResult:
     """Tìm đường theo chiều rộng (BFS) dùng FIFO, kiểm tra đích khi pop (đặc tả §6, §14.4, C9)."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
@@ -85,21 +91,33 @@ def bfs(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
     # Đánh dấu đã chạm ngay khi đẩy vào frontier để mỗi ô chỉ vào hàng đợi một lần.
     parent: dict[Cell, Cell | None] = {start: None}
     expanded = 0
+    if trace is not None:
+        trace("push", start)
 
     while frontier:
         cur = frontier.popleft()
         expanded += 1
+        if trace is not None:
+            trace("expand", cur)
         if cur == goal:
             return _found_result("bfs", grid, parent, goal, expanded, t0)
         for nxt in grid.neighbors(cur):
             if nxt not in parent:
                 parent[nxt] = cur
                 frontier.append(nxt)
+                if trace is not None:
+                    trace("push", nxt)
 
     return _not_found_result("bfs", expanded, t0)
 
 
-def dfs(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
+def dfs(
+    grid: Grid,
+    start: Cell,
+    goal: Cell,
+    *,
+    trace: Callable[[str, Cell], None] | None = None,
+) -> SearchResult:
     """Tìm đường theo chiều sâu (DFS) dùng LIFO, kiểm tra đích khi pop (đặc tả §6, §14.4, C9)."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
@@ -110,25 +128,39 @@ def dfs(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
     visited: set[Cell] = set()
     parent: dict[Cell, Cell | None] = {}
     expanded = 0
+    if trace is not None:
+        trace("push", start)
 
     while stack:
         cur, par = stack.pop()
         if cur in visited:
+            if trace is not None:
+                trace("skip", cur)
             continue
         visited.add(cur)
         parent[cur] = par
         expanded += 1
+        if trace is not None:
+            trace("expand", cur)
         if cur == goal:
             return _found_result("dfs", grid, parent, goal, expanded, t0)
         # Đẩy ngược thứ tự ô kề để hướng đầu tiên (lên) được pop trước.
         for nxt in reversed(list(grid.neighbors(cur))):
             if nxt not in visited:
                 stack.append((nxt, cur))
+                if trace is not None:
+                    trace("push", nxt)
 
     return _not_found_result("dfs", expanded, t0)
 
 
-def ucs(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
+def ucs(
+    grid: Grid,
+    start: Cell,
+    goal: Cell,
+    *,
+    trace: Callable[[str, Cell], None] | None = None,
+) -> SearchResult:
     """Tìm đường chi phí đồng nhất (UCS) theo g(c), tối ưu thời gian τ (đặc tả §6, §14.4, C9)."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
@@ -140,13 +172,19 @@ def ucs(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
     heap: list[tuple[int, int, Cell]] = [(0, next(tie), start)]
     closed: set[Cell] = set()
     expanded = 0
+    if trace is not None:
+        trace("push", start)
 
     while heap:
         cur_g, _, cur = heapq.heappop(heap)
         if cur in closed:
+            if trace is not None:
+                trace("skip", cur)
             continue
         closed.add(cur)
         expanded += 1
+        if trace is not None:
+            trace("expand", cur)
         if cur == goal:
             return _found_result("ucs", grid, parent, goal, expanded, t0)
         for nxt in grid.neighbors(cur):
@@ -158,11 +196,19 @@ def ucs(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
                 best_g[nxt] = ng
                 parent[nxt] = cur
                 heapq.heappush(heap, (ng, next(tie), nxt))
+                if trace is not None:
+                    trace("push", nxt)
 
     return _not_found_result("ucs", expanded, t0)
 
 
-def greedy(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
+def greedy(
+    grid: Grid,
+    start: Cell,
+    goal: Cell,
+    *,
+    trace: Callable[[str, Cell], None] | None = None,
+) -> SearchResult:
     """Tìm đường tham lam tốt nhất trước (Greedy Best-First) theo h(c) (đặc tả §6, §14.4, C9)."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
@@ -173,13 +219,19 @@ def greedy(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
     heap: list[tuple[int, int, Cell]] = [(heuristic(grid, start, goal), next(tie), start)]
     closed: set[Cell] = set()
     expanded = 0
+    if trace is not None:
+        trace("push", start)
 
     while heap:
         _, _, cur = heapq.heappop(heap)
         if cur in closed:
+            if trace is not None:
+                trace("skip", cur)
             continue
         closed.add(cur)
         expanded += 1
+        if trace is not None:
+            trace("expand", cur)
         if cur == goal:
             return _found_result("greedy", grid, parent, goal, expanded, t0)
         for nxt in grid.neighbors(cur):
@@ -188,11 +240,19 @@ def greedy(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
             # Cha được cố định ngay ở lần phát hiện đầu tiên (ARCHITECTURE §5.3).
             parent[nxt] = cur
             heapq.heappush(heap, (heuristic(grid, nxt, goal), next(tie), nxt))
+            if trace is not None:
+                trace("push", nxt)
 
     return _not_found_result("greedy", expanded, t0)
 
 
-def astar(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
+def astar(
+    grid: Grid,
+    start: Cell,
+    goal: Cell,
+    *,
+    trace: Callable[[str, Cell], None] | None = None,
+) -> SearchResult:
     """Tìm đường A* theo f(c) = g(c) + h(c), tối ưu tổng thời gian τ (đặc tả §6, §14.4, C9)."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
@@ -204,13 +264,19 @@ def astar(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
     heap: list[tuple[int, int, Cell]] = [(heuristic(grid, start, goal), next(tie), start)]
     closed: set[Cell] = set()
     expanded = 0
+    if trace is not None:
+        trace("push", start)
 
     while heap:
         _, _, cur = heapq.heappop(heap)
         if cur in closed:
+            if trace is not None:
+                trace("skip", cur)
             continue
         closed.add(cur)
         expanded += 1
+        if trace is not None:
+            trace("expand", cur)
         if cur == goal:
             return _found_result("astar", grid, parent, goal, expanded, t0)
         cur_g = best_g[cur]
@@ -224,6 +290,8 @@ def astar(grid: Grid, start: Cell, goal: Cell) -> SearchResult:
                 parent[nxt] = cur
                 f_val = ng + heuristic(grid, nxt, goal)
                 heapq.heappush(heap, (f_val, next(tie), nxt))
+                if trace is not None:
+                    trace("push", nxt)
 
     return _not_found_result("astar", expanded, t0)
 
@@ -237,13 +305,20 @@ ALGORITHMS: dict[str, Callable[[Grid, Cell, Cell], SearchResult]] = {
 }
 
 
-def search(grid: Grid, start: Cell, goal: Cell, algo: str) -> SearchResult:
-    """Điều phối gọi một trong 5 thuật toán tìm đường theo tên chuẩn algo (đặc tả §14.3)."""
+def search(
+    grid: Grid,
+    start: Cell,
+    goal: Cell,
+    algo: str,
+    *,
+    trace: Callable[[str, Cell], None] | None = None,
+) -> SearchResult:
+    """Điều phối gọi một trong 5 thuật toán tìm đường theo tên chuẩn algo (đặc tả §14.3, C16)."""
     fn = ALGORITHMS.get(algo)
     if fn is None:
         valid = ", ".join(ALGORITHMS)
         raise ValueError(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
-    return fn(grid, start, goal)
+    return fn(grid, start, goal, trace=trace)
 
 
 def leg_points(instance: Instance) -> dict[str, Cell]:
