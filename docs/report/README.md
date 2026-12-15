@@ -157,6 +157,7 @@
 
 - [ ] Tập hợp đầy đủ văn bản 7 mục từ TV1–TV5, chuẩn hóa ký hiệu và đánh số hình/bảng thống nhất.
 - [ ] Gắn đầy đủ mã giả từ [`pseudocode.md`](pseudocode.md), bảng từ [`tables/`](tables/) và hình từ [`results/`](../../results/).
-- [ ] Kiểm tra lại bản đồ chạy demo trực tiếp (Tab 1: 4 bước; Tab 2: 6 bước) và quay video demo 2 phút.
+- [ ] Kiểm tra lại demo trực tiếp trên trang web `web/` (màn hình 1: 4 bước; màn hình 2: 6 bước; màn hình 3: phát lại BFS cạnh A*), mở sẵn Streamlit ở tab khác để dự phòng, và quay video demo 2 phút.
+- [ ] Trước buổi bảo vệ: `uv run python web/build.py`, chuẩn bị Pyodide offline (`docs/milestones/MS15-web-interactive-demo.md` mục 10), mở thử và thấy "bản offline" ở góc phải.
 - [ ] Chạy thử `docker compose build && docker compose up -d` và kiểm tra `/_stcore/health` trên máy có cài Docker.
 - [ ] Mỗi thành viên ôn luyện và trình bày thử 10 phút cho module phụ trách (đặc tả §20).

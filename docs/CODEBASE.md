@@ -231,3 +231,6 @@ hoặc không có `--quick` (bản đầy đủ, khoảng 7,5 phút, ghi đè `r
   - Kiến trúc sư chạy trang thật: 12 bước demo đúng trên Python 3.14.2, Pyodide tải 1,2–1,65 s; hỏi đáp
     đủ 114/114 câu của các mục 9.2, mọi con số có trong nguồn.
   - Prompt MS13 ghi thêm: thêm `mac` vào danh sách phương pháp của `web/index.html` và build lại bundle.
+- 16/12/2026 — Nhóm chọn trang web `web/` làm giao diện demo chính khi bảo vệ; Streamlit thành dự phòng
+  (đề của thầy không bắt dùng Streamlit, ràng buộc đó do đặc tả nhóm tự đặt). Đã sửa đặc tả §1, §15, §16.4,
+  README, ARCHITECTURE §9, CHECKLIST D4 và danh sách việc trong `docs/report/README.md`.

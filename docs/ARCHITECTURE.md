@@ -670,7 +670,9 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
   write-ups' §9.2).
 - As built: five views (Base, Base + pin, search replay, experiments, defence Q&A); 51 glossary entries,
   12 tour steps, 114 Q&A entries; the search replay counts frontier = push − expand − skip.
-- The Streamlit app remains the official deliverable.
+- Since 16/12/2026 (spec §1, §15 updated) the web page is the **main demo interface** for the defence;
+  the Streamlit app is the fallback and the only place that re-runs quick experiments. Both call the
+  same Python code.
 
 ## 10. Milestone map
 

@@ -23,7 +23,10 @@ Nhóm xây một simulator Python lập kế hoạch cho đội robot lấy hàn
 
 - **Base:** chương trình nhận bản đồ, task, robot, slot, rồi trả về đường đi và thời gian biểu, hoặc báo vô nghiệm hay timeout; kèm Exp 1 và Exp 2.
 - **Base + pin:** cùng đầu vào, thêm pin và trạm sạc. Trả về thời gian biểu có các lần sạc và đường pin của từng robot, hoặc báo vô nghiệm kèm nguyên nhân (thời gian, thiếu pin cho một task, thiếu trạm, thiếu pin theo chuỗi slot); kèm Exp 1+ đến Exp 4+.
-- **Giao diện:** một trang Streamlit, tab 1 giải đề của thầy, tab 2 giải bài toán có pin. Mỗi tab có kịch bản demo và phần kết quả thí nghiệm.
+- **Giao diện:** hai giao diện dùng chung một code Python (cập nhật 16/12/2026, sau MS15):
+  - **Trang web tương tác** (`web/`, HTML/JS chạy code Python bằng Pyodide) là **giao diện demo chính khi bảo vệ**: vẽ kho bằng chuột, animation robot, phát lại thuật toán từng bước, giải thích thuật ngữ và hỏi đáp bảo vệ.
+  - **Trang Streamlit** (`app.py`), tab 1 giải đề của thầy, tab 2 giải bài toán có pin, là **giao diện dự phòng**, và là nơi chạy lại thí nghiệm bản nhanh ngay tại chỗ.
+  - Cả hai đều có kịch bản demo và phần kết quả thí nghiệm. Đề của thầy không bắt dùng thư viện giao diện nào ("Libraries are permitted for visualization"; Figure 1 "not a required interface layout").
 
 **Nguyên tắc.** Hai module của Base (tìm đường, CSP) là lõi. Base + pin gọi lại chúng, chỉ mở rộng trạng thái, biến và ràng buộc. Thuật toán tự cài, không dùng thư viện search hay CSP. Base + pin với pin vô hạn và không có trạm phải cho đúng kết quả của Base (mục 3).
 
@@ -536,6 +539,8 @@ diagnose(instance, legs, method, time_limit_s) -> str     # một trong 5 nguyê
 
 ### 15. Giao diện: một trang, hai tab
 
+> **Cập nhật 16/12/2026 (sau MS15):** khi bảo vệ, nhóm demo bằng trang web `web/` (5 màn hình: Kho & lịch Base, Base + pin, Tìm đường từng bước, Thí nghiệm, Hỏi đáp bảo vệ). Trang web làm đủ mọi mục của tab 1 và tab 2 dưới đây; riêng việc chạy lại thí nghiệm chỉ có ở Streamlit. Trang Streamlit mô tả ở mục này được giữ làm dự phòng. Cách chạy và kịch bản demo: `docs/milestones/MS15-web-interactive-demo.md` mục 10.
+
 Streamlit, mở bằng `streamlit run app.py`. Sidebar chung: thuật toán tìm đường, phương pháp CSP, giới hạn thời gian CSP.
 
 **Tab 1 – Base: giải đề của thầy**
@@ -605,8 +610,9 @@ Mọi thí nghiệm dùng seed cố định, mỗi điểm dữ liệu chạy tr
 #### 16.4 Nộp kèm
 
 - Code Python theo 8 module và models.py, dữ liệu test (gồm instance demo) và script sinh instance với seed cố định.
-- README: cách cài, chạy giao diện, chạy thí nghiệm, chạy test.
-- Docker / docker-compose với một service Streamlit.
+- README: cách cài, chạy giao diện (trang web và Streamlit), chạy thí nghiệm, chạy test.
+- Trang web `web/` (build bằng `uv run python web/build.py`; nên kèm bản Pyodide offline để demo không cần mạng).
+- Docker / docker-compose với một service Streamlit (dự phòng).
 - Video demo 2 phút.
 
 ### 17. Lịch 3 tuần và thứ tự cắt bớt

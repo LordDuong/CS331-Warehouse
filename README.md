@@ -4,7 +4,7 @@ Bộ mô phỏng lập kế hoạch cho đội robot lấy hàng trong kho thôn
 
 - **Base (bắt buộc theo đề bài):** tự cài đặt 5 thuật toán tìm đường trên lưới 2D có trọng số (`BFS`, `DFS`, `UCS`, `Greedy Best-First`, `A*`) và bộ giải bài toán thỏa mãn ràng buộc CSP (`Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + Forward Checking`) để phân công từng task lấy hàng vào cặp `(robot, slot)`, chứng minh vô nghiệm và phân biệt rạch ròi với hết thời gian (`timeout`).
 - **Base + pin (phần mở rộng):** bổ sung dung lượng pin hữu hạn `B_max` và pin đầu `b0` mang qua các slot, trạm sạc đặt tách khỏi depot (tối đa 1 robot/trạm/slot, thời gian sạc tính trực tiếp vào slot), tìm đường độc lập trên trạng thái `(ô, pin)` có 2 quy tắc cắt tỉa, ràng buộc chuỗi `BATTERY_OK` có kiểm tra trên phép gán dở dang, và chẩn đoán vô nghiệm 5 bước.
-- **Giao diện & thí nghiệm:** ứng dụng web Streamlit 2 tab (`Base — đề bài` và `Base + pin`) cùng 6 bộ thí nghiệm tái lập hoàn toàn theo `--seed`.
+- **Giao diện & thí nghiệm:** trang web tương tác `web/` (giao diện demo chính khi bảo vệ, xem mục [Trang web tương tác](#trang-web-tương-tác)), ứng dụng Streamlit 2 tab (`Base — đề bài` và `Base + pin`, dùng dự phòng và để chạy lại thí nghiệm nhanh), cùng 6 bộ thí nghiệm tái lập hoàn toàn theo `--seed`. Hai giao diện gọi chung một code Python nên số liệu luôn trùng nhau.
 
 ---
 
@@ -57,7 +57,7 @@ uv run streamlit run app.py
 
 ## Trang web tương tác
 
-Ngoài ứng dụng Streamlit (sản phẩm chính thức theo đặc tả §1, §15), thư mục `web/` cung cấp một trang web tĩnh HTML/JS chạy **chính mã Python của dự án** (`warehouse/`, `ui/validation.py`, `ui/timeline.py`) trực tiếp trên trình duyệt nhờ **Pyodide 314.0.8** (CPython 3.14 biên dịch sang WebAssembly) bên trong một Web Worker. JavaScript chỉ dựng giao diện, vẽ SVG và gọi cầu nối JSON `web/bridge.py`, tuyệt đối không cài đặt lại thuật toán tìm đường, CSP, pin hay chẩn đoán.
+Đây là **giao diện demo chính khi bảo vệ** (đặc tả §1, §15, cập nhật sau MS15); ứng dụng Streamlit ở trên là giao diện dự phòng. Thư mục `web/` cung cấp một trang web tĩnh HTML/JS chạy **chính mã Python của dự án** (`warehouse/`, `ui/validation.py`, `ui/timeline.py`) trực tiếp trên trình duyệt nhờ **Pyodide 314.0.8** (CPython 3.14 biên dịch sang WebAssembly) bên trong một Web Worker. JavaScript chỉ dựng giao diện, vẽ SVG và gọi cầu nối JSON `web/bridge.py`, tuyệt đối không cài đặt lại thuật toán tìm đường, CSP, pin hay chẩn đoán.
 
 ### Đóng gói và chạy cục bộ
 
