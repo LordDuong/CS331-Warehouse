@@ -70,6 +70,13 @@ Rows: common columns + `B_max`, `stations`, `pruning`, `outcome` (also used as `
 level; outcome shares per level; `ucs_astar_mismatches` (must be 0). Plots: expanded by pruning per
 algorithm; state ratio vs plain search; outcome shares by level.
 
+Notes from MS07 (ARCHITECTURE §5.11):
+- `states_generated` counts pushed nodes after the push-time filter.
+- Pruning can increase it for DFS on single instances, so report DFS in aggregate and do not assert
+  per-instance monotonicity for DFS.
+- Report `astar.expanded` vs `ucs.expanded` as numbers rather than asserting it per instance.
+- The state space grows with `(cells) × (B + 1)`. Time a 50 × 50 configuration before including it.
+
 ### 4.3 Exp 2+ — battery CSP (`NAME = "exp2p_energy_csp"`)
 
 Families (30 seeds each; 2 robots and 1 station unless stated; `b_max_factor = 1.0`):

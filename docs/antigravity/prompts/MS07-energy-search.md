@@ -82,7 +82,10 @@ cells, B ∈ [5, 30], μ ∈ {0, 1}, random `b_start ∈ [μ, B]`, ρ ∈ {1, 2}
 - UCS and A* agree on `found` and `cost`; `astar.expanded <= ucs.expanded`;
 - for UCS and A*, `(found, cost)` identical across all four `(prune_energy_map, prune_dominance)`
   combinations; for BFS, DFS, Greedy, `found` identical across the four combinations;
-- `states_generated` with both prunings ≤ without any pruning;
+- `states_generated` with both prunings ≤ without any pruning, per case, for BFS, UCS, Greedy and A*.
+  Not for DFS: dominance pruning changes DFS's trajectory, and on some cases DFS then generates more
+  states (architect checked 200 seeds: DFS only, 8 cases, e.g. seed 15). Document such a case in the
+  hand-off;
 - BFS uses no more actions (moves + charges) than UCS;
 - `outcome` is `no_path` exactly when plain BFS finds no grid path.
 

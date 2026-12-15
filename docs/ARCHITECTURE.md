@@ -506,6 +506,15 @@ expanded `(c, b′)` has `b′ ≥ b`. With dominance off: exact-state closed se
 the grid: no grid path ⇒ `no_path`, else `insufficient_battery`. `time_ms` covers the state-space
 search only. `b_max` defaults to `instance.robots[0].B_max` (C1); invalid `b_start` ⇒ `ValueError`.
 
+As built in MS07:
+- Nodes live in an append-only list with parent indices.
+- Besides the pop-time discards above, a node that would certainly be discarded when popped is not
+  pushed at all. The expansion order and every result field are unchanged; the architect checked this
+  on 7,980 runs against a pop-time-only reference.
+- `states_generated` counts pushed nodes after this push-time filter, start included.
+- Pruning never increases `states_generated` for BFS, UCS, Greedy and A* on the tested cases. It can
+  for DFS (dominance changes DFS's trajectory), so never assert per-case monotonicity for DFS.
+
 ### 5.12 `scheduling_energy` (M5)
 
 ```python

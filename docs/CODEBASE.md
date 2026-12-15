@@ -15,7 +15,7 @@
 | MS04 | UI tab 1 | ✅ đã duyệt | [MS04-ui-tab-base.md](milestones/MS04-ui-tab-base.md) | `ms04` |
 | MS05 | Sinh instance, Exp 1, Exp 2 → đóng băng Base | ✅ đã duyệt | [MS05-generator-exp1-exp2.md](milestones/MS05-generator-exp1-exp2.md) | `ms05`, `base-freeze` |
 | MS06 | Energy map, mô hình pin | ✅ đã duyệt | [MS06-energy-battery-model.md](milestones/MS06-energy-battery-model.md) | `ms06` |
-| MS07 | Tìm đường trên (ô, pin) | ⏳ chưa làm | — | — |
+| MS07 | Tìm đường trên (ô, pin) | ✅ đã duyệt | [MS07-energy-search.md](milestones/MS07-energy-search.md) | `ms07` |
 | MS08 | CSP có pin, duyệt vét cạn | ⏳ chưa làm | — | — |
 | MS09 | plan_energy, chẩn đoán, validator | ⏳ chưa làm | — | — |
 | MS10 | UI tab 2 | ⏳ chưa làm | — | — |
@@ -71,6 +71,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `experiments/exp2_csp.py` | Exp 2: 3 phương pháp CSP, 480 instance, mức `low`/`high` | `NAME`, `run`, `summarize`, `plot`, `main`, `status_disagreements`, `LEVEL_PARAMS` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 | `warehouse/energy.py` | energy map: năng lượng nhỏ nhất từ mọi ô tới đích (`e_g`) hoặc trạm gần nhất (`e_K`), Dijkstra ngược nhiều nguồn | `reverse_dijkstra`, `energy_to_goal`, `energy_to_stations`, `energy_map_matrix` | [MS06](milestones/MS06-energy-battery-model.md) |
 | `warehouse/battery.py` | mô hình pin một slot: chi phí 5 loại hoạt động, hàm chuyển pin `F_a`, cận trên, hoạt động ứng viên | `ActivityCost`, `Transition`, `activity_cost`, `transition`, `is_feasible`, `one_slot_upper_bound`, `start_upper_bound`, `task_activities`, `charge_activities` | [MS06](milestones/MS06-energy-battery-model.md) |
+| `warehouse/search_energy.py` | tìm đường trên (ô, pin) có sạc, 5 thuật toán, cắt tỉa energy map và trội; kết luận `no_charge`/`with_charge`/`no_path`/`insufficient_battery` (planner không gọi) | `energy_search` | [MS07](milestones/MS07-energy-search.md) |
 | `results/` | CSV và PNG bản đầy đủ của Exp 1, Exp 2 (`results/quick/` không đưa vào git) | — | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 | `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` (MS00), `demo_grid` (MS01), `base_legs` (MS03) | — | [MS00](milestones/MS00-bootstrap-models-io.md), [MS01](milestones/MS01-grid-search-legs.md), [MS03](milestones/MS03-base-scheduling-planner.md) |
@@ -80,6 +81,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `tests/base_checks.py`, `test_scheduling_base.py`, `test_planner_base.py`, `test_demo_base.py` | bộ kiểm lịch Base độc lập + 42 test: CSP Base, `plan_base`, chẩn đoán, hàm sửa, 5 bước demo | `assert_valid_base_plan` | [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `tests/test_draw.py`, `test_ui_smoke.py` | 9 test: hàm vẽ (backend Agg) và chạy app bằng `AppTest`; MS05 sửa phép đếm bảng của tab 1 | — | [MS04](milestones/MS04-ui-tab-base.md) |
 | `tests/test_energy_map.py`, `test_battery.py` | 17 test: energy map so với UCS, số demo của hàm chuyển pin, instance hồi quy v1, ba tính chất; `conftest.py` thêm `energy_legs`, `v1_regression_instance` | — | [MS06](milestones/MS06-energy-battery-model.md) |
+| `tests/test_search_energy.py` | 60 test: số demo (19/7, 17/5, 8), 5 thuật toán × 4 tổ hợp cắt tỉa, ca biên, 40 ca ngẫu nhiên | — | [MS07](milestones/MS07-energy-search.md) |
 | `tests/test_generator.py`, `test_experiments.py` | 16 test: bộ sinh (tất định, hợp lệ, quy tắc slot), Exp 1, Exp 2 bản nhanh (cột, tất định, 0 lệch), dòng lệnh, nút trong app | — | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 
 ## 5. Lệnh thường dùng
@@ -138,3 +140,9 @@ Từ MS11 có thêm `uv run python -m experiments.run_all --quick` để chạy 
 - 15/12/2026 — Duyệt MS06, không cần vòng sửa. Kiến trúc sư so energy map với Dijkstra đi xuôi trên 120
   lưới ngẫu nhiên, và so hàm chuyển pin với bản thử mọi số phút sạc trên 2,48 triệu trường hợp; không
   lệch. Bổ sung `charge_activities` vào ARCHITECTURE §5.10.
+- 15/12/2026 — Duyệt MS07, không cần vòng sửa.
+  - Trong lúc làm, Antigravity hỏi về DFS; người dùng chọn miễn cho DFS yêu cầu "bật cắt tỉa thì sinh
+    ít trạng thái hơn trên từng ca", vì DFS vi phạm thật ở 8/200 seed. Prompt MS07 đã sửa theo.
+  - Kiến trúc sư so 7.980 lượt với bản tìm kiếm tham chiếu theo đúng chữ của prompt và với Dijkstra trên
+    (ô, pin), không lệch.
+  - ARCHITECTURE §5.11 ghi cách đếm `states_generated`; prompt MS11 thêm lưu ý cho Exp 1+.
