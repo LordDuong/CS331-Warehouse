@@ -611,6 +611,11 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
     have heavy tails;
   - every data point of a full run must contain solved instances (brief: "use enough slots to permit
     some feasible instances").
+- Battery-effect experiments (Exp 3+, Exp 4+; MS11 fix round 1): keep only instances whose Base
+  CSP is solvable, so every infeasible result is caused by battery or stations. Draw
+  `idx = 0, 1, 2, …`, skip Base-infeasible draws (checked with `bt_mrv_fc` outside timing) until
+  the target count is reached, and report how many draws were skipped. Exp 2+ keeps all instances,
+  because it compares solver effort on any workload.
 - Output: `results/<NAME>_raw.csv`, `results/<NAME>_summary.csv`, `results/<NAME>_<chart>.png`;
   quick runs write to `results/quick/` (git-ignored).
 - CSV (§14.4): one row per run; common columns

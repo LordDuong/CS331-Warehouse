@@ -1,4 +1,4 @@
-"""Bộ sinh lưới và instance Base theo seed — Module M7 (đặc tả §16.2, ARCHITECTURE §5.8).
+"""Bộ sinh lưới và instance Base / Base + pin theo seed — Module M7 (đặc tả §16.2, §5.8).
 
 Mọi hàm sinh đều nhận một ``seed`` nguyên hoặc một đối tượng ``random.Random`` tường minh,
 không dùng trạng thái toàn cục của mô-đun ``random``, bảo đảm cùng seed luôn cho cùng
@@ -7,6 +7,7 @@ không dùng trạng thái toàn cục của mô-đun ``random``, bảo đảm c
 
 from __future__ import annotations
 
+import math
 import random
 from collections import deque
 from collections.abc import Sequence
@@ -19,6 +20,15 @@ from warehouse.search import build_leg_table, manhattan
 _PASSABLE_CHARS = frozenset({".", "~"})
 _MAX_GENERATION_ATTEMPTS = 500
 _WALLED_DEFAULT_DENSITY = 0.2
+_ENERGY_SEARCH_DENSITY = 0.2
+_STATION_SEED_MULT = 1_000_003
+_SEARCH_STATION_SEED_OFFSET = 17_389
+_ENERGY_STATION_SEED_OFFSET = 97_531
+
+
+def _is_exact_int(value: object) -> bool:
+    """Kiểm tra giá trị là số nguyên thuần (loại trừ kiểu bool)."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _check_probability(value: float, name: str, *, strict_upper: bool = False) -> None:
@@ -461,5 +471,184 @@ def small_energy_instance(seed: int) -> Instance:
             "refill": False,
             "stations": stations_data,
         },
+    }
+    return instance_io.from_dict(data)
+
+
+def energy_search_case(seed: int, size: int, n_stations: int) -> tuple[Instance, Cell, Cell]:
+    """Sinh ca tìm đường có pin cho Exp 1+ (đặc tả §16.2, ARCHITECTURE §5.8, MS11 §4.1).
+
+    - Lưới có trọng số (``density=0.2``, ``slow_ratio=0.15``) cùng cặp ``(start, goal)`` được
+      sinh trực tiếp qua ``search_case(seed, size, 0.2, True)``.
+    - ``n_stations`` trạm sạc đang bật (``K1..K{n}``) được chọn trên các ô thường phân biệt
+      thuộc thành phần liên thông lớn nhất, khác ``start`` (làm ``depot``) và ``goal``.
+    - Bộ sinh trạm dùng hạt giống tất định ``seed * 1_000_003 + 17_389`` và xáo danh sách ô
+      thường tự do rồi lấy ``n_stations`` ô đầu, giúp tập trạm ghép cặp lồng nhau khi tăng
+      ``n_stations`` trên cùng ``(seed, size)``.
+    - Trả về ``(Instance, start, goal)`` với một robot ``R1`` (``B_max = b0 = 1`` mặc định để
+      bên gọi tự đặt mức pin qua ``b_max`` hoặc ``with_battery``).
+    """
+    if not _is_exact_int(n_stations) or n_stations < 0:
+        raise ValueError(
+            f"Số trạm sạc 'n_stations' phải là số nguyên ≥ 0, nhận được {n_stations!r}."
+        )
+
+    grid_rows, start, goal = search_case(seed, size, _ENERGY_SEARCH_DENSITY, True)
+    comp = largest_component(grid_rows)
+    free_normals = [
+        cell
+        for cell in comp
+        if grid_rows[cell[0]][cell[1]] == "." and cell != start and cell != goal
+    ]
+    if len(free_normals) < n_stations:
+        raise ValueError(
+            f"Không đủ ô thường trống trong thành phần lớn nhất để đặt {n_stations} trạm sạc "
+            f"(chỉ còn {len(free_normals)} ô trống, seed={seed}, size={size})."
+        )
+
+    station_rng = random.Random(seed * _STATION_SEED_MULT + _SEARCH_STATION_SEED_OFFSET)
+    shuffled = list(free_normals)
+    station_rng.shuffle(shuffled)
+    station_cells = shuffled[:n_stations]
+
+    stations_data = [
+        {"id": f"K{idx}", "cell": [cell[0], cell[1]], "active": True}
+        for idx, cell in enumerate(station_cells, start=1)
+    ]
+
+    data = {
+        "name": f"energy-search-s{seed}-n{size}-k{n_stations}",
+        "grid": list(grid_rows),
+        "depot": [start[0], start[1]],
+        "slots": [1],
+        "robots": [{"id": "R1", "available": [1], "B_max": 1, "b0": 1}],
+        "tasks": [],
+        "energy": {
+            "enabled": True,
+            "rho": 1,
+            "mu": 0,
+            "refill": False,
+            "stations": stations_data,
+        },
+    }
+    return instance_io.from_dict(data), start, goal
+
+
+def energy_instance(
+    seed: int,
+    *,
+    size: int = 10,
+    n_tasks: int = 4,
+    n_robots: int = 2,
+    n_slots: int = 3,
+    n_stations: int = 1,
+    b_max_factor: float = 1.0,
+    rho: int = 1,
+    mu: int = 0,
+    refill: bool = False,
+    precedence_p: float = 0.2,
+    window_p: float = 0.2,
+    eligibility_p: float = 0.2,
+    density: float = 0.2,
+    slow_ratio: float = 0.1,
+    unavailable_p: float = 0.1,
+) -> Instance:
+    """Sinh một ``Instance`` Base + pin hợp lệ theo seed (đặc tả §16.2, ARCHITECTURE §5.8).
+
+    - Phần Base gọi trực tiếp ``base_instance(seed, ...)`` nên lưới, depot, task, robot và quy tắc
+      hiệu chỉnh slot ``L_j = max_rt + randint(0, 4)`` khớp tuyệt đối với ``base_instance``.
+    - ``n_stations`` trạm sạc đang bật (``K1..K{n}``) được rút trên các ô thường phân biệt của
+      thành phần liên thông lớn nhất (khác depot và mọi ô pickup) bằng bộ sinh phụ có hạt giống
+      tất định ``seed * 1_000_003 + 97_531`` (xáo danh sách ô trống rồi lấy ``n_stations`` ô đầu),
+      không ảnh hưởng trạng thái RNG của phần Base.
+    - Công thức dung lượng pin cho mọi robot:
+      ``B_max = b0 = max(1, round(b_max_factor * mean_round_trip * ceil(n_tasks / n_robots)))``,
+      trong đó ``mean_round_trip`` là năng lượng đi-về UCS trung bình của các task; hệ số ``1.0``
+      xấp xỉ mức pin vừa đủ cho phần task của mỗi robot khi chưa sạc.
+    """
+    if not _is_exact_int(n_stations) or n_stations < 0:
+        raise ValueError(
+            f"Số trạm sạc 'n_stations' phải là số nguyên ≥ 0, nhận được {n_stations!r}."
+        )
+    if (
+        isinstance(b_max_factor, bool)
+        or not isinstance(b_max_factor, (int, float))
+        or not math.isfinite(b_max_factor)
+        or b_max_factor <= 0.0
+    ):
+        raise ValueError(
+            f"Hệ số pin 'b_max_factor' phải là số thực hữu hạn > 0, nhận được {b_max_factor!r}."
+        )
+    if not _is_exact_int(rho) or rho < 1:
+        raise ValueError(f"Tốc độ sạc 'rho' phải là số nguyên ≥ 1, nhận được {rho!r}.")
+    if not _is_exact_int(mu) or mu < 0:
+        raise ValueError(f"Pin dự trữ 'mu' phải là số nguyên ≥ 0, nhận được {mu!r}.")
+    if not isinstance(refill, bool):
+        raise ValueError(f"Cờ 'refill' phải là kiểu bool, nhận được {refill!r}.")
+
+    base = base_instance(
+        seed,
+        size=size,
+        n_tasks=n_tasks,
+        n_robots=n_robots,
+        n_slots=n_slots,
+        density=density,
+        slow_ratio=slow_ratio,
+        precedence_p=precedence_p,
+        window_p=window_p,
+        eligibility_p=eligibility_p,
+        unavailable_p=unavailable_p,
+    )
+
+    occupied = {base.depot, *(task.pickup for task in base.tasks)}
+    comp = largest_component(base.grid)
+    free_normals = [
+        cell for cell in comp if base.grid[cell[0]][cell[1]] == "." and cell not in occupied
+    ]
+    if len(free_normals) < n_stations:
+        raise ValueError(
+            f"Không đủ ô thường trống trong thành phần lớn nhất để đặt {n_stations} trạm sạc "
+            f"(chỉ còn {len(free_normals)} ô trống, seed={seed}, size={size})."
+        )
+
+    station_rng = random.Random(seed * _STATION_SEED_MULT + _ENERGY_STATION_SEED_OFFSET)
+    shuffled = list(free_normals)
+    station_rng.shuffle(shuffled)
+    station_cells = shuffled[:n_stations]
+
+    legs = build_leg_table(base, "ucs")
+    round_trips: list[int] = []
+    for task in base.tasks:
+        out_leg = legs[("depot", task.id)]
+        back_leg = legs[(task.id, "depot")]
+        if out_leg.energy is None or back_leg.energy is None:
+            raise ValueError(
+                f"Task '{task.id}' không liên thông với depot trong thành phần lớn nhất."
+            )
+        round_trips.append(out_leg.energy + back_leg.energy)
+
+    mean_rt = sum(round_trips) / len(round_trips)
+    tasks_per_robot = math.ceil(n_tasks / n_robots)
+    b_max = max(1, round(b_max_factor * mean_rt * tasks_per_robot))
+    if b_max < mu:
+        raise ValueError(
+            f"Dung lượng pin tính được B_max={b_max} nhỏ hơn pin dự trữ mu={mu} "
+            f"(seed={seed}, b_max_factor={b_max_factor})."
+        )
+
+    data = instance_io.to_dict(base)
+    data["name"] = f"energy-s{seed}"
+    for robot_dict in data["robots"]:
+        robot_dict["B_max"] = b_max
+        robot_dict["b0"] = b_max
+    data["energy"] = {
+        "enabled": True,
+        "rho": rho,
+        "mu": mu,
+        "refill": refill,
+        "stations": [
+            {"id": f"K{idx}", "cell": [cell[0], cell[1]], "active": True}
+            for idx, cell in enumerate(station_cells, start=1)
+        ],
     }
     return instance_io.from_dict(data)

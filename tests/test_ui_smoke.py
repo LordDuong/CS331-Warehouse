@@ -44,7 +44,8 @@ def test_app_loads_with_both_tabs_solved_and_tables() -> None:
     assert "Khả thi" in text
     assert "Tab Base + pin sẽ có ở milestone MS10." not in text
     assert "Base + pin" in text
-    assert "Có ở MS11" in text
+    assert "Có ở MS11" not in text
+    assert "Exp 1+" in text
 
     # Tab 1: tìm bảng đi-về và thời gian biểu Robot × Slot theo danh sách cột (MS10 §5)
     df_rt = _find_dataframe_by_columns(at, ["Task", "Đi", "Về", "Đi-về", "Slot khả thi"])

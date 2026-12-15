@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+import base64
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from types import ModuleType
 
 import pandas as pd
 import streamlit as st
 
-from experiments import exp1_search, exp2_csp
+from experiments import (
+    exp1_search,
+    exp1p_energy_search,
+    exp2_csp,
+    exp2p_energy_csp,
+    exp3p_threshold,
+    exp4p_ablation,
+)
 from experiments.common import REPO_ROOT, results_dir, save_fig, write_csv
 
 _QUICK_READY_KEY = "exp_base_quick_ready"
+_ENERGY_QUICK_READY_KEY = "exp_energy_quick_ready"
 
 _EXP1_CHARTS: tuple[tuple[str, str], ...] = (
     ("expanded", "Số node mở rộng trung bình theo kích thước lưới (thang log)"),
@@ -24,6 +34,54 @@ _EXP2_CHARTS: tuple[tuple[str, str], ...] = (
     ("time", "Trung vị thời gian giải CSP theo số task"),
     ("status", "Phân bố trạng thái giải CSP (khả thi / vô nghiệm / hết thời gian)"),
 )
+
+_EXP1P_CHARTS: tuple[tuple[str, str], ...] = (
+    ("expanded", "Hiệu quả cắt tỉa trên không gian (ô, pin) theo thuật toán (thang log)"),
+    ("state_ratio", "Tỷ số mở rộng so với tìm đường Base M1 (state_ratio)"),
+    ("outcomes", "Phân bố tỷ lệ 4 loại kết luận theo mức pin B_max / E* và số trạm"),
+)
+
+_EXP2P_CHARTS: tuple[tuple[str, str], ...] = (
+    ("calls", "Trung vị số lời gọi đệ quy CSP có pin theo từng họ tham số (thang log)"),
+    ("time", "Trung vị thời gian giải CSP có pin theo từng họ tham số (ms)"),
+    ("status", "Phân bố trạng thái giải CSP có pin (khả thi / vô nghiệm / hết thời gian)"),
+    ("diagnosis", "Phân bố nguyên nhân vô nghiệm theo chẩn đoán 5 bước (bt_mrv_fc)"),
+)
+
+_EXP3P_CHARTS: tuple[tuple[str, str], ...] = (
+    ("feasible", "Tỷ lệ khả thi theo α và các mốc ngưỡng trên instance demo"),
+    ("calls", "Trung vị số lời gọi đệ quy và thời gian giải theo α (vùng khó nhất)"),
+)
+
+_EXP4P_CHARTS: tuple[tuple[str, str], ...] = (
+    ("solved", "Ảnh hưởng của từng ràng buộc tới tỷ lệ khả thi (% solved)"),
+    ("cost", "So sánh backtrack và thời gian giải khi bật/tắt ràng buộc"),
+)
+
+
+def _file_stamp(path: Path) -> tuple[str, int, int]:
+    """Trả về khóa cache ``(đường dẫn, mtime_ns, kích thước)`` cho tệp kết quả (MS11 §4.7)."""
+    stat = path.stat()
+    return str(path), stat.st_mtime_ns, stat.st_size
+
+
+@st.cache_data(show_spinner=False)
+def _cached_read_csv(path_str: str, mtime_ns: int, size: int) -> pd.DataFrame:
+    """Đọc và lưu cache tệp CSV theo đường dẫn và thời điểm chỉnh sửa (MS11 §4.7)."""
+    _ = (mtime_ns, size)
+    return pd.read_csv(path_str)
+
+
+@st.cache_data(show_spinner=False)
+def _cached_png_data_uri(path_str: str, mtime_ns: int, size: int) -> str:
+    """Đọc và lưu cache ảnh PNG dạng ``data:image/png;base64,...`` theo mtime (MS11 §4.7).
+
+    Trả về data URI để ``st.image`` đi qua nhánh URL nhanh thay vì giải mã lại PNG qua PIL ở mỗi
+    lần rerun Streamlit.
+    """
+    _ = (mtime_ns, size)
+    encoded = base64.b64encode(Path(path_str).read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"
 
 
 def _exp1_check_summary(raw_df: pd.DataFrame) -> str:
@@ -48,6 +106,98 @@ def _exp2_check_summary(raw_df: pd.DataFrame) -> str:
     )
 
 
+def _exp1p_check_summary(raw_df: pd.DataFrame) -> str:
+    """Tạo chuỗi kiểm tra tính đúng của Exp 1+ từ bảng kết quả thô."""
+    mismatches = exp1p_energy_search.ucs_astar_mismatches(raw_df)
+    ast_both = raw_df[(raw_df["algo_or_method"] == "astar") & (raw_df["pruning"] == "both")]
+    ratio_str = (
+        f"{float(ast_both['state_ratio'].astype(float).mean()):.2f}×" if not ast_both.empty else "—"
+    )
+    return (
+        f"Kiểm tra UCS = A* trên (ô, pin): **{mismatches} sai lệch** · "
+        f"`state_ratio` TB của A* (cả hai cắt tỉa): **{ratio_str}** · "
+        f"Tổng lượt chạy: **{len(raw_df)}**"
+    )
+
+
+def _exp2p_check_summary(raw_df: pd.DataFrame) -> str:
+    """Tạo chuỗi kiểm tra nhất quán kết luận của Exp 2+ từ bảng kết quả thô."""
+    disagreements = exp2p_energy_csp.status_disagreements(raw_df)
+    n_timeout = int((raw_df["status"] == "timeout").sum())
+    return (
+        f"Mâu thuẫn kết luận giữa các phương pháp (ngoài timeout): **{disagreements}** · "
+        f"Số lượt hết thời gian: **{n_timeout}** · "
+        f"Tổng lượt giải: **{len(raw_df)}**"
+    )
+
+
+def _exp3p_check_summary(raw_df: pd.DataFrame) -> str:
+    """Tạo chuỗi kiểm tra nhất quán và vùng khó nhất của Exp 3+ từ bảng kết quả thô."""
+    summary = exp3p_threshold.summarize(raw_df)
+    disagreements = summary.attrs["status_disagreements"]
+    hardest = summary.attrs.get("hardest_alpha")
+    skipped = summary.attrs.get("skipped_base_infeasible", 0)
+    hardest_str = f"α = {hardest:g}" if hardest is not None else "—"
+    return (
+        f"Mâu thuẫn kết luận (ngoài timeout): **{disagreements}** · "
+        f"Vùng khó nhất (`bt_mrv_fc`): **{hardest_str}** · "
+        f"Bỏ qua Base-infeasible: **{skipped}** · "
+        f"Tổng lượt giải: **{len(raw_df)}**"
+    )
+
+
+def _exp4p_check_summary(raw_df: pd.DataFrame) -> str:
+    """Tạo chuỗi tóm tắt bật/tắt ràng buộc của Exp 4+ từ bảng kết quả thô."""
+    summary = exp4p_ablation.summarize(raw_df)
+    hardest = summary.attrs.get("hardest_constraint", {})
+    effort = summary.attrs.get("effort_toggles", {})
+    skipped = summary.attrs.get("skipped_base_infeasible", 0)
+    n_timeout = int((raw_df["status"] == "timeout").sum())
+    if hardest:
+        top_desc = (
+            f"`{hardest['toggle']}={hardest['toggle_value']}` "
+            f"(Δ% khả thi {hardest['delta_pct_solved']:+.1f} điểm %, "
+            f"Δbt TB {hardest['delta_mean_backtracks']:+.1f}, "
+            f"tỷ số thời gian {hardest['time_ratio_vs_default']:.2f}×)"
+        )
+    else:
+        top_desc = "—"
+    effort_desc = ""
+    if effort:
+        eff_parts = [
+            f"`{v['toggle']}={v['toggle_value']}` "
+            f"({v['delta_pct_solved']:+.1f} điểm %, {v['time_ratio_vs_default']:.2f}×)"
+            for v in effort.values()
+        ]
+        effort_desc = " · Biến thể mô hình/bộ giải: " + ", ".join(eff_parts)
+    return (
+        f"Ràng buộc khó nhất: **{top_desc}**{effort_desc} · "
+        f"Bỏ qua Base-infeasible: **{skipped}** · "
+        f"Hết thời gian: **{n_timeout}** · "
+        f"Tổng lượt giải: **{len(raw_df)}**"
+    )
+
+
+_CHECK_FUNCTIONS: dict[str, Callable[[pd.DataFrame], str]] = {
+    exp1_search.NAME: _exp1_check_summary,
+    exp2_csp.NAME: _exp2_check_summary,
+    exp1p_energy_search.NAME: _exp1p_check_summary,
+    exp2p_energy_csp.NAME: _exp2p_check_summary,
+    exp3p_threshold.NAME: _exp3p_check_summary,
+    exp4p_ablation.NAME: _exp4p_check_summary,
+}
+
+
+@st.cache_data(show_spinner=False)
+def _cached_check_text(exp_name: str, raw_path_str: str, mtime_ns: int, size: int) -> str:
+    """Tính và lưu cache chuỗi kiểm tra tóm tắt từ CSV thô theo đường dẫn và mtime (MS11 §4.7)."""
+    fn = _CHECK_FUNCTIONS.get(exp_name)
+    if fn is None:
+        return ""
+    raw_df = _cached_read_csv(raw_path_str, mtime_ns, size)
+    return fn(raw_df)
+
+
 def _render_experiment_block(
     *,
     title: str,
@@ -55,9 +205,9 @@ def _render_experiment_block(
     exp_name: str,
     chart_specs: Sequence[tuple[str, str]],
     target_dir: Path,
-    check_fn: Callable[[pd.DataFrame], str] | None = None,
+    show_check: bool = True,
 ) -> None:
-    """Hiển thị bảng tóm tắt và các biểu đồ PNG của một thí nghiệm từ ``target_dir``."""
+    """Hiển thị bảng tóm tắt và các biểu đồ PNG của một thí nghiệm từ ``target_dir`` (có cache)."""
     st.markdown(f"#### {title}")
     summary_path = target_dir / f"{exp_name}_summary.csv"
     raw_path = target_dir / f"{exp_name}_raw.csv"
@@ -71,10 +221,11 @@ def _render_experiment_block(
         )
         return
 
-    summary_df = pd.read_csv(summary_path)
-    if check_fn is not None and raw_path.exists():
-        raw_df = pd.read_csv(raw_path)
-        st.caption(check_fn(raw_df))
+    summary_df = _cached_read_csv(*_file_stamp(summary_path))
+    if show_check and exp_name in _CHECK_FUNCTIONS and raw_path.exists():
+        caption_text = _cached_check_text(exp_name, *_file_stamp(raw_path))
+        if caption_text:
+            st.caption(caption_text)
 
     st.dataframe(summary_df, hide_index=True, width="stretch")
 
@@ -89,26 +240,30 @@ def _render_experiment_block(
             cols = st.columns(len(chunk))
             for col, (png_path, caption) in zip(cols, chunk, strict=True):
                 with col:
-                    st.image(str(png_path), caption=caption, width="stretch")
+                    img_uri = _cached_png_data_uri(*_file_stamp(png_path))
+                    st.image(img_uri, caption=caption, width="stretch")
+
+
+def _run_quick_modules(modules: Sequence[ModuleType]) -> None:
+    """Chạy danh sách module thí nghiệm ở chế độ nhanh (``quick=True``) vào ``results/quick/``."""
+    for mod in modules:
+        raw_df = mod.run(quick=True)
+        summary_df = mod.summarize(raw_df)
+        figs = mod.plot(raw_df)
+        write_csv(raw_df, f"{mod.NAME}_raw", quick=True)
+        write_csv(summary_df, f"{mod.NAME}_summary", quick=True)
+        for chart, fig in zip(mod.CHART_NAMES, figs, strict=True):
+            save_fig(fig, f"{mod.NAME}_{chart}", quick=True)
 
 
 def _run_quick_base_experiments() -> None:
     """Chạy cả Exp 1 và Exp 2 ở chế độ nhanh (``quick=True``) và lưu vào ``results/quick/``."""
-    raw1 = exp1_search.run(quick=True)
-    sum1 = exp1_search.summarize(raw1)
-    figs1 = exp1_search.plot(raw1)
-    write_csv(raw1, f"{exp1_search.NAME}_raw", quick=True)
-    write_csv(sum1, f"{exp1_search.NAME}_summary", quick=True)
-    for chart, fig in zip(exp1_search.CHART_NAMES, figs1, strict=True):
-        save_fig(fig, f"{exp1_search.NAME}_{chart}", quick=True)
+    _run_quick_modules((exp1_search, exp2_csp))
 
-    raw2 = exp2_csp.run(quick=True)
-    sum2 = exp2_csp.summarize(raw2)
-    figs2 = exp2_csp.plot(raw2)
-    write_csv(raw2, f"{exp2_csp.NAME}_raw", quick=True)
-    write_csv(sum2, f"{exp2_csp.NAME}_summary", quick=True)
-    for chart, fig in zip(exp2_csp.CHART_NAMES, figs2, strict=True):
-        save_fig(fig, f"{exp2_csp.NAME}_{chart}", quick=True)
+
+def _run_quick_energy_experiments() -> None:
+    """Chạy Exp 1+ … 4+ ở chế độ nhanh (``quick=True``) và lưu vào ``results/quick/``."""
+    _run_quick_modules((exp1p_energy_search, exp2p_energy_csp, exp3p_threshold, exp4p_ablation))
 
 
 def render_base_experiments() -> None:
@@ -133,7 +288,6 @@ def render_base_experiments() -> None:
             exp_name=exp1_search.NAME,
             chart_specs=_EXP1_CHARTS,
             target_dir=quick_dir,
-            check_fn=_exp1_check_summary,
         )
         _render_experiment_block(
             title="Exp 2 (bản nhanh) — So sánh 3 phương pháp giải CSP",
@@ -141,7 +295,6 @@ def render_base_experiments() -> None:
             exp_name=exp2_csp.NAME,
             chart_specs=_EXP2_CHARTS,
             target_dir=quick_dir,
-            check_fn=_exp2_check_summary,
         )
         st.divider()
 
@@ -153,7 +306,6 @@ def render_base_experiments() -> None:
         exp_name=exp1_search.NAME,
         chart_specs=_EXP1_CHARTS,
         target_dir=full_dir,
-        check_fn=_exp1_check_summary,
     )
     _render_experiment_block(
         title="Exp 2 — So sánh 3 phương pháp giải CSP (Base)",
@@ -161,5 +313,62 @@ def render_base_experiments() -> None:
         exp_name=exp2_csp.NAME,
         chart_specs=_EXP2_CHARTS,
         target_dir=full_dir,
-        check_fn=_exp2_check_summary,
     )
+
+
+def _render_energy_blocks(target_dir: Path, *, quick: bool) -> None:
+    """Hiển thị đủ 4 khối kết quả Exp 1+ … 4+ từ ``target_dir``."""
+    suffix = " (bản nhanh)" if quick else ""
+    flag = " --quick" if quick else ""
+    _render_experiment_block(
+        title=f"Exp 1+{suffix} — Tìm đường trên trạng thái (ô, pin) và cắt tỉa",
+        module_name=f"experiments.exp1p_energy_search{flag}",
+        exp_name=exp1p_energy_search.NAME,
+        chart_specs=_EXP1P_CHARTS,
+        target_dir=target_dir,
+    )
+    _render_experiment_block(
+        title=f"Exp 2+{suffix} — So sánh các phương pháp giải CSP Base + pin",
+        module_name=f"experiments.exp2p_energy_csp{flag}",
+        exp_name=exp2p_energy_csp.NAME,
+        chart_specs=_EXP2P_CHARTS,
+        target_dir=target_dir,
+    )
+    _render_experiment_block(
+        title=f"Exp 3+{suffix} — Quét ngưỡng dung lượng pin B_max và vùng khó nhất",
+        module_name=f"experiments.exp3p_threshold{flag}",
+        exp_name=exp3p_threshold.NAME,
+        chart_specs=_EXP3P_CHARTS,
+        target_dir=target_dir,
+    )
+    _render_experiment_block(
+        title=f"Exp 4+{suffix} — Bật/tắt từng ràng buộc (ablation)",
+        module_name=f"experiments.exp4p_ablation{flag}",
+        exp_name=exp4p_ablation.NAME,
+        chart_specs=_EXP4P_CHARTS,
+        target_dir=target_dir,
+    )
+
+
+def render_energy_experiments() -> None:
+    """Hiển thị kết quả Exp 1+ … 4+ từ ``results/`` và nút chạy bản nhanh (đặc tả §15, MS11)."""
+    st.markdown(
+        "Đọc bảng tổng hợp và biểu đồ Base + pin (Exp 1+ … 4+) từ thư mục `results/`. "
+        "Bấm **Chạy bản nhanh** để tái chạy cấu hình gọn (lưu tại `results/quick/`)."
+    )
+
+    if st.button("Chạy bản nhanh", key="exp_energy_quick"):
+        with st.spinner("Đang chạy bản nhanh Exp 1+ … 4+ (lưu vào results/quick/)..."):
+            _run_quick_energy_experiments()
+        st.session_state[_ENERGY_QUICK_READY_KEY] = True
+        st.success("Đã chạy xong bản nhanh Exp 1+ … 4+ (kết quả lưu trong `results/quick/`).")
+
+    if st.session_state.get(_ENERGY_QUICK_READY_KEY):
+        quick_dir = results_dir(quick=True)
+        st.markdown("### Kết quả chạy bản nhanh (`results/quick/`)")
+        _render_energy_blocks(quick_dir, quick=True)
+        st.divider()
+
+    full_dir = REPO_ROOT / "results"
+    st.markdown("### Kết quả chạy đầy đủ (`results/`)")
+    _render_energy_blocks(full_dir, quick=False)

@@ -50,19 +50,28 @@ Thanh bên dùng chung cho phép chọn thuật toán tìm đường (`BFS`, `DF
 
 ## Thí nghiệm
 
-Bộ thí nghiệm Base gồm **Exp 1** (so sánh 5 thuật toán tìm đường trên lưới 10×10, 20×20, 50×50 với chi phí đều/không đều, mật độ vật cản 0.1/0.2/0.3 và ca không tới được) và **Exp 2** (so sánh 3 phương pháp CSP `bt`, `bt_mrv`, `bt_mrv_fc` theo số task, số robot và mức ràng buộc `low`/`high`). Mọi thí nghiệm đều tái lập theo `--seed` (mặc định `0`):
+Hệ thống gồm **6 thí nghiệm tái lập theo `--seed`** (mặc định `0`), chia làm 2 nhóm:
+
+- **Base:** **Exp 1** (so sánh 5 thuật toán tìm đường trên lưới 10×10, 20×20, 50×50 với chi phí đều/không đều, mật độ vật cản 0.1/0.2/0.3 và ca không tới được) và **Exp 2** (so sánh 3 phương pháp CSP `bt`, `bt_mrv`, `bt_mrv_fc` theo số task, số robot và mức ràng buộc `low`/`high`).
+- **Base + pin:** **Exp 1+** (5 thuật toán trên trạng thái `(ô, pin)`, lưới 10×10/20×20/50×50, 1/2/4 trạm, mức pin `{0.5, 0.75, 1.0, 1.5} × E*` và 4 chế độ cắt tỉa), **Exp 2+** (3 phương pháp CSP có pin theo 4 họ `tasks`, `robots`, `slots`, `stations` kèm chẩn đoán 5 bước), **Exp 3+** (quét ngưỡng pin `α ∈ [0.5, 4.0]` kèm toàn bộ mốc demo `no-station-24..30` và `station-x1..x3`), và **Exp 4+** (bật/tắt 4 ràng buộc/cơ chế `refill`, `c4_station`, `modes`, `partial_check` trên cả 3 phương pháp CSP).
 
 ```bash
-# Chạy đầy đủ (30 seed mỗi điểm dữ liệu) -> lưu CSV và PNG vào results/
+# Chạy toàn bộ 6 thí nghiệm đầy đủ (30 seed mỗi điểm) -> lưu CSV, PNG và results/README.md
+uv run python -m experiments.run_all
+
+# Chạy toàn bộ bản nhanh -> lưu vào results/quick/ (đã git-ignore) và results/quick/README.md
+uv run python -m experiments.run_all --quick
+
+# Chạy riêng từng module (thêm --quick cho bản nhanh, --seed <n> để đổi seed)
 uv run python -m experiments.exp1_search
 uv run python -m experiments.exp2_csp
-
-# Chạy bản nhanh (cấu hình gọn) -> lưu vào results/quick/ (đã git-ignore)
-uv run python -m experiments.exp1_search --quick
-uv run python -m experiments.exp2_csp --quick
+uv run python -m experiments.exp1p_energy_search
+uv run python -m experiments.exp2p_energy_csp
+uv run python -m experiments.exp3p_threshold
+uv run python -m experiments.exp4p_ablation
 ```
 
-Kết quả đầy đủ gồm `results/exp1_search_raw.csv`, `results/exp1_search_summary.csv`, `results/exp1_search_{expanded,cost_ratio,time}.png` và `results/exp2_csp_raw.csv`, `results/exp2_csp_summary.csv`, `results/exp2_csp_{calls,time,status}.png`, có thể xem trực tiếp hoặc chạy lại bản nhanh trong mục **Thí nghiệm (Exp 1, Exp 2)** ở Tab 1 của giao diện Streamlit. Các thí nghiệm **Base + pin** (Exp 1+ đến Exp 4+) sẽ được bổ sung ở milestone MS11.
+Toàn bộ kết quả đầy đủ (`results/exp*_raw.csv`, `results/exp*_summary.csv`, các biểu đồ PNG và tóm tắt tại `results/README.md`) có thể xem trực tiếp hoặc chạy lại bản nhanh ngay trong giao diện Streamlit ở mục **Thí nghiệm (Exp 1, Exp 2)** (Tab 1) và **Thí nghiệm (Exp 1+ … 4+)** (Tab 2).
 
 ## Cấu trúc thư mục
 

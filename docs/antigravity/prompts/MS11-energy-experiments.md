@@ -114,7 +114,8 @@ not, report it in the hand-off and ask the architect before changing parameters.
 
 ### 4.4 Exp 3+ — battery threshold (`NAME = "exp3p_threshold"`)
 
-30 instances (`energy_instance`, 4 tasks, 2 robots, 3 slots, 1 station); for α in 0.5, 0.75, …, 4.0
+30 Base-feasible instances (`energy_instance`, 4 tasks, 2 robots, 3 slots, 1 station; draw
+`idx = 0, 1, …` and skip draws whose Base CSP is infeasible, ARCHITECTURE §8); for α in 0.5, 0.75, …, 4.0
 set `B_max = b0 = max(1, round(α × mean round trip))`; methods as Exp 2+. Rows: common + `alpha`,
 `B_max`. Also add rows for the demo checkpoints (`instance_id = "demo-" + checkpoint id`, from
 `demo.ENERGY_CHECKPOINTS` and a sweep of the demo with no station for B_max 24…30). Summary: % solved
@@ -123,12 +124,16 @@ Plots: % feasible vs α; median calls vs α (log) per method.
 
 ### 4.5 Exp 4+ — constraint ablation (`NAME = "exp4p_ablation"`)
 
-30 instances (`energy_instance`, 5 tasks, 2 robots, 3 slots, 1–2 stations, `b_max_factor 1.0`); toggles
+30 Base-feasible instances (`energy_instance`, 5 tasks, 2 robots, 3 slots, 1–2 stations alternating by
+draw index, `b_max_factor 0.7`; skip Base-infeasible draws as in Exp 3+). MS11 fix round 1: with
+factor 1.0 the battery never binds (`ceil(5/2) = 3` = slots) and every infeasible instance was
+Base-infeasible, so no toggle changed % solved. Toggles
 (each compared with the default): `refill` on/off; C4 on/off (`drop_station`); modes full vs
 charge-only (`modes=("direct",)`); partial check on/off — **[CUT: refill and partial check only]**.
 Method `bt_mrv_fc` (all three if time allows). Rows: common + `toggle`, `toggle_value`. Summary per
 toggle: % solved, median backtracks, median time, and the change vs default. State which constraint
-makes the problem hardest, with numbers.
+makes the problem hardest, with numbers: the constraint whose removal (`refill` on, C4 off) raises
+% solved the most; report `modes` and `partial_check` separately as model/solver-effort toggles.
 
 ### 4.6 `experiments/run_all.py`
 

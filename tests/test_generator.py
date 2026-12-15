@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 
 import pytest
@@ -9,6 +10,8 @@ import pytest
 from warehouse import instance_io
 from warehouse.generator import (
     base_instance,
+    energy_instance,
+    energy_search_case,
     largest_component,
     random_grid,
     search_case,
@@ -194,3 +197,140 @@ def test_generator_invalid_inputs_raise_value_error() -> None:
         walled_case(0, size=2)
     with pytest.raises(ValueError):
         base_instance(0, n_tasks=0)
+    with pytest.raises(ValueError):
+        energy_search_case(0, size=10, n_stations=-1)
+    with pytest.raises(ValueError):
+        energy_search_case(0, size=2, n_stations=50)
+    with pytest.raises(ValueError):
+        energy_instance(0, n_stations=-1)
+    with pytest.raises(ValueError):
+        energy_instance(0, b_max_factor=0.0)
+    with pytest.raises(ValueError):
+        energy_instance(0, rho=0)
+    with pytest.raises(ValueError):
+        energy_instance(0, mu=-1)
+    with pytest.raises(ValueError):
+        energy_instance(0, size=3, n_tasks=2, n_stations=50)
+
+
+def test_energy_search_case_determinism_stations_and_validation() -> None:
+    """energy_search_case tất định, hợp lệ, trạm trên ô thường phân biệt thuộc thành phần lớn."""
+    inst1, start1, goal1 = energy_search_case(42, size=10, n_stations=2)
+    inst2, start2, goal2 = energy_search_case(42, size=10, n_stations=2)
+    inst4, start4, goal4 = energy_search_case(42, size=10, n_stations=4)
+    inst_other, _, _ = energy_search_case(43, size=10, n_stations=2)
+
+    assert (start1, goal1) == (start2, goal2) == (start4, goal4)
+    assert instance_io.dumps(inst1) == instance_io.dumps(inst2)
+    assert instance_io.dumps(inst1) != instance_io.dumps(inst_other)
+    assert instance_io.validate(instance_io.to_dict(inst1)) == []
+    assert inst1.energy_enabled and inst1.energy is not None
+    assert len(inst1.robots) == 1
+    assert inst1.grid == inst4.grid
+
+    comp = set(largest_component(inst4.grid))
+    st_cells_2 = [s.cell for s in inst1.energy.stations]
+    assert inst4.energy is not None
+    st_cells_4 = [s.cell for s in inst4.energy.stations]
+    assert len(st_cells_2) == 2
+    assert len(st_cells_4) == 4
+    assert len(set(st_cells_4)) == 4
+    assert st_cells_4[:2] == st_cells_2  # ghép cặp lồng nhau giữa 2 và 4 trạm
+    for st in inst4.energy.stations:
+        assert st.active is True
+        assert st.cell in comp
+        assert inst4.grid[st.cell[0]][st.cell[1]] == "."
+        assert st.cell != start4 and st.cell != goal4 and st.cell != inst4.depot
+
+    # Cặp (start, goal) và lưới khớp với search_case(42, 10, 0.2, True)
+    ref_grid, ref_start, ref_goal = search_case(42, 10, 0.2, True)
+    assert inst1.grid == ref_grid
+    assert (start1, goal1) == (ref_start, ref_goal)
+
+
+def test_energy_instance_determinism_base_part_stations_and_battery_formula() -> None:
+    """energy_instance tất định, phần Base bằng base_instance, trạm tự do và đúng công thức pin."""
+    kwargs = {
+        "size": 10,
+        "n_tasks": 5,
+        "n_robots": 2,
+        "n_slots": 4,
+        "precedence_p": 0.2,
+        "window_p": 0.2,
+        "eligibility_p": 0.2,
+    }
+    e1 = energy_instance(77, n_stations=2, b_max_factor=1.0, rho=2, mu=1, refill=False, **kwargs)
+    e2 = energy_instance(77, n_stations=2, b_max_factor=1.0, rho=2, mu=1, refill=False, **kwargs)
+    e_other = energy_instance(78, n_stations=2, b_max_factor=1.0, **kwargs)
+    b_ref = base_instance(77, **kwargs)
+
+    assert instance_io.dumps(e1) == instance_io.dumps(e2)
+    assert instance_io.dumps(e1) != instance_io.dumps(e_other)
+    assert instance_io.validate(instance_io.to_dict(e1)) == []
+    assert instance_io.loads(instance_io.dumps(e1)) == e1
+
+    # Phần Base khớp hoàn toàn với base_instance(seed, ...)
+    assert e1.grid == b_ref.grid
+    assert e1.terrain == b_ref.terrain
+    assert e1.cost == b_ref.cost
+    assert e1.depot == b_ref.depot
+    assert e1.slots == b_ref.slots
+    assert e1.tasks == b_ref.tasks
+    assert [(r.id, r.available) for r in e1.robots] == [(r.id, r.available) for r in b_ref.robots]
+
+    # Trạm sạc nằm trên các ô thường phân biệt thuộc thành phần lớn nhất, khác depot và pickup
+    assert e1.energy_enabled and e1.energy is not None
+    assert e1.energy.rho == 2 and e1.energy.mu == 1 and e1.energy.refill is False
+    comp = set(largest_component(e1.grid))
+    occupied = {e1.depot, *(task.pickup for task in e1.tasks)}
+    station_cells = [s.cell for s in e1.energy.stations]
+    assert len(station_cells) == 2
+    assert len(set(station_cells)) == 2
+    for st in e1.energy.stations:
+        assert st.active is True
+        assert st.cell in comp
+        assert e1.grid[st.cell[0]][st.cell[1]] == "."
+        assert st.cell not in occupied
+
+    # Kiểm tra công thức B_max = b0 = max(1, round(b_max_factor * mean_rt * ceil(n_tasks/n_robots)))
+    legs = build_leg_table(b_ref, "ucs")
+    rts = [legs[("depot", t.id)].energy + legs[(t.id, "depot")].energy for t in b_ref.tasks]
+    mean_rt = sum(rts) / len(rts)
+    expected_b = max(1, round(1.0 * mean_rt * math.ceil(5 / 2)))
+    for robot in e1.robots:
+        assert robot.B_max == expected_b
+        assert robot.b0 == expected_b
+
+
+@pytest.mark.parametrize(
+    ("n_tasks", "n_robots", "n_slots", "n_stations"),
+    [
+        (3, 2, 3, 1),
+        (5, 2, 4, 2),
+        (8, 2, 5, 1),
+        (5, 3, 3, 2),
+    ],
+)
+def test_energy_instance_every_task_round_trip_fits_every_slot(
+    n_tasks: int,
+    n_robots: int,
+    n_slots: int,
+    n_stations: int,
+) -> None:
+    """Round trip UCS của mọi task trong energy_instance luôn ≤ độ dài mọi slot (MS11 §5)."""
+    for seed in (0, 11, 29):
+        inst = energy_instance(
+            seed,
+            n_tasks=n_tasks,
+            n_robots=n_robots,
+            n_slots=n_slots,
+            n_stations=n_stations,
+        )
+        legs = build_leg_table(inst, "ucs")
+        for task in inst.tasks:
+            out_leg = legs[("depot", task.id)]
+            back_leg = legs[(task.id, "depot")]
+            assert out_leg.time is not None and back_leg.time is not None
+            rt = out_leg.time + back_leg.time
+            for slot_len in inst.slots:
+                assert rt <= slot_len

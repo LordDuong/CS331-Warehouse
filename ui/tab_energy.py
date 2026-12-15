@@ -15,6 +15,7 @@ from ui.draw import (
     draw_gantt,
     draw_map,
 )
+from ui.experiments_view import render_energy_experiments
 from ui.state import (
     ALGO_LABELS,
     ENERGY_INSTANCE_KEY,
@@ -865,6 +866,6 @@ def render(ctx: Context) -> None:
     st.divider()
     _render_energy_path_query(instance, instance_json)
 
-    # 8. Giữ chỗ mục Thí nghiệm Exp 1+ … 4+ (MS11)
+    # 8. Mục Thí nghiệm Exp 1+ … 4+ (đặc tả §15, §16.2; MS11)
     with st.expander("Thí nghiệm (Exp 1+ … 4+)", expanded=False):
-        st.info("Có ở MS11.")
+        render_energy_experiments()
