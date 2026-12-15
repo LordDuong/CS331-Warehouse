@@ -1,8 +1,8 @@
-"""Tích hợp lập lịch, giải thích vô nghiệm và các hàm chỉnh sửa thuần — Module M6 bản Base.
+"""Tích hợp lập lịch, giải thích vô nghiệm và các hàm chỉnh sửa thuần — Module M6 (Base + pin).
 
-Thực hiện đặc tả §2 (B3), §9 ("Trạng thái"), §14.3 và ARCHITECTURE §5.6, C3, C4, C11, C12.
-Module này chỉ dùng M1 (``search``), M3 (``csp``) và M4 (``scheduling``); không import
-``search_energy`` (đặc tả §9, Phụ lục B).
+Thực hiện đặc tả §2 (B3, P4), §9, §14.3 và ARCHITECTURE §5.6, C3, C4, C11, C12.
+Module này chỉ dùng M1 (``search``), M3 (``csp``), M4 (``scheduling``) và M5
+(``battery``, ``scheduling_energy``); không import ``search_energy`` (đặc tả §9, Phụ lục B).
 """
 
 from __future__ import annotations
@@ -10,12 +10,14 @@ from __future__ import annotations
 import time
 from collections.abc import Iterable
 from dataclasses import replace
-from typing import Any
+from typing import Any, Literal
 
+from warehouse.battery import activity_cost, task_activities, transition
 from warehouse.csp import solve
 from warehouse.instance_io import InstanceError, from_dict, to_dict
 from warehouse.models import (
     CSP,
+    Activity,
     Cell,
     Diagnosis,
     Instance,
@@ -25,9 +27,11 @@ from warehouse.models import (
     TimetableRow,
 )
 from warehouse.scheduling import build_base_csp, round_trip
+from warehouse.scheduling_energy import build_energy_csp, task_domains, xvar, yvar
 from warehouse.search import build_leg_table
 
 _ALLOWED_TASK_KEYS = frozenset({"pickup", "eligible", "window", "after"})
+_ENERGY_ALGOS = frozenset({"ucs", "astar"})
 
 
 def _is_int(value: Any) -> bool:
@@ -418,3 +422,552 @@ def with_task(instance: Instance, task_id: str, **changes: Any) -> Instance:
 
     new_tasks = tuple(replace(t, **updates) if t.id == task_id else t for t in instance.tasks)
     return _revalidate(replace(instance, tasks=new_tasks))
+
+
+# ---------------------------------------------------------------------------
+# Phần mở rộng Base + pin (MS09 — đặc tả §9, §14.3; ARCHITECTURE §5.6)
+# ---------------------------------------------------------------------------
+
+
+def _leg_path(legs: LegTable, u: str, v: str) -> tuple[Cell, ...]:
+    """Lấy đường đi của chặng ``(u, v)`` từ bảng chặng; báo lỗi nếu chặng không tồn tại."""
+    leg = legs.get((u, v))
+    if leg is None or not leg.found or not leg.path:
+        raise ValueError(f"Không tìm thấy đường đi hợp lệ cho chặng ({u!r}, {v!r}).")
+    return leg.path
+
+
+def _leg_time(legs: LegTable, u: str, v: str) -> int:
+    """Lấy thời gian di chuyển (phút) của chặng ``(u, v)`` từ bảng chặng."""
+    leg = legs.get((u, v))
+    if leg is None or leg.time is None:
+        raise ValueError(f"Không tìm thấy thời gian hợp lệ cho chặng ({u!r}, {v!r}).")
+    return leg.time
+
+
+def _build_energy_route(act: Activity, legs: LegTable) -> Route:
+    """Ghép lộ trình ``Route(cells, charge_at)`` cho một hoạt động từ bảng chặng (MS09 §4.1)."""
+    if act.kind == "idle":
+        return Route(cells=(), charge_at=None)
+
+    if act.kind == "direct":
+        assert act.task is not None
+        p_dp = _leg_path(legs, "depot", act.task)
+        p_pd = _leg_path(legs, act.task, "depot")
+        return Route(cells=p_dp + p_pd[1:], charge_at=None)
+
+    if act.kind == "pre":
+        assert act.task is not None and act.station is not None
+        p_dk = _leg_path(legs, "depot", act.station)
+        p_kp = _leg_path(legs, act.station, act.task)
+        p_pd = _leg_path(legs, act.task, "depot")
+        return Route(
+            cells=p_dk + p_kp[1:] + p_pd[1:],
+            charge_at=len(p_dk) - 1,
+        )
+
+    if act.kind == "post":
+        assert act.task is not None and act.station is not None
+        p_dp = _leg_path(legs, "depot", act.task)
+        p_pk = _leg_path(legs, act.task, act.station)
+        p_kd = _leg_path(legs, act.station, "depot")
+        return Route(
+            cells=p_dp + p_pk[1:] + p_kd[1:],
+            charge_at=len(p_dp) + len(p_pk) - 2,
+        )
+
+    if act.kind == "charge":
+        assert act.station is not None
+        p_dk = _leg_path(legs, "depot", act.station)
+        p_kd = _leg_path(legs, act.station, "depot")
+        return Route(
+            cells=p_dk + p_kd[1:],
+            charge_at=len(p_dk) - 1,
+        )
+
+    raise ValueError(f"Loại hoạt động không hợp lệ: {act.kind!r}.")
+
+
+def diagnose_detail(
+    instance: Instance,
+    legs: LegTable,
+    method: str = "bt_mrv_fc",
+    time_limit_s: float | None = 10,
+) -> Diagnosis:
+    """Chẩn đoán nguyên nhân vô nghiệm của bài toán Base + pin theo 5 bước (đặc tả §9; §5.6).
+
+    Kiểm tra lần lượt các bài toán nới lỏng và dừng ở bước đầu tiên khớp (không bao giờ gọi
+    ``search_energy``):
+    1. Miền rỗng sau U1–U2 → ``task_time_or_base`` (liệt kê mọi task).
+    2. Miền chỉ rỗng sau U3 → ``task_battery`` (liệt kê mọi task).
+    3. Giải CSP Base vô nghiệm → ``base_infeasible``.
+    4. Giải CSP có pin với ``drop_station=True`` khả thi → ``station_shortage``.
+    5. Còn lại → ``chain_battery`` (kèm ``no_stations=True`` khi không có trạm sạc bật).
+
+    Nếu bước nới lỏng 3 hoặc 4 bị timeout thì trả về ``Diagnosis(code="inconclusive", step=None)``.
+    """
+    # Bước 1: lọc U1–U2 (chưa xét pin).
+    doms_no_battery = task_domains(instance, legs, battery_filter=False)
+    empty_step1 = tuple(task.id for task in instance.tasks if not doms_no_battery.get(task.id))
+    if empty_step1:
+        tasks_desc = ", ".join(empty_step1)
+        return Diagnosis(
+            code="task_time_or_base",
+            step=1,
+            tasks=empty_step1,
+            message=(
+                f"Bước 1 — Thiếu thời gian hoặc vi phạm ràng buộc Base của riêng task "
+                f"({tasks_desc}): không còn giá trị hợp lệ sau lọc U1–U2."
+            ),
+            no_stations=False,
+        )
+
+    # Bước 2: lọc thêm U3 (pin tại cận trên b̄_j(r)); mọi task rỗng lúc này đều rỗng chỉ vì pin.
+    doms_with_battery = task_domains(instance, legs, battery_filter=True)
+    empty_step2 = tuple(task.id for task in instance.tasks if not doms_with_battery.get(task.id))
+    if empty_step2:
+        tasks_desc = ", ".join(empty_step2)
+        return Diagnosis(
+            code="task_battery",
+            step=2,
+            tasks=empty_step2,
+            message=(
+                f"Bước 2 — Task {tasks_desc} cần nhiều pin hơn khả năng dù có sạc "
+                "(miền chỉ rỗng sau lọc pin U3)."
+            ),
+            no_stations=False,
+        )
+
+    # Bước 3: bỏ toàn bộ ràng buộc pin (giải bài toán Base).
+    base_res = solve(build_base_csp(instance, legs), method, time_limit_s)
+    if base_res.status == "timeout":
+        return Diagnosis(
+            code="inconclusive",
+            step=None,
+            tasks=(),
+            message=(
+                "Hết thời gian khi kiểm tra nới lỏng ở bước 3 (giải Base): "
+                "chưa kết luận được nguyên nhân vô nghiệm."
+            ),
+            no_stations=False,
+        )
+    if base_res.status == "infeasible":
+        return Diagnosis(
+            code="base_infeasible",
+            step=3,
+            tasks=(),
+            message=(
+                "Bước 3 — Nguyên nhân thuộc Base (thời gian, thứ tự hoặc ràng buộc robot): "
+                "bỏ toàn bộ ràng buộc pin vẫn vô nghiệm."
+            ),
+            no_stations=False,
+        )
+
+    # Bước 4: bỏ ràng buộc độc quyền trạm C4 (chỉ có ý nghĩa khi có ít nhất 1 trạm đang bật;
+    # khi K = ∅ thì C4 vốn rỗng nên drop_station=True cho đúng cùng CSP vô nghiệm).
+    active_stations = instance.active_stations()
+    if active_stations:
+        relaxed_res = solve(
+            build_energy_csp(instance, legs, drop_station=True),
+            method,
+            time_limit_s,
+        )
+        if relaxed_res.status == "timeout":
+            return Diagnosis(
+                code="inconclusive",
+                step=None,
+                tasks=(),
+                message=(
+                    "Hết thời gian khi kiểm tra nới lỏng ở bước 4 (bỏ ràng buộc trạm C4): "
+                    "chưa kết luận được nguyên nhân vô nghiệm."
+                ),
+                no_stations=False,
+            )
+        if relaxed_res.status == "solved":
+            return Diagnosis(
+                code="station_shortage",
+                step=4,
+                tasks=(),
+                message=(
+                    "Bước 4 — Thiếu trạm sạc: các robot tranh nhau cùng một trạm trong cùng slot "
+                    "(bỏ ràng buộc trạm C4 thì tìm được lịch khả thi)."
+                ),
+                no_stations=False,
+            )
+
+    # Bước 5: còn lại là thiếu pin theo chuỗi slot (kèm thông báo khi không có trạm sạc nào).
+    no_stations = not active_stations
+    if no_stations:
+        message = (
+            "Bước 5 — Thiếu pin theo chuỗi slot và không có trạm sạc nào đang hoạt động "
+            "(mỗi chuyến đơn lẻ hợp lệ nhưng tổng chuỗi slot vượt dung lượng pin)."
+        )
+    else:
+        message = (
+            "Bước 5 — Thiếu pin theo chuỗi slot: từng chuyến đơn lẻ đều hợp lệ nhưng "
+            "không đủ pin xuyên suốt các slot kể cả khi bỏ giới hạn tranh trạm."
+        )
+    return Diagnosis(
+        code="chain_battery",
+        step=5,
+        tasks=(),
+        message=message,
+        no_stations=no_stations,
+    )
+
+
+def diagnose(
+    instance: Instance,
+    legs: LegTable,
+    method: str = "bt_mrv_fc",
+    time_limit_s: float | None = 10,
+) -> str:
+    """Trả về thông điệp tiếng Việt chẩn đoán nguyên nhân vô nghiệm (đặc tả §9, §14.3; C3)."""
+    return diagnose_detail(instance, legs, method, time_limit_s).message
+
+
+def plan_energy(
+    instance: Instance,
+    algo: str = "astar",
+    method: str = "bt_mrv_fc",
+    time_limit_s: float | None = 10,
+) -> Plan:
+    """Lập kế hoạch Base + pin: tính bảng chặng M1, dựng và giải CSP M5/M3 (đặc tả §9, §14.3).
+
+    Chỉ chấp nhận thuật toán tìm đường tối ưu ``algo ∈ {"ucs", "astar"}`` (C12) và yêu cầu
+    ``instance.energy_enabled`` là ``True``. Khi giải được, phát lại mức pin từng robot theo
+    ``battery.transition`` (đặt lại ``B_max`` đầu mỗi slot nếu bật ``refill``), tạo đúng một
+    ``TimetableRow`` cho mỗi ``(slot, robot)`` và ghép ``Route(cells, charge_at)`` từ bảng chặng.
+    Khi vô nghiệm, gọi ``diagnose_detail`` (5 bước, không gọi ``search_energy``); khi timeout,
+    trả về ``Diagnosis(code="inconclusive", step=None)``.
+    """
+    if algo not in _ENERGY_ALGOS:
+        raise ValueError(
+            f"Thuật toán tìm đường '{algo}' không hợp lệ cho plan_energy; "
+            "chỉ chấp nhận 'ucs' hoặc 'astar' để bảo đảm bảng chặng tối ưu (C12)."
+        )
+    if not instance.energy_enabled or instance.energy is None:
+        raise ValueError(
+            "Instance chưa bật chế độ pin (instance.energy phải khác None và enabled=True)."
+        )
+
+    t_legs0 = time.perf_counter()
+    legs = build_leg_table(instance, algo)
+    legs_time_ms = (time.perf_counter() - t_legs0) * 1000.0
+
+    csp = build_energy_csp(instance, legs)
+    res = solve(csp, method, time_limit_s)
+
+    n_x_vars = len(instance.tasks)
+    n_y_vars = len(instance.robots) * instance.m
+    stats: dict[str, Any] = {
+        "algo": algo,
+        "method": method,
+        "calls": res.calls,
+        "backtracks": res.backtracks,
+        "time_ms": res.time_ms,
+        "legs_time_ms": legs_time_ms,
+        "n_variables": len(csp.variables),
+        "n_values": sum(len(dom) for dom in csp.domains.values()),
+        "n_x_vars": n_x_vars,
+        "n_y_vars": n_y_vars,
+    }
+
+    if res.status == "solved":
+        energy = instance.energy
+        x_by_robot_slot: dict[tuple[str, int], Activity] = {}
+        for task in instance.tasks:
+            r_id, slot, act = res.assignment[xvar(task.id)]
+            x_by_robot_slot[(r_id, slot)] = act
+
+        battery_by_robot: dict[str, int] = {}
+        for robot in instance.robots:
+            assert robot.b0 is not None
+            battery_by_robot[robot.id] = robot.b0
+
+        rows: list[TimetableRow] = []
+        routes: dict[tuple[str, int], Route] = {}
+
+        for slot in range(1, instance.m + 1):
+            start = instance.slot_start(slot)
+            slot_len = instance.slots[slot - 1]
+            for robot in instance.robots:
+                assert robot.B_max is not None
+                key = (robot.id, slot)
+                b_start = robot.B_max if energy.refill else battery_by_robot[robot.id]
+
+                act = x_by_robot_slot.get(key)
+                if act is None:
+                    y_val = res.assignment.get(yvar(robot.id, slot))
+                    if y_val is not None:
+                        act = Activity(kind="charge", station=y_val)
+                    else:
+                        act = Activity(kind="idle")
+
+                cost = activity_cost(act, legs)
+                assert cost is not None
+                tr = transition(act, cost, b_start, slot_len, robot.B_max, energy.rho, energy.mu)
+                assert tr.feasible and tr.b_end is not None
+                battery_by_robot[robot.id] = tr.b_end
+
+                row_activity: Literal["task", "charge", "idle"]
+                row_mode: Literal["direct", "pre", "post", "none"]
+                if act.kind in ("direct", "pre", "post"):
+                    row_activity = "task"
+                    row_task_id = act.task
+                    row_mode = act.kind
+                    row_station = act.station
+                elif act.kind == "charge":
+                    row_activity = "charge"
+                    row_task_id = None
+                    row_mode = "none"
+                    row_station = act.station
+                else:
+                    row_activity = "idle"
+                    row_task_id = None
+                    row_mode = "none"
+                    row_station = None
+
+                rows.append(
+                    TimetableRow(
+                        slot=slot,
+                        robot=robot.id,
+                        activity=row_activity,
+                        task_id=row_task_id,
+                        mode=row_mode,
+                        station=row_station,
+                        start=start,
+                        end=start + tr.duration,
+                        charge_minutes=tr.charge_minutes,
+                        battery_start=b_start,
+                        battery_end=tr.b_end,
+                    )
+                )
+                routes[key] = _build_energy_route(act, legs)
+
+        return Plan(
+            status="solved",
+            timetable=tuple(rows),
+            routes=routes,
+            legs=legs,
+            diagnosis=None,
+            stats=stats,
+        )
+
+    if res.status == "infeasible":
+        diagnosis = diagnose_detail(instance, legs, method, time_limit_s)
+        return Plan(
+            status="infeasible",
+            timetable=(),
+            routes={},
+            legs=legs,
+            diagnosis=diagnosis,
+            stats=stats,
+        )
+
+    limit_desc = f"{time_limit_s:g}s" if time_limit_s is not None else "không giới hạn"
+    timeout_diag = Diagnosis(
+        code="inconclusive",
+        step=None,
+        tasks=(),
+        message=(
+            f"Hết giới hạn thời gian ({limit_desc}); chưa kết luận được bài toán có lịch "
+            "khả thi hay vô nghiệm."
+        ),
+        no_stations=False,
+    )
+    return Plan(
+        status="timeout",
+        timetable=(),
+        routes={},
+        legs=legs,
+        diagnosis=timeout_diag,
+        stats=stats,
+    )
+
+
+def mode_table(instance: Instance, legs: LegTable) -> list[dict[str, Any]]:
+    """Tạo bảng các chế độ hoạt động ứng viên cho từng task (đặc tả §8.1, §15; ARCHITECTURE §5.6).
+
+    Với mỗi task và mỗi hoạt động trong ``battery.task_activities``, trả về một dict có các khóa
+    ``{"task", "mode", "station", "tau", "E1", "E2", "fits_slots"}``, trong đó ``fits_slots`` là
+    các slot ``j`` thuộc cửa sổ ``[e_t, l_t]`` thỏa ``tau ≤ L_j``.
+    """
+    rows: list[dict[str, Any]] = []
+    for task in instance.tasks:
+        e_t, l_t = task.window
+        for act in task_activities(instance, task.id):
+            cost = activity_cost(act, legs)
+            if cost is None:
+                tau: int | None = None
+                e1: int | None = None
+                e2: int | None = None
+                fits: list[int] = []
+            else:
+                tau = cost.tau
+                e1 = cost.e1
+                e2 = cost.e2
+                fits = [j for j in range(e_t, l_t + 1) if tau <= instance.slots[j - 1]]
+            rows.append(
+                {
+                    "task": task.id,
+                    "mode": act.kind,
+                    "station": act.station,
+                    "tau": tau,
+                    "E1": e1,
+                    "E2": e2,
+                    "fits_slots": fits,
+                }
+            )
+    return rows
+
+
+def activity_segments(
+    instance: Instance,
+    legs: LegTable,
+    row: TimetableRow,
+) -> list[dict[str, Any]]:
+    """Tách một dòng thời gian biểu thành các đoạn di chuyển/sạc cho biểu đồ Gantt (§5.6, §15).
+
+    Trả về danh sách dict có khóa ``{"kind", "start", "end"}``, ``kind ∈ {"travel", "charge"}``:
+    - ``idle``: ``[]``.
+    - ``direct``: ``[travel start → end]``.
+    - ``pre``: travel ``T(d, k)``, charge ``Δ`` (bỏ nếu ``Δ == 0``), travel phần còn lại.
+    - ``post``: travel ``T(d, p) + T(p, k)``, charge ``Δ`` (bỏ nếu ``Δ == 0``), travel ``T(k, d)``.
+    - ``charge``: travel ``T(d, k)``, charge ``Δ`` (bỏ nếu ``Δ == 0``), travel ``T(k, d)``.
+    """
+    _ = instance  # giữ tham số hợp đồng §5.6 để tương thích UI và mở rộng sau này
+    if row.activity == "idle":
+        return []
+
+    if row.activity == "task" and row.mode == "direct":
+        return [{"kind": "travel", "start": row.start, "end": row.end}]
+
+    if row.activity == "task" and row.mode == "pre":
+        if row.task_id is None or row.station is None:
+            raise ValueError("Dòng task chế độ 'pre' phải có cả task_id và station.")
+        t_before = _leg_time(legs, "depot", row.station)
+    elif row.activity == "task" and row.mode == "post":
+        if row.task_id is None or row.station is None:
+            raise ValueError("Dòng task chế độ 'post' phải có cả task_id và station.")
+        t_before = _leg_time(legs, "depot", row.task_id) + _leg_time(legs, row.task_id, row.station)
+    elif row.activity == "charge":
+        if row.station is None:
+            raise ValueError("Dòng hoạt động 'charge' phải có station.")
+        t_before = _leg_time(legs, "depot", row.station)
+    else:
+        raise ValueError(
+            f"Tổ hợp activity={row.activity!r}, mode={row.mode!r} "
+            "không hợp lệ cho activity_segments."
+        )
+
+    t1 = row.start + t_before
+    t2 = t1 + row.charge_minutes
+    segments: list[dict[str, Any]] = [{"kind": "travel", "start": row.start, "end": t1}]
+    if row.charge_minutes > 0:
+        segments.append({"kind": "charge", "start": t1, "end": t2})
+    segments.append({"kind": "travel", "start": t2, "end": row.end})
+    return segments
+
+
+def with_battery(
+    instance: Instance,
+    *,
+    B_max: int | None = None,
+    b0: int | None = None,
+    robot_id: str | None = None,
+) -> Instance:
+    """Trả về bản sao Instance mới sau khi cập nhật ``B_max`` và/hoặc ``b0`` (đặc tả §12.2; §5.6).
+
+    - Nếu ``robot_id is None``: áp dụng cho mọi robot; ngược lại chỉ cập nhật robot có mã đó.
+    - Nếu truyền ``B_max`` mà không truyền ``b0``: đặt luôn ``b0 = B_max`` (theo quy ước §12.2
+      "b0 = B_max trừ khi ghi khác").
+    - Kiểm tra lại toàn bộ quy tắc loader (``InstanceError`` nếu không hợp lệ).
+    """
+    if not instance.energy_enabled:
+        raise InstanceError(
+            "Instance chưa bật chế độ pin; không thể chỉnh sửa B_max hoặc b0 của robot."
+        )
+    if robot_id is not None and not any(r.id == robot_id for r in instance.robots):
+        raise InstanceError(f"Không tìm thấy robot '{robot_id}'.")
+
+    new_robots = []
+    for r in instance.robots:
+        if robot_id is None or r.id == robot_id:
+            if B_max is not None and b0 is None:
+                new_b_max: int | None = B_max
+                new_b0: int | None = B_max
+            else:
+                new_b_max = r.B_max if B_max is None else B_max
+                new_b0 = r.b0 if b0 is None else b0
+            new_robots.append(replace(r, B_max=new_b_max, b0=new_b0))
+        else:
+            new_robots.append(r)
+
+    return _revalidate(replace(instance, robots=tuple(new_robots)))
+
+
+def with_station_active(instance: Instance, station_id: str, active: bool) -> Instance:
+    """Trả về bản sao Instance mới với trạng thái bật/tắt mới của trạm ``station_id`` (§5.6)."""
+    if instance.energy is None:
+        raise InstanceError("Instance chưa có cấu hình pin ('energy') nên không có trạm sạc.")
+    if not any(s.id == station_id for s in instance.energy.stations):
+        raise InstanceError(f"Không tìm thấy trạm sạc '{station_id}'.")
+    if not isinstance(active, bool):
+        raise InstanceError(
+            f"Trạng thái 'active' của trạm sạc '{station_id}' phải là kiểu bool, "
+            f"nhận được {active!r}."
+        )
+
+    new_stations = tuple(
+        replace(s, active=active) if s.id == station_id else s for s in instance.energy.stations
+    )
+    return _revalidate(replace(instance, energy=replace(instance.energy, stations=new_stations)))
+
+
+def with_station_cell(instance: Instance, station_id: str, cell: Cell) -> Instance:
+    """Trả về bản sao Instance mới với tọa độ ô mới của trạm sạc ``station_id`` (§5.6)."""
+    if instance.energy is None:
+        raise InstanceError("Instance chưa có cấu hình pin ('energy') nên không có trạm sạc.")
+    if not any(s.id == station_id for s in instance.energy.stations):
+        raise InstanceError(f"Không tìm thấy trạm sạc '{station_id}'.")
+    if (
+        not isinstance(cell, (tuple, list))
+        or len(cell) != 2
+        or not (_is_int(cell[0]) and _is_int(cell[1]))
+    ):
+        raise InstanceError(
+            f"Tọa độ trạm sạc '{station_id}' phải là cặp hai số nguyên (row, col), "
+            f"nhận được {cell!r}."
+        )
+
+    new_cell: Cell = (cell[0], cell[1])
+    new_stations = tuple(
+        replace(s, cell=new_cell) if s.id == station_id else s for s in instance.energy.stations
+    )
+    return _revalidate(replace(instance, energy=replace(instance.energy, stations=new_stations)))
+
+
+def with_refill(instance: Instance, on: bool) -> Instance:
+    """Trả về bản sao Instance mới với cờ ``refill`` (pin đầy lại mỗi slot) mới (§5.6)."""
+    if instance.energy is None:
+        raise InstanceError("Instance chưa có cấu hình pin ('energy') nên không thể chỉnh refill.")
+    if not isinstance(on, bool):
+        raise InstanceError(f"Cờ 'refill' phải là kiểu bool, nhận được {on!r}.")
+
+    return _revalidate(replace(instance, energy=replace(instance.energy, refill=on)))
+
+
+def with_charge_params(
+    instance: Instance,
+    *,
+    rho: int | None = None,
+    mu: int | None = None,
+) -> Instance:
+    """Trả về bản sao Instance mới với tốc độ sạc ``rho`` và/hoặc pin dự trữ ``mu`` mới (§5.6)."""
+    if instance.energy is None:
+        raise InstanceError("Instance chưa có cấu hình pin ('energy') nên không thể chỉnh rho/mu.")
+
+    new_rho = instance.energy.rho if rho is None else rho
+    new_mu = instance.energy.mu if mu is None else mu
+    return _revalidate(replace(instance, energy=replace(instance.energy, rho=new_rho, mu=new_mu)))

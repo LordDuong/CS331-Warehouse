@@ -420,6 +420,17 @@ def activity_segments(instance, legs, row) -> list[dict]     # travel / charge p
   `chain_battery` with `no_stations = (no active station)`. Any timeout in 3–4 → `inconclusive`.
   The diagnosis never calls `search_energy`.
 
+As built in MS09:
+- Step 4 is skipped when no station is active (C4 is empty, so `drop_station=True` gives the same
+  CSP); the result is the same.
+- `time_limit_s` applies to each solve, so an infeasible `plan_energy` may solve up to three times
+  (main CSP, step 3, step 4).
+- `stats` = Base keys + `n_x_vars` (tasks) + `n_y_vars` (robots × slots).
+- `mode_table` rows: `direct` has `E1 = None`; a mode with an unreachable leg has `tau`, `E1`, `E2`
+  `None` and `fits_slots = []`.
+- Charging minutes are the maximal `Δ` of `battery.transition` (Property 2), so a timetable may charge
+  more than strictly needed.
+
 ### 5.7 `demo`
 
 ```python
@@ -432,10 +443,12 @@ class DemoStep:
     expect_code: str | None = None  # Diagnosis.code
     expect_tasks: tuple[str, ...] = ()
     note: str = ""                  # Vietnamese explanation (spec §12.2)
+    expect_no_stations: bool = False  # Diagnosis.no_stations (added in MS09)
 def base_default() -> Instance      # data/assignment_instance.json
 def energy_default() -> Instance    # data/assignment_energy.json
 BASE_STEPS: tuple[DemoStep, ...]    # MS03
 ENERGY_STEPS: tuple[DemoStep, ...]  # MS09
+ENERGY_CHECKPOINTS: tuple[DemoStep, ...]  # MS09: no-station-27/28, station-x1/x2/x3 (tests, Exp 3+)
 ```
 
 ### 5.8 `generator` (M7)

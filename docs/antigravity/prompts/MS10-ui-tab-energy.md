@@ -60,7 +60,8 @@ list goal is never reached (MS01 write-up §8).
    depot, charging takes slot time).
 2. **Kịch bản demo**: buttons for `ENERGY_STEPS` (`key=f"energy_step_{step.id}"`) and
    "Khôi phục mặc định" (`key="energy_reset"`); show the step note and expected vs actual (✓/✗),
-   including the diagnosis step and tasks.
+   including the diagnosis step, tasks and `no_stations` (`DemoStep.expect_no_stations`, added in
+   MS09).
 3. **Thông số pin** (expander): B_max for all robots (number input; sets b0 too), b0 per robot,
    ρ, μ, one checkbox per station (active), refill checkbox. Invalid edits ⇒ `st.error`, keep the
    previous instance.
@@ -70,7 +71,9 @@ list goal is never reached (MS01 write-up §8).
 5. **Bản đồ**: map with routes of the plan, stations, toggle "Lớp energy map" (energy to the nearest
    active station per cell).
 6. **Bảng chặng**: leg table (time and energy) between depot, tasks and stations; mode table
-   (`mode_table`).
+   (`mode_table`). Show `None` as "—": `direct` rows have `E1 = None`, and a mode with an
+   unreachable leg has `tau`, `E1`, `E2` = `None` and `fits_slots = []` (ARCHITECTURE §5.6, as built
+   in MS09).
 7. **Tìm đường có pin** (form, `key="energy_path_form"`): start and goal (select among depot / tasks /
    stations, or custom row/col), robot (for B_max), battery at start (default 5), algorithm (all five),
    two pruning checkboxes. Show outcome in Vietnamese (`no_charge` "Tới được, không cần sạc",

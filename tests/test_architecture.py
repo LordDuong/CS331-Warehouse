@@ -163,3 +163,37 @@ def test_brute_force_oracle_is_independent() -> None:
                 violations.append(f"tests/brute_force.py: cấm import '{mod}'")
 
     assert not violations, "\n".join(violations)
+
+
+def test_schedule_validator_is_independent() -> None:
+    """tests/schedule_validator.py cấm import battery, scheduling_energy, planner (MS09 §4.5)."""
+    validator_path = REPO_ROOT / "tests" / "schedule_validator.py"
+    assert validator_path.exists(), "Không tìm thấy file tests/schedule_validator.py."
+
+    allowed_warehouse_mods = frozenset({"models", "grid", "instance_io"})
+    forbidden = frozenset({"battery", "scheduling_energy", "planner"})
+    violations: list[str] = []
+
+    for level, module, names in _extract_imports(validator_path):
+        if module is not None:
+            parts = module.split(".")
+            for mod in forbidden:
+                if mod in parts:
+                    violations.append(f"tests/schedule_validator.py: cấm import '{module}'")
+            if parts[0] == "warehouse":
+                if len(parts) > 1 and parts[1] not in allowed_warehouse_mods:
+                    violations.append(
+                        f"tests/schedule_validator.py: chỉ được import "
+                        f"{sorted(allowed_warehouse_mods)} từ warehouse, nhận '{module}'"
+                    )
+                elif len(parts) == 1:
+                    for name in names:
+                        if name not in allowed_warehouse_mods:
+                            violations.append(
+                                f"tests/schedule_validator.py: cấm import 'warehouse.{name}'"
+                            )
+        for mod in forbidden:
+            if mod in names and (level > 0 or module in {"warehouse", None}):
+                violations.append(f"tests/schedule_validator.py: cấm import '{mod}'")
+
+    assert not violations, "\n".join(violations)
