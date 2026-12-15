@@ -14,7 +14,7 @@
 | MS03 | CSP Base, plan_base, demo 4 bước | ✅ đã duyệt | [MS03-base-scheduling-planner.md](milestones/MS03-base-scheduling-planner.md) | `ms03` |
 | MS04 | UI tab 1 | ✅ đã duyệt | [MS04-ui-tab-base.md](milestones/MS04-ui-tab-base.md) | `ms04` |
 | MS05 | Sinh instance, Exp 1, Exp 2 → đóng băng Base | ✅ đã duyệt | [MS05-generator-exp1-exp2.md](milestones/MS05-generator-exp1-exp2.md) | `ms05`, `base-freeze` |
-| MS06 | Energy map, mô hình pin | ⏳ chưa làm | — | — |
+| MS06 | Energy map, mô hình pin | ✅ đã duyệt | [MS06-energy-battery-model.md](milestones/MS06-energy-battery-model.md) | `ms06` |
 | MS07 | Tìm đường trên (ô, pin) | ⏳ chưa làm | — | — |
 | MS08 | CSP có pin, duyệt vét cạn | ⏳ chưa làm | — | — |
 | MS09 | plan_energy, chẩn đoán, validator | ⏳ chưa làm | — | — |
@@ -69,6 +69,8 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `experiments/common.py` | khung thí nghiệm: 12 cột CSV chung, thư mục kết quả, ghi CSV/PNG, `--quick`/`--seed`, kiểu vẽ | `COMMON_COLUMNS`, `REPO_ROOT`, `results_dir`, `ordered`, `write_csv`, `save_fig`, `parse_args`, `new_figure`, `style_axes`, `PALETTE`, `STATUS_COLORS` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 | `experiments/exp1_search.py` | Exp 1: 5 thuật toán tìm đường, 630 bản đồ | `NAME`, `run`, `summarize`, `plot`, `main`, `ucs_astar_mismatches`, `unreachable_detection_rate` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 | `experiments/exp2_csp.py` | Exp 2: 3 phương pháp CSP, 480 instance, mức `low`/`high` | `NAME`, `run`, `summarize`, `plot`, `main`, `status_disagreements`, `LEVEL_PARAMS` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
+| `warehouse/energy.py` | energy map: năng lượng nhỏ nhất từ mọi ô tới đích (`e_g`) hoặc trạm gần nhất (`e_K`), Dijkstra ngược nhiều nguồn | `reverse_dijkstra`, `energy_to_goal`, `energy_to_stations`, `energy_map_matrix` | [MS06](milestones/MS06-energy-battery-model.md) |
+| `warehouse/battery.py` | mô hình pin một slot: chi phí 5 loại hoạt động, hàm chuyển pin `F_a`, cận trên, hoạt động ứng viên | `ActivityCost`, `Transition`, `activity_cost`, `transition`, `is_feasible`, `one_slot_upper_bound`, `start_upper_bound`, `task_activities`, `charge_activities` | [MS06](milestones/MS06-energy-battery-model.md) |
 | `results/` | CSV và PNG bản đầy đủ của Exp 1, Exp 2 (`results/quick/` không đưa vào git) | — | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 | `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` (MS00), `demo_grid` (MS01), `base_legs` (MS03) | — | [MS00](milestones/MS00-bootstrap-models-io.md), [MS01](milestones/MS01-grid-search-legs.md), [MS03](milestones/MS03-base-scheduling-planner.md) |
@@ -77,6 +79,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `tests/test_csp.py` | 47 test: số đếm tính tay, n-queens, tô màu, hết giờ, phạm vi ràng buộc toàn cục | — | [MS02](milestones/MS02-csp-solver.md) |
 | `tests/base_checks.py`, `test_scheduling_base.py`, `test_planner_base.py`, `test_demo_base.py` | bộ kiểm lịch Base độc lập + 42 test: CSP Base, `plan_base`, chẩn đoán, hàm sửa, 5 bước demo | `assert_valid_base_plan` | [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `tests/test_draw.py`, `test_ui_smoke.py` | 9 test: hàm vẽ (backend Agg) và chạy app bằng `AppTest`; MS05 sửa phép đếm bảng của tab 1 | — | [MS04](milestones/MS04-ui-tab-base.md) |
+| `tests/test_energy_map.py`, `test_battery.py` | 17 test: energy map so với UCS, số demo của hàm chuyển pin, instance hồi quy v1, ba tính chất; `conftest.py` thêm `energy_legs`, `v1_regression_instance` | — | [MS06](milestones/MS06-energy-battery-model.md) |
 | `tests/test_generator.py`, `test_experiments.py` | 16 test: bộ sinh (tất định, hợp lệ, quy tắc slot), Exp 1, Exp 2 bản nhanh (cột, tất định, 0 lệch), dòng lệnh, nút trong app | — | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 
 ## 5. Lệnh thường dùng
@@ -132,3 +135,6 @@ Từ MS11 có thêm `uv run python -m experiments.run_all --quick` để chạy 
   - Prompt MS10 ghi thêm: sửa test đếm bảng của tab 1 khi tab 2 có bảng. Prompt MS11 ghi thêm:
     `energy_instance` dùng cùng quy tắc slot; Exp 2+ chọn số slot theo `ceil(n_tasks / n_robots) + 1`
     và tổng hợp thêm các cột như Exp 2.
+- 15/12/2026 — Duyệt MS06, không cần vòng sửa. Kiến trúc sư so energy map với Dijkstra đi xuôi trên 120
+  lưới ngẫu nhiên, và so hàm chuyển pin với bản thử mọi số phút sạc trên 2,48 triệu trường hợp; không
+  lệch. Bổ sung `charge_activities` vào ARCHITECTURE §5.10.

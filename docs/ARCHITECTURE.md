@@ -486,6 +486,7 @@ def is_feasible(activity, cost, b, L, B, rho, mu) -> bool
 def one_slot_upper_bound(b, L, B, rho) -> int              # min(B, b + ρ·L)       (Property 3)
 def start_upper_bound(b0, B, rho, T_j, refill) -> int      # b̄_j(r) = min(B, b0 + ρ·T_j), or B if refill
 def task_activities(instance, task_id) -> list[Activity]   # direct + pre/post per ACTIVE station
+def charge_activities(instance) -> list[Activity]          # charge(k) per ACTIVE station (MS06)
 ```
 
 Formulas are exactly spec §8.1–§8.2 (Δ uses integer ceiling `(B - b1 + ρ - 1) // ρ`).

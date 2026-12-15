@@ -49,8 +49,9 @@ def task_domains(instance, legs, *, battery_filter, modes=("direct", "pre", "pos
   `battery.task_activities` order filtered by `modes` (`"direct"` is always included):
   U1 eligible/available/window; U2 `cost.tau ≤ L_j` (`activity_cost` not `None`);
   U3 `transition(...)` feasible at `b = start_upper_bound(b0, B_max, rho, T_j, refill)`.
-- Y domain: `[None]` followed by station ids `k` (active, instance order) such that the robot is
-  available in slot j and `charge(k)` passes U2 and U3 at b̄_j(r) (U4).
+- Y domain: `[None]` followed by station ids `k` (active, instance order — the order of
+  `battery.charge_activities`) such that the robot is available in slot j and `charge(k)` passes U2
+  and U3 at b̄_j(r) (U4).
 - Binary constraints (only between variable pairs whose domains can actually conflict):
   - C1 (X–X): not the same `(robot, slot)`;
   - C2 (X–X): for `u ∈ t.after`, `slot(u) < slot(t)`;
