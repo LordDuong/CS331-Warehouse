@@ -92,3 +92,9 @@ def v1_regression_instance() -> Instance:
             },
         }
     )
+
+
+@pytest.fixture
+def v1_regression_legs(v1_regression_instance: Instance) -> LegTable:
+    """Bảng chặng UCS cho instance hồi quy lỗi v1 (ARCHITECTURE §11)."""
+    return build_leg_table(v1_regression_instance, "ucs")

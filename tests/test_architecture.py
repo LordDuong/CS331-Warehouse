@@ -142,3 +142,24 @@ def test_warehouse_does_not_import_upper_layers() -> None:
                 violations.append(f"{rel}: tầng warehouse không được import '{module}'")
 
     assert not violations, "\n".join(violations)
+
+
+def test_brute_force_oracle_is_independent() -> None:
+    """tests/brute_force.py cấm import battery, scheduling_energy hoặc planner (MS08 §4.3)."""
+    bf_path = REPO_ROOT / "tests" / "brute_force.py"
+    assert bf_path.exists(), "Không tìm thấy file tests/brute_force.py."
+
+    forbidden = frozenset({"battery", "scheduling_energy", "planner"})
+    violations: list[str] = []
+
+    for level, module, names in _extract_imports(bf_path):
+        if module is not None:
+            parts = module.split(".")
+            for mod in forbidden:
+                if mod in parts:
+                    violations.append(f"tests/brute_force.py: cấm import '{module}'")
+        for mod in forbidden:
+            if mod in names and (level > 0 or module in {"warehouse", None}):
+                violations.append(f"tests/brute_force.py: cấm import '{mod}'")
+
+    assert not violations, "\n".join(violations)

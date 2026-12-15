@@ -323,3 +323,143 @@ def base_instance(
         "tasks": tasks_data,
     }
     return instance_io.from_dict(data)
+
+
+def small_energy_instance(seed: int) -> Instance:
+    """Sinh một ``Instance`` Base + pin cỡ nhỏ hợp lệ theo seed để kiểm chứng vét cạn (§5.8).
+
+    Cấu hình tất định từ ``random.Random(seed)``:
+    - Lưới 6×6 (``density=0.15``, ``slow_ratio=0.1``); depot, ô lấy hàng và trạm sạc là các ô
+      thường phân biệt thuộc thành phần liên thông lớn nhất.
+    - 2 robot, 2–3 slot, 2–3 task, 1–2 trạm sạc đang bật; ``rho ∈ {1, 2}``, ``mu ∈ {0, 0, 1}``,
+      ``refill=False``.
+    - Hiệu chỉnh từ bảng chặng UCS: ``L_j ∈ [min_rt, max_rt + 6]``,
+      ``B_max ∈ [max(1, max_rt // 2), sum_rt + 4]``, ``b0 ∈ [mu, B_max]``; cửa sổ, thứ tự
+      phi chu trình và tập robot đủ điều kiện đều sinh với xác suất 0.2.
+    """
+    rng = random.Random(seed)
+    n_robots = 2
+    n_slots = rng.randint(2, 3)
+    n_tasks = rng.randint(2, 3)
+    n_stations = rng.randint(1, 2)
+    rho = rng.choice((1, 2))
+    mu = rng.choice((0, 0, 1))
+
+    needed_normal = 1 + n_tasks + n_stations
+    grid_rows: tuple[str, ...] | None = None
+    normal_cells: list[Cell] = []
+    for _ in range(_MAX_GENERATION_ATTEMPTS):
+        candidate_grid = random_grid(rng, 6, 6, 0.15, 0.1)
+        comp = largest_component(candidate_grid)
+        candidate_normals = [c for c in comp if candidate_grid[c[0]][c[1]] == "."]
+        if len(candidate_normals) >= needed_normal:
+            grid_rows = candidate_grid
+            normal_cells = candidate_normals
+            break
+
+    if grid_rows is None:
+        raise ValueError(
+            f"Không thể sinh lưới 6×6 có ít nhất {needed_normal} ô thường liên thông sau "
+            f"{_MAX_GENERATION_ATTEMPTS} lần thử (seed={seed})."
+        )
+
+    chosen = rng.sample(normal_cells, needed_normal)
+    depot = chosen[0]
+    pickups = chosen[1 : 1 + n_tasks]
+    station_cells = chosen[1 + n_tasks :]
+
+    robot_ids = [f"R{idx}" for idx in range(1, n_robots + 1)]
+    task_ids = [f"T{idx}" for idx in range(1, n_tasks + 1)]
+    station_ids = [f"K{idx}" for idx in range(1, n_stations + 1)]
+
+    # Dựng instance tạm để tính bảng chặng UCS cho toàn bộ task và trạm, rồi hiệu chỉnh L_j, B_max.
+    prelim_data = {
+        "name": f"small-energy-s{seed}",
+        "grid": list(grid_rows),
+        "depot": [depot[0], depot[1]],
+        "slots": [1] * n_slots,
+        "robots": [{"id": rid} for rid in robot_ids],
+        "tasks": [
+            {"id": tid, "pickup": [cell[0], cell[1]]}
+            for tid, cell in zip(task_ids, pickups, strict=True)
+        ],
+    }
+    prelim_inst = instance_io.from_dict(prelim_data)
+    legs = build_leg_table(prelim_inst, "ucs")
+
+    round_trips: list[int] = []
+    for tid in task_ids:
+        out_leg = legs[("depot", tid)]
+        back_leg = legs[(tid, "depot")]
+        if out_leg.time is None or back_leg.time is None:
+            raise ValueError(f"Task '{tid}' không liên thông với depot trong thành phần lớn nhất.")
+        round_trips.append(out_leg.time + back_leg.time)
+
+    min_rt = min(round_trips)
+    max_rt = max(round_trips)
+    sum_rt = sum(round_trips)
+
+    slots = [rng.randint(min_rt, max_rt + 6) for _ in range(n_slots)]
+    b_max_lo = max(1, max_rt // 2)
+    b_max_hi = sum_rt + 4
+
+    robots_data: list[dict[str, object]] = []
+    for rid in robot_ids:
+        available = [slot for slot in range(1, n_slots + 1) if rng.random() >= 0.1]
+        if not available:
+            available = [rng.randint(1, n_slots)]
+        b_max = rng.randint(b_max_lo, b_max_hi)
+        b0 = rng.randint(mu, b_max)
+        robots_data.append(
+            {
+                "id": rid,
+                "available": available,
+                "B_max": b_max,
+                "b0": b0,
+            }
+        )
+
+    tasks_data: list[dict[str, object]] = []
+    for k, (tid, pickup) in enumerate(zip(task_ids, pickups, strict=True)):
+        if rng.random() < 0.2:
+            a = rng.randint(1, n_slots)
+            b = rng.randint(1, n_slots)
+            window = [min(a, b), max(a, b)]
+        else:
+            window = [1, n_slots]
+
+        after = [task_ids[i] for i in range(k) if rng.random() < 0.2]
+
+        eligible = [rng.choice(robot_ids)] if rng.random() < 0.2 else list(robot_ids)
+
+        tasks_data.append(
+            {
+                "id": tid,
+                "pickup": [pickup[0], pickup[1]],
+                "eligible": eligible,
+                "window": window,
+                "after": after,
+            }
+        )
+
+    stations_data = [
+        {"id": sid, "cell": [cell[0], cell[1]], "active": True}
+        for sid, cell in zip(station_ids, station_cells, strict=True)
+    ]
+
+    data = {
+        "name": f"small-energy-s{seed}",
+        "grid": list(grid_rows),
+        "depot": [depot[0], depot[1]],
+        "slots": slots,
+        "robots": robots_data,
+        "tasks": tasks_data,
+        "energy": {
+            "enabled": True,
+            "rho": rho,
+            "mu": mu,
+            "refill": False,
+            "stations": stations_data,
+        },
+    }
+    return instance_io.from_dict(data)
