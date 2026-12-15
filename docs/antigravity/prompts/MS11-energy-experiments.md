@@ -138,6 +138,10 @@ the key summary numbers and runtime.
 
 ### 4.7 UI
 
+Before adding the tab-2 view, cache the CSV reads in `ui/experiments_view.py` (for example
+`st.cache_data` keyed by file path and modification time). They take about 0.7 s on every app
+rerun today, and `AppTest` reruns the whole app, so the fast suite reached about 59 s after MS10.
+
 `render_energy_experiments()` mirrors the Base view (tables + PNGs from `results/`, button
 "Chạy bản nhanh" with `key="exp_energy_quick"` writing to `results/quick/`); tab 2 shows it in the
 "Thí nghiệm (Exp 1+ … 4+)" expander.
@@ -163,6 +167,10 @@ if exceeded, propose reductions to the architect before finalising.
 - the Base part of `energy_instance(seed, …)` equals `base_instance(seed, …)`;
 - stations sit on distinct free normal cells;
 - every task's UCS round trip ≤ every slot length.
+
+Suite budget: `uv run pytest` must stay under about 60 s (AGENTS.md §5). Report the time before
+and after this milestone. Mark a new test `@pytest.mark.slow` only if it is not on the list
+above, and say so in the hand-off.
 
 ## 6. Out of scope
 

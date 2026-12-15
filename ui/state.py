@@ -8,8 +8,9 @@ from dataclasses import dataclass
 import streamlit as st
 
 from warehouse import instance_io
-from warehouse.models import Instance, Plan
-from warehouse.planner import plan_base
+from warehouse.models import Cell, EnergySearchResult, Instance, Plan
+from warehouse.planner import plan_base, plan_energy
+from warehouse.search_energy import energy_search
 
 ALGO_LABELS: dict[str, str] = {
     "bfs": "BFS",
@@ -26,6 +27,8 @@ METHOD_LABELS: dict[str, str] = {
 }
 
 NON_OPTIMAL_ALGOS: frozenset[str] = frozenset({"bfs", "dfs", "greedy"})
+OPTIMAL_ALGOS: frozenset[str] = frozenset({"ucs", "astar"})
+ENERGY_INSTANCE_KEY: str = "energy_instance"
 
 
 @dataclass(frozen=True)
@@ -109,3 +112,57 @@ def cached_plan_base(
     """Chạy và lưu cache kết quả ``plan_base`` theo chuỗi JSON chuẩn hóa (ARCHITECTURE §9)."""
     instance = instance_io.loads(instance_json)
     return plan_base(instance, algo=algo, method=method, time_limit_s=time_limit_s)
+
+
+def resolve_energy_algo(algo: str) -> tuple[str, bool]:
+    """Chuẩn hóa thuật toán bảng chặng cho Tab 2 Base + pin (đặc tả §14.3, C12).
+
+    Trả về ``(algo_hiệu_lực, đã_chuyển_về_astar)``: chỉ giữ ``ucs`` hoặc ``astar``; mọi thuật
+    toán không tối ưu (``bfs``, ``dfs``, ``greedy``) được chuyển sang ``astar``.
+    """
+    if algo in OPTIMAL_ALGOS:
+        return algo, False
+    return "astar", True
+
+
+@st.cache_data(show_spinner=False)
+def cached_plan_energy(
+    instance_json: str,
+    algo: str,
+    method: str,
+    time_limit_s: float,
+) -> Plan:
+    """Chạy và lưu cache kết quả ``plan_energy`` theo chuỗi JSON chuẩn hóa (ARCHITECTURE §9)."""
+    instance = instance_io.loads(instance_json)
+    return plan_energy(instance, algo=algo, method=method, time_limit_s=time_limit_s)
+
+
+@st.cache_data(show_spinner=False)
+def cached_energy_search(
+    instance_json: str,
+    start: Cell,
+    b_start: int,
+    goal: Cell,
+    algo: str,
+    prune_energy_map: bool,
+    prune_dominance: bool,
+    b_max: int | None,
+) -> EnergySearchResult:
+    """Chạy và lưu cache kết quả ``energy_search`` theo chuỗi JSON chuẩn hóa (đặc tả §7, §9).
+
+    Luôn chuyển ``start`` và ``goal`` về tuple ``(row, col)`` trước khi gọi ``energy_search``
+    để tránh lỗi so sánh hoặc khóa từ điển khi tọa độ lấy từ widget ở dạng list.
+    """
+    instance = instance_io.loads(instance_json)
+    start_cell: Cell = (int(start[0]), int(start[1]))
+    goal_cell: Cell = (int(goal[0]), int(goal[1]))
+    return energy_search(
+        instance,
+        start_cell,
+        int(b_start),
+        goal_cell,
+        algo,
+        prune_energy_map=bool(prune_energy_map),
+        prune_dominance=bool(prune_dominance),
+        b_max=None if b_max is None else int(b_max),
+    )

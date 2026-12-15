@@ -1,9 +1,10 @@
-"""Kiểm thử smoke và tương tác giao diện Streamlit bằng ``AppTest`` (MS04 §5)."""
+"""Kiểm thử smoke và tương tác giao diện Streamlit bằng ``AppTest`` (MS04 & MS10 §5)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import pandas as pd
 from streamlit.testing.v1 import AppTest
 
 APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -17,8 +18,20 @@ def _all_messages(at: AppTest) -> str:
     return "\n".join(parts)
 
 
-def test_app_loads_with_demo_solved_tables_and_tab2_placeholder() -> None:
-    """Ứng dụng khởi chạy không lỗi, hiển thị bảng đi-về, thời gian biểu và Tab 2 giữ chỗ."""
+def _find_dataframe_by_columns(at: AppTest, expected_columns: list[str]) -> pd.DataFrame:
+    """Tìm bảng ``st.dataframe`` đầu tiên có danh sách cột khớp chính xác ``expected_columns``."""
+    for elem in at.dataframe:
+        df = elem.value
+        if list(df.columns) == expected_columns:
+            return df
+    found = [list(elem.value.columns) for elem in at.dataframe]
+    raise AssertionError(
+        f"Không tìm thấy bảng có cột {expected_columns}; các bảng hiện có: {found}"
+    )
+
+
+def test_app_loads_with_both_tabs_solved_and_tables() -> None:
+    """Ứng dụng khởi chạy không lỗi, hiển thị đủ các bảng Tab 1 Base và Tab 2 Base + pin."""
     at = AppTest.from_file(APP_PATH, default_timeout=60).run()
 
     assert not at.exception
@@ -29,31 +42,55 @@ def test_app_loads_with_demo_solved_tables_and_tab2_placeholder() -> None:
 
     text = _all_messages(at)
     assert "Khả thi" in text
-    assert "Tab Base + pin sẽ có ở milestone MS10." in text
+    assert "Tab Base + pin sẽ có ở milestone MS10." not in text
+    assert "Base + pin" in text
+    assert "Có ở MS11" in text
 
-    # Kiểm tra 2 bảng lõi đầu tiên (bảng đi-về và thời gian biểu Robot × Slot);
-    # nếu đã có CSV kết quả Exp 1/Exp 2 trong results/, expander thí nghiệm thêm tối đa 2 bảng.
-    results_root = Path(__file__).resolve().parent.parent / "results"
-    exp_tables = sum(
-        (results_root / name).exists()
-        for name in ("exp1_search_summary.csv", "exp2_csp_summary.csv")
-    )
-    assert len(at.dataframe) == 2 + exp_tables
-    df_rt = at.dataframe[0].value
-    assert list(df_rt.columns) == ["Task", "Đi", "Về", "Đi-về", "Slot khả thi"]
+    # Tab 1: tìm bảng đi-về và thời gian biểu Robot × Slot theo danh sách cột (MS10 §5)
+    df_rt = _find_dataframe_by_columns(at, ["Task", "Đi", "Về", "Đi-về", "Slot khả thi"])
     assert list(df_rt["Task"]) == ["A", "B", "C", "D"]
     assert list(df_rt["Đi-về"]) == ["16 phút", "12 phút", "8 phút", "16 phút"]
     assert list(df_rt["Slot khả thi"]) == ["1", "2, 3", "1, 2, 3", "1"]
 
-    df_tt = at.dataframe[1].value
-    assert list(df_tt.columns) == [
-        "Robot",
-        "Slot 1 (16 phút)",
-        "Slot 2 (12 phút)",
-        "Slot 3 (16 phút)",
-    ]
+    df_tt = _find_dataframe_by_columns(
+        at,
+        [
+            "Robot",
+            "Slot 1 (16 phút)",
+            "Slot 2 (12 phút)",
+            "Slot 3 (16 phút)",
+        ],
+    )
     assert list(df_tt["Robot"]) == ["R1", "R2"]
     assert list(df_tt["Slot 3 (16 phút)"]) == ["Idle", "Idle"]
+
+    # Tab 2: kiểm tra thời gian biểu Base + pin (bước 2 mặc định) và bảng chế độ mode_table
+    df_energy_tt = _find_dataframe_by_columns(
+        at,
+        [
+            "Slot",
+            "Robot",
+            "Hoạt động",
+            "Task",
+            "Chế độ",
+            "Trạm",
+            "Bắt đầu (phút)",
+            "Kết thúc (phút)",
+            "Sạc (phút)",
+            "Pin (đầu → cuối)",
+        ],
+    )
+    assert len(df_energy_tt) == 6
+    assert "Chỉ sạc" in list(df_energy_tt["Hoạt động"])
+    assert "K" in list(df_energy_tt["Trạm"])
+
+    df_modes = _find_dataframe_by_columns(
+        at,
+        ["Task", "Chế độ", "Trạm", "τ (phút)", "E1 (pin)", "E2 (pin)", "Slot vừa τ"],
+    )
+    direct_rows = df_modes[df_modes["Chế độ"] == "direct"]
+    assert len(direct_rows) == 4
+    assert all(val == "—" for val in direct_rows["E1 (pin)"])
 
 
 def test_demo_steps_1_through_3_and_reset() -> None:
@@ -154,3 +191,126 @@ def test_sidebar_warnings_and_manual_edits_preserve_validity() -> None:
     assert not at.exception
     assert any("depot" in err.value.lower() for err in at.error)
     assert any("Khả thi" in msg.value for msg in at.success)
+
+
+def test_tab2_energy_demo_steps_and_reset() -> None:
+    """Kiểm tra đủ 7 tình huống kịch bản Tab 2 (energy-1 .. energy-6b) và nút khôi phục."""
+    at = AppTest.from_file(APP_PATH, default_timeout=60).run()
+    assert not at.exception
+
+    # Bước 3: B_max = 15 -> Vô nghiệm, chẩn đoán bước 2 liệt kê cả A và D
+    at.button(key="energy_step_energy-3").click().run()
+    assert not at.exception
+    assert at.number_input(key="energy_b_max_all").value == 15
+    error_text = "\n".join(err.value for err in at.error)
+    assert "Vô nghiệm" in error_text
+    assert "A" in error_text
+    assert "D" in error_text
+    assert "Bước 2" in error_text
+    assert any("✓" in info.value for info in at.info)
+
+    # Bước 4: tắt trạm K -> Vô nghiệm, chẩn đoán bước 5 kèm no_stations
+    at.button(key="energy_step_energy-4").click().run()
+    assert not at.exception
+    assert at.checkbox(key="energy_station_K").value is False
+    error_text = "\n".join(err.value for err in at.error)
+    info_text = "\n".join(info.value for info in at.info)
+    assert "Vô nghiệm" in error_text
+    assert "Bước 5" in error_text
+    assert "không có trạm sạc" in info_text.lower()
+    assert "✓" in info_text
+
+    # Bước 6a: b0(R2) = 22, chỉ K -> Vô nghiệm, chẩn đoán bước 4 (thiếu trạm)
+    at.button(key="energy_step_energy-6a").click().run()
+    assert not at.exception
+    assert at.number_input(key="energy_b0_R2").value == 22
+    error_text = "\n".join(err.value for err in at.error)
+    assert "Vô nghiệm" in error_text
+    assert "Bước 4" in error_text
+    assert any("✓" in info.value for info in at.info)
+
+    # Bước 6b: bật thêm L -> Khả thi
+    at.button(key="energy_step_energy-6b").click().run()
+    assert not at.exception
+    assert at.checkbox(key="energy_station_L").value is True
+    assert not at.error
+    assert any("Khả thi" in msg.value for msg in at.success)
+    assert any("✓" in info.value for info in at.info)
+
+    # Các bước khả thi còn lại: 1, 2, 5
+    for step_key in ("energy_step_energy-1", "energy_step_energy-2", "energy_step_energy-5"):
+        at.button(key=step_key).click().run()
+        assert not at.exception
+        assert not at.error
+        assert any("Khả thi" in msg.value for msg in at.success)
+        assert any("✓" in info.value for info in at.info)
+
+    # Khôi phục mặc định
+    at.button(key="energy_reset").click().run()
+    assert not at.exception
+    assert at.number_input(key="energy_b_max_all").value == 26
+    assert at.checkbox(key="energy_station_K").value is True
+    assert at.checkbox(key="energy_station_L").value is False
+    assert at.checkbox(key="energy_refill").value is False
+    assert not at.error
+
+
+def test_tab2_energy_path_form_defaults_and_no_station() -> None:
+    """Gửi form 'Tìm đường có pin' mặc định (depot -> A, pin 5, A*, K bật) ra 19 phút nhờ sạc."""
+    at = AppTest.from_file(APP_PATH, default_timeout=60).run()
+    assert not at.exception
+
+    # Gửi form mặc định
+    at.button(key="FormSubmitter:energy_path_form-Tìm đường có pin").click().run()
+    assert not at.exception
+
+    text = _all_messages(at)
+    metric_values = [m.value for m in at.metric]
+    assert "Tới được nhờ sạc" in text
+    assert "19" in text
+    assert any("19" in val for val in metric_values)
+    assert any("7" in val for val in metric_values)
+
+    # Tắt trạm K -> cùng truy vấn depot -> A với pin 5 trở thành 'Có đường nhưng không đủ pin'
+    at.checkbox(key="energy_station_K").uncheck().run()
+    assert not at.exception
+    assert "Có đường nhưng không đủ pin" in _all_messages(at)
+
+
+def test_tab2_battery_edits_energy_layer_and_c12_fallback() -> None:
+    """Kiểm tra chỉnh thông số pin hợp lệ/lỗi, bật lớp energy map và fallback C12."""
+    at = AppTest.from_file(APP_PATH, default_timeout=60).run()
+    assert not at.exception
+
+    # Bật/tắt lớp energy map không lỗi
+    at.checkbox(key="energy_show_energy_layer").check().run()
+    assert not at.exception
+    at.checkbox(key="energy_show_energy_layer").uncheck().run()
+    assert not at.exception
+
+    # Đổi B_max cho mọi robot -> cập nhật luôn b0 từng robot
+    at.number_input(key="energy_b_max_all").set_value(30).run()
+    assert not at.exception
+    assert at.number_input(key="energy_b0_R1").value == 30
+    assert at.number_input(key="energy_b0_R2").value == 30
+    assert not at.error
+
+    # Đặt b0 > B_max (không hợp lệ) -> hiện st.error và giữ nguyên instance trước đó
+    at.number_input(key="energy_b0_R1").set_value(99).run()
+    assert not at.exception
+    assert len(at.error) >= 1
+    assert at.number_input(key="energy_b0_R1").value == 30
+    assert any("Khả thi" in msg.value for msg in at.success)
+
+    # Đặt rho = 0 (không hợp lệ) -> hiện st.error và giữ nguyên rho = 1
+    at.number_input(key="energy_rho").set_value(0).run()
+    assert not at.exception
+    assert len(at.error) >= 1
+    assert at.number_input(key="energy_rho").value == 1
+
+    # Chọn BFS trên sidebar -> Tab 2 thông báo chuyển sang A* (C12) và vẫn giải không lỗi
+    at.selectbox(key="sidebar_algo").select("bfs").run()
+    assert not at.exception
+    info_text = "\n".join(info.value for info in at.info)
+    assert "C12" in info_text
+    assert "A*" in info_text

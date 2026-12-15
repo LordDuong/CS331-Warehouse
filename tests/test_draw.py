@@ -13,10 +13,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 
-from ui.draw import draw_gantt, draw_map
-from warehouse.demo import BASE_STEPS
+from ui.draw import draw_battery, draw_energy_path, draw_gantt, draw_map
+from warehouse.demo import BASE_STEPS, ENERGY_STEPS
+from warehouse.energy import energy_map_matrix
+from warehouse.grid import Grid
 from warehouse.models import Instance
-from warehouse.planner import plan_base
+from warehouse.planner import activity_segments, plan_base, plan_energy
+from warehouse.search_energy import energy_search
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -149,3 +152,244 @@ def test_draw_gantt_infeasible_and_timeout_without_crashing(base_instance: Insta
     finally:
         plt.close(fig_infeas)
         plt.close(fig_timeout)
+
+
+def test_draw_map_energy_layer_and_charge_points_step2_and_infeasible(
+    energy_instance: Instance,
+) -> None:
+    """``draw_map`` hỗ trợ ``energy_layer`` và ``charge_points`` cho bước 2 khả thi và vô nghiệm."""
+    plan = plan_energy(energy_instance)
+    assert plan.status == "solved"
+
+    grid = Grid.from_instance(energy_instance)
+    active_cells = [s.cell for s in energy_instance.active_stations()]
+    energy_layer = energy_map_matrix(grid, active_cells)
+
+    routes = {}
+    charge_points = []
+    task_rows = {
+        r.task_id: r for r in plan.timetable if r.activity == "task" and r.task_id is not None
+    }
+    for task in energy_instance.tasks:
+        row = task_rows[task.id]
+        routes[f"Task {task.id}"] = plan.routes[(row.robot, row.slot)].cells
+    for row in plan.timetable:
+        if row.activity == "charge":
+            rt = plan.routes[(row.robot, row.slot)]
+            routes[f"Sạc {row.station}"] = rt.cells
+            assert rt.charge_at is not None
+            charge_points.append(rt.cells[rt.charge_at])
+
+    fig_solved = draw_map(
+        energy_instance,
+        routes,
+        title="Bước 2 có lớp energy map",
+        energy_layer=energy_layer,
+        charge_points=charge_points,
+    )
+
+    step3 = next(s for s in ENERGY_STEPS if s.id == "energy-3")
+    step4 = next(s for s in ENERGY_STEPS if s.id == "energy-4")
+    inst_s3 = step3.apply(energy_instance)
+    inst_s4 = step4.apply(energy_instance)
+    layer_s4 = energy_map_matrix(Grid.from_instance(inst_s4), [])
+
+    fig_s3 = draw_map(inst_s3, None, energy_layer=energy_layer)
+    fig_s4 = draw_map(inst_s4, None, energy_layer=layer_s4)
+
+    try:
+        assert isinstance(fig_solved, Figure)
+        assert isinstance(fig_s3, Figure)
+        assert isinstance(fig_s4, Figure)
+        assert len(fig_solved.axes) == 2  # bản đồ + thanh màu colorbar
+        assert len(fig_s4.axes) == 1  # không có trạm bật -> không có thang màu hữu hạn
+
+        texts_solved = {t.get_text() for t in fig_solved.axes[0].texts}
+        assert "⚡" in texts_solved
+        assert "K" in texts_solved
+        assert any("L" in t for t in texts_solved)
+        assert "0" in texts_solved
+        assert "2" in texts_solved
+
+        texts_s4 = {t.get_text() for t in fig_s4.axes[0].texts}
+        assert "∞" in texts_s4
+
+        for fig in (fig_solved, fig_s3, fig_s4):
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png")
+            assert len(buf.getvalue()) > 0
+    finally:
+        plt.close(fig_solved)
+        plt.close(fig_s3)
+        plt.close(fig_s4)
+
+
+def test_draw_gantt_with_segments_step2_pre_post_and_infeasible(
+    energy_instance: Instance,
+    v1_regression_instance: Instance,
+) -> None:
+    """``draw_gantt(..., segments=...)`` vẽ đoạn sạc gạch chéo cho bước 2, pre/post và vô nghiệm."""
+    plan = plan_energy(energy_instance)
+    assert plan.status == "solved"
+    segments = {
+        (row.robot, row.slot): activity_segments(energy_instance, plan.legs, row)
+        for row in plan.timetable
+        if row.activity != "idle"
+    }
+
+    fig_step2 = draw_gantt(energy_instance, plan, segments=segments)
+
+    plan_v1 = plan_energy(v1_regression_instance)
+    assert plan_v1.status == "solved"
+    segs_v1 = {
+        (row.robot, row.slot): activity_segments(v1_regression_instance, plan_v1.legs, row)
+        for row in plan_v1.timetable
+        if row.activity != "idle"
+    }
+    fig_v1 = draw_gantt(v1_regression_instance, plan_v1, segments=segs_v1)
+
+    step3 = next(s for s in ENERGY_STEPS if s.id == "energy-3")
+    inst_infeas = step3.apply(energy_instance)
+    plan_infeas = plan_energy(inst_infeas)
+    assert plan_infeas.status == "infeasible"
+    fig_infeas = draw_gantt(inst_infeas, plan_infeas, segments={})
+
+    try:
+        assert isinstance(fig_step2, Figure)
+        ax2 = fig_step2.axes[0]
+        texts2 = {t.get_text() for t in ax2.texts}
+        assert "A (direct)" in texts2
+        assert "B (direct)" in texts2
+        assert "C (direct)" in texts2
+        assert "D (direct)" in texts2
+        assert "Sạc K" in texts2
+        assert ax2.get_legend() is not None
+        assert any(p.get_hatch() for p in ax2.patches)
+
+        assert isinstance(fig_v1, Figure)
+        assert any(p.get_hatch() for p in fig_v1.axes[0].patches)
+
+        assert isinstance(fig_infeas, Figure)
+        assert len(fig_infeas.axes[0].containers) == 0
+
+        for fig in (fig_step2, fig_v1, fig_infeas):
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png")
+            assert len(buf.getvalue()) > 0
+    finally:
+        plt.close(fig_step2)
+        plt.close(fig_v1)
+        plt.close(fig_infeas)
+
+
+def test_draw_battery_step2_refill_pre_post_and_infeasible(
+    energy_instance: Instance,
+    v1_regression_instance: Instance,
+) -> None:
+    """``draw_battery`` vẽ đúng mốc pin trung gian, μ, B_max, refill và không lỗi khi vô nghiệm."""
+    plan = plan_energy(energy_instance)
+    assert plan.status == "solved"
+    fig_step2 = draw_battery(energy_instance, plan, plan.legs)
+
+    step5 = next(s for s in ENERGY_STEPS if s.id == "energy-5")
+    inst_refill = step5.apply(energy_instance)
+    plan_refill = plan_energy(inst_refill)
+    assert plan_refill.status == "solved"
+    fig_refill = draw_battery(inst_refill, plan_refill, plan_refill.legs)
+
+    plan_v1 = plan_energy(v1_regression_instance)
+    assert plan_v1.status == "solved"
+    fig_v1 = draw_battery(v1_regression_instance, plan_v1, plan_v1.legs)
+
+    step3 = next(s for s in ENERGY_STEPS if s.id == "energy-3")
+    inst_infeas = step3.apply(energy_instance)
+    plan_infeas = plan_energy(inst_infeas)
+    assert plan_infeas.status == "infeasible"
+    fig_infeas = draw_battery(inst_infeas, plan_infeas, plan_infeas.legs)
+
+    try:
+        assert isinstance(fig_step2, Figure)
+        ax = fig_step2.axes[0]
+        assert ax.get_xlim() == (0.0, float(sum(energy_instance.slots)))
+        robot_lines = [line for line in ax.lines if line.get_label().startswith(("R1", "R2"))]
+        assert len(robot_lines) == 2
+
+        # Kiểm tra robot sạc ở K trong Slot 2 đi qua các mốc (16,10) -> (18,8) -> (26,16) -> (28,14)
+        all_line_points = [
+            list(zip(line.get_xdata(), line.get_ydata(), strict=True)) for line in robot_lines
+        ]
+        assert any(
+            (16, 10) in pts and (18, 8) in pts and (26, 16) in pts and (28, 14) in pts
+            for pts in all_line_points
+        )
+
+        # Kiểm tra bước nhảy refill về 26 tại biên Slot 2 (t = 16)
+        refill_lines = [
+            line for line in fig_refill.axes[0].lines if line.get_label().startswith(("R1", "R2"))
+        ]
+        assert any(
+            (16, 10) in list(zip(ln.get_xdata(), ln.get_ydata(), strict=True))
+            and (16, 26) in list(zip(ln.get_xdata(), ln.get_ydata(), strict=True))
+            for ln in refill_lines
+        )
+
+        assert isinstance(fig_v1, Figure)
+        assert isinstance(fig_infeas, Figure)
+
+        for fig in (fig_step2, fig_refill, fig_v1, fig_infeas):
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png")
+            assert len(buf.getvalue()) > 0
+    finally:
+        plt.close(fig_step2)
+        plt.close(fig_refill)
+        plt.close(fig_v1)
+        plt.close(fig_infeas)
+
+
+def test_draw_energy_path_all_four_outcomes(energy_instance: Instance) -> None:
+    """``draw_energy_path`` trả về ``Figure`` hợp lệ với tiêu đề đúng cho cả 4 loại kết luận."""
+    goal_a = energy_instance.point_cell("A")
+    res_charge = energy_search(energy_instance, energy_instance.depot, 5, goal_a, "astar")
+    assert res_charge.outcome == "with_charge"
+    assert res_charge.cost == 19
+    assert res_charge.charge_minutes == 7
+
+    res_direct = energy_search(energy_instance, energy_instance.depot, 26, goal_a, "astar")
+    assert res_direct.outcome == "no_charge"
+
+    step4 = next(s for s in ENERGY_STEPS if s.id == "energy-4")
+    inst_no_st = step4.apply(energy_instance)
+    res_insuff = energy_search(inst_no_st, inst_no_st.depot, 5, goal_a, "astar")
+    assert res_insuff.outcome == "insufficient_battery"
+
+    res_no_path = energy_search(energy_instance, energy_instance.depot, 26, (0, 0), "astar")
+    assert res_no_path.outcome == "no_path"
+
+    fig_charge = draw_energy_path(energy_instance, res_charge)
+    fig_direct = draw_energy_path(energy_instance, res_direct)
+    fig_insuff = draw_energy_path(inst_no_st, res_insuff)
+    fig_no_path = draw_energy_path(energy_instance, res_no_path)
+
+    try:
+        assert "Tới được nhờ sạc" in fig_charge.axes[0].get_title()
+        assert "19" in fig_charge.axes[0].get_title()
+        assert "7" in fig_charge.axes[0].get_title()
+        assert "⚡" in {t.get_text() for t in fig_charge.axes[0].texts}
+
+        assert "Tới được, không cần sạc" in fig_direct.axes[0].get_title()
+        assert "8" in fig_direct.axes[0].get_title()
+        assert "⚡" not in {t.get_text() for t in fig_direct.axes[0].texts}
+
+        assert "Có đường nhưng không đủ pin" in fig_insuff.axes[0].get_title()
+        assert "Không có đường" in fig_no_path.axes[0].get_title()
+
+        for fig in (fig_charge, fig_direct, fig_insuff, fig_no_path):
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png")
+            assert len(buf.getvalue()) > 0
+    finally:
+        plt.close(fig_charge)
+        plt.close(fig_direct)
+        plt.close(fig_insuff)
+        plt.close(fig_no_path)

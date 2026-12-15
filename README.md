@@ -43,7 +43,10 @@ uv run streamlit run app.py
 
 (Hoặc `streamlit run app.py` nếu đã kích hoạt môi trường ảo `.venv`.)
 
-Thanh bên dùng chung cho phép chọn thuật toán tìm đường (`BFS`, `DFS`, `UCS`, `Greedy`, `A*`), phương pháp giải CSP (`Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + FC`) và giới hạn thời gian CSP (1–60 giây). Tab **Base — đề bài** hỗ trợ chạy kịch bản demo 4 bước của đề bài, chỉnh sửa độ dài slot, lịch sẵn sàng của robot, vật cản trên bản đồ và nhập/xuất file instance JSON; Tab **Base + pin** sẽ được bổ sung ở milestone MS10.
+Thanh bên dùng chung cho phép chọn thuật toán tìm đường (`BFS`, `DFS`, `UCS`, `Greedy`, `A*`), phương pháp giải CSP (`Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + FC`) và giới hạn thời gian CSP (1–60 giây).
+
+- **Tab 1 — Base — đề bài**: chạy kịch bản demo 4 bước của đề bài, chỉnh sửa độ dài slot, lịch sẵn sàng của robot, vật cản trên bản đồ, nhập/xuất file instance JSON, xem bản đồ lộ trình, bảng chặng đi-về, thời gian biểu Robot × Slot, biểu đồ Gantt và kết quả thí nghiệm Exp 1, Exp 2.
+- **Tab 2 — Base + pin**: chạy kịch bản demo 6 bước (7 tình huống), chỉnh thông số pin (`B_max`, `b0` từng robot, tốc độ sạc `ρ`, dự trữ `μ`, bật/tắt từng trạm sạc và cờ `refill`), xem chẩn đoán vô nghiệm 5 bước, bản đồ kèm trạm sạc và lớp **energy map**, ma trận chặng & bảng chế độ hoạt động (`mode_table`), biểu đồ Gantt có đoạn sạc, biểu đồ pin theo từng robot và ô truy vấn độc lập **Tìm đường có pin** (bài toán con 1b, module M2). (Mục thí nghiệm Exp 1+ … 4+ sẽ được bổ sung ở milestone MS11.)
 
 ## Thí nghiệm
 
