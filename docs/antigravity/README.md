@@ -78,11 +78,12 @@ Khi kiểm tra plan của Antigravity ở bước 2, hãy xem:
 | 11 | [MS11](prompts/MS11-energy-experiments.md) | Exp 1+ … 4+ | ms10 | `uv run python -m experiments.run_all --quick` | TV1–TV4 |
 | 12 | [MS12](prompts/MS12-packaging-delivery.md) | Docker, README, CHECKLIST, khung báo cáo | ms11 | `docker compose up` | TV5, TV4 |
 | 13 | [MS13](prompts/MS13-optional-mac-ac3.md) | (tùy chọn) MAC/AC-3 | ms12 | — | TV2 |
+| 14 | [MS14](prompts/MS14-ui-route-panel-editing.md) | Bảng so sánh 5 thuật toán tìm đường (trên kho hiện tại hoặc kho ngẫu nhiên từ bộ sinh Exp 1), sửa task, Kiểm tra lịch, dời trạm | ms12 | seed 100100 cho BFS 5 bước, 44 node | TV1, TV5 |
 
 Lịch gợi ý (đặc tả §17):
 - Tuần 1: MS00–MS05 và đóng băng Base.
 - Tuần 2: MS06–MS10.
-- Tuần 3: MS11–MS12, sau đó báo cáo, slide, video; MS13 nếu còn thời gian.
+- Tuần 3: MS11–MS12, sau đó báo cáo, slide, video; MS14 (giao diện) rồi MS13 nếu còn thời gian.
 
 ## 5. Khi Antigravity hỏi lại hoặc bị kẹt
 
@@ -115,8 +116,9 @@ remote.
 
 Cắt theo thứ tự sau, cắt mục trên trước:
 1. MS13 (MAC/AC-3).
-2. Exp 1+ chỉ giữ UCS và A*.
-3. Exp 4+ chỉ giữ 2 cặp bật/tắt (refill, kiểm tra trên phép gán dở dang).
-4. Lớp energy map trên bản đồ tab 2.
+2. Phần E của MS14 (thanh trượt vị trí robot), rồi phần D (dời trạm, JSON ở tab 2).
+3. Exp 1+ chỉ giữ UCS và A*.
+4. Exp 4+ chỉ giữ 2 cặp bật/tắt (refill, kiểm tra trên phép gán dở dang).
+5. Lớp energy map trên bản đồ tab 2.
 
 **Không cắt:** toàn bộ Base, M5, demo 6 bước, Exp 2+, Exp 3+.

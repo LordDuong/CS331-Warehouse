@@ -639,6 +639,15 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 - Edits go through `planner.with_*`; an `InstanceError` is shown with `st.error` and the previous
   instance is kept. Status badges: solved (green), infeasible (red), timeout (amber).
 - Demo steps come from `warehouse.demo` and show expected vs actual result.
+- MS14 additions (UI only, `warehouse/` untouched):
+  - `ui/route_panel.py`: the Module 1 output for all five algorithms, on the tab-1 warehouse or on a
+    random Exp 1 case built with `generator.search_case` / `walled_case` (same seed ⇒ same case as
+    `results/exp1_search_raw.csv`).
+  - `ui/task_editor.py`: add, edit and delete tasks through `instance_io.to_dict` / `from_dict`,
+    because `with_task` cannot add or delete.
+  - `ui/validation.py`: the six timetable checks of Figure 1, computed without the CSP.
+  - Optional `ui/timeline.py`: robot positions at minute *t*.
+  - `draw.draw_search_case`, and an optional `robot_positions` keyword on `draw_map`.
 
 ## 10. Milestone map
 
@@ -658,6 +667,7 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 | MS11 | Exp 1+ … 4+ | §16.2 | TV1–TV4 | 3 |
 | MS12 | packaging, final runs, checklist, report skeleton | §16.3–16.4, §21 | TV5, TV4 | 3 |
 | MS13 | optional MAC/AC-3 (cut first) | §8.6, §17 | TV2 | 3 |
+| MS14 | UI: route panel (5 algorithms, random Exp 1 warehouse), task editor, validation panel, tab-2 station move/JSON | §6, §12.1, §15; brief Module 1, Figure 1 | TV1, TV5 | 3 |
 
 **Base freeze** (after MS05 is approved, tag `base-freeze`): `grid.py`, `search.py`, `csp.py`
 (except MS13 additions), `scheduling.py`, the Base parts of `planner.py`/`demo.py`, Exp 1/2 (except

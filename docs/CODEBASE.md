@@ -22,6 +22,7 @@
 | MS11 | Exp 1+ … 4+ | ✅ đã duyệt | [MS11-energy-experiments.md](milestones/MS11-energy-experiments.md) | `ms11` |
 | MS12 | Đóng gói, CHECKLIST, khung báo cáo | ✅ đã duyệt | [MS12-packaging-delivery.md](milestones/MS12-packaging-delivery.md) | `ms12` |
 | MS13 | (tùy chọn) MAC/AC-3 | ⏳ chưa làm | — | — |
+| MS14 | Giao diện: so sánh 5 thuật toán tìm đường, kho ngẫu nhiên, sửa task, Kiểm tra lịch | ⏳ chưa làm | — | — |
 
 Trạng thái: ⏳ chưa làm · 🔨 đang làm · 🔍 đang review · ✅ đã duyệt.
 
