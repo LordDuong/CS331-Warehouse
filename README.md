@@ -47,7 +47,19 @@ Thanh bên dùng chung cho phép chọn thuật toán tìm đường (`BFS`, `DF
 
 ## Thí nghiệm
 
-*(Sẽ bổ sung ở cột mốc thí nghiệm.)*
+Bộ thí nghiệm Base gồm **Exp 1** (so sánh 5 thuật toán tìm đường trên lưới 10×10, 20×20, 50×50 với chi phí đều/không đều, mật độ vật cản 0.1/0.2/0.3 và ca không tới được) và **Exp 2** (so sánh 3 phương pháp CSP `bt`, `bt_mrv`, `bt_mrv_fc` theo số task, số robot và mức ràng buộc `low`/`high`). Mọi thí nghiệm đều tái lập theo `--seed` (mặc định `0`):
+
+```bash
+# Chạy đầy đủ (30 seed mỗi điểm dữ liệu) -> lưu CSV và PNG vào results/
+uv run python -m experiments.exp1_search
+uv run python -m experiments.exp2_csp
+
+# Chạy bản nhanh (cấu hình gọn) -> lưu vào results/quick/ (đã git-ignore)
+uv run python -m experiments.exp1_search --quick
+uv run python -m experiments.exp2_csp --quick
+```
+
+Kết quả đầy đủ gồm `results/exp1_search_raw.csv`, `results/exp1_search_summary.csv`, `results/exp1_search_{expanded,cost_ratio,time}.png` và `results/exp2_csp_raw.csv`, `results/exp2_csp_summary.csv`, `results/exp2_csp_{calls,time,status}.png`, có thể xem trực tiếp hoặc chạy lại bản nhanh trong mục **Thí nghiệm (Exp 1, Exp 2)** ở Tab 1 của giao diện Streamlit. Các thí nghiệm **Base + pin** (Exp 1+ đến Exp 4+) sẽ được bổ sung ở milestone MS11.
 
 ## Cấu trúc thư mục
 

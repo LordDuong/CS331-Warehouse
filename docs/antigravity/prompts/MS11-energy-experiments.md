@@ -27,10 +27,16 @@ experiments section of tab 2. Items marked **[CUT]** may be dropped only if the 
 `experiments/exp2p_energy_csp.py`, `experiments/exp3p_threshold.py`, `experiments/exp4p_ablation.py`,
 `experiments/run_all.py`, `ui/experiments_view.py` (add `render_energy_experiments`),
 `ui/tab_energy.py` (experiments expander only), `tests/test_experiments.py` (extend),
+`tests/test_generator.py` (extend), `tests/test_ui_smoke.py` (only if a dataframe count must change),
 `results/exp1p_*`, `results/exp2p_*`, `results/exp3p_*`, `results/exp4p_*`, `results/README.md`,
 `README.md` (experiments section), `docs/milestones/MS11-handoff.md`.
 
 ## 4. Specification
+
+Follow the module pattern of `experiments/exp2_csp.py`: `NAME`, `EXTRA_COLUMNS`, `CHART_NAMES`,
+`run(quick, seed)`, `summarize(df)` with scalar checks in `summary.attrs`, `plot(df)`, `main(argv)`, and a
+documented per-instance seed formula. Reuse `experiments.common` (`ordered`, `write_csv`, `save_fig`,
+`parse_args`, `new_figure`, `style_axes`, `PALETTE`, `STATUS_COLORS`); do not duplicate it.
 
 ### 4.1 Generators (`warehouse/generator.py`)
 
@@ -38,10 +44,19 @@ experiments section of tab 2. Items marked **[CUT]** may be dropped only if the 
   slow 0.15), start/goal as in `search_case`, `n_stations` stations on distinct normal cells of the
   largest component, one robot whose `B_max` is set by the caller.
 - `energy_instance(seed, *, size=10, n_tasks=4, n_robots=2, n_slots=3, n_stations=1, b_max_factor=1.0,
-  rho=1, mu=0, refill=False, precedence_p=0.2, window_p=0.2, eligibility_p=0.2) -> Instance`: like
-  `base_instance` plus stations; `B_max = b0 = max(1, round(b_max_factor × mean round trip ×
-  ceil(n_tasks / n_robots)))` — i.e. factor 1.0 ≈ just enough battery for a robot's share of tasks
-  without charging (document the formula); validated; deterministic.
+  rho=1, mu=0, refill=False, precedence_p=0.2, window_p=0.2, eligibility_p=0.2) -> Instance`:
+  - Base part: call `base_instance(seed, size=…, n_tasks=…, n_robots=…, n_slots=…, precedence_p=…,
+    window_p=…, eligibility_p=…)`. This fixes the grid, depot, tasks, robots and the slot rule of
+    ARCHITECTURE §5.8: every slot is `max round trip + rng.randint(0, 4)` (MS05 fix round 1), so every
+    task fits every slot by its direct round trip.
+  - Stations: `n_stations` active stations on distinct normal cells of the largest component that are
+    neither the depot nor a pickup. Draw them from a second generator seeded deterministically from
+    `seed` (document it), so the Base part stays equal to `base_instance(seed, …)`. Raise `ValueError`
+    if there are not enough free normal cells.
+  - Battery: `B_max = b0 = max(1, round(b_max_factor × mean round trip × ceil(n_tasks / n_robots)))`.
+    Factor 1.0 is roughly just enough battery for a robot's share of tasks without charging; document
+    the formula.
+  - Validated; deterministic.
 
 ### 4.2 Exp 1+ — search on (cell, battery) (`NAME = "exp1p_energy_search"`)
 
@@ -57,13 +72,38 @@ algorithm; state ratio vs plain search; outcome shares by level.
 
 ### 4.3 Exp 2+ — battery CSP (`NAME = "exp2p_energy_csp"`)
 
-Families (30 seeds each): tasks 3, 4, 5, 6, 8 (2 robots, 3 slots, 1 station); robots 2, 3 (5 tasks);
-slots 3, 4 (5 tasks); stations 1, 2 (5 tasks); `b_max_factor = 1.0`. Methods `bt`, `bt_mrv`,
-`bt_mrv_fc` (+ `mac` if MS13 is done); time limit 10 s (quick 2 s; quick = tasks 3 and 4, 2 seeds).
-Legs once per instance outside timing. Rows: common + `family`, `n_tasks`, `n_robots`, `n_slots`,
-`n_stations`, `B_max`, `diagnosis` (for infeasible instances: `diagnose_detail(...).code` computed once
-per instance with `bt_mrv_fc`, outside timing). Summary: status shares, median calls/backtracks/time
-per family value × method; `status_disagreements` (must be 0); diagnosis-code distribution.
+Families (30 seeds each; 2 robots and 1 station unless stated; `b_max_factor = 1.0`):
+
+| Family | Values | Other parameters |
+|---|---|---|
+| tasks | 3, 4, 5, 6, 8 | `n_slots = ceil(n_tasks / 2) + 1` |
+| robots | 2, 3 | 5 tasks, `n_slots = ceil(5 / n_robots) + 1` |
+| slots | 3, 4, 5 | 5 tasks |
+| stations | 1, 2 | 5 tasks, 4 slots |
+
+Do not fix the slot count at 3. With 3 slots and 2 robots there are only 6 (robot, slot) pairs, so
+8 tasks would be infeasible by capacity alone, before any battery reasoning. Exp 2 had this kind of
+trivial infeasibility before MS05 fix round 1.
+
+Methods `bt`, `bt_mrv`, `bt_mrv_fc` (+ `mac` if MS13 is done); time limit 10 s (quick 2 s; quick =
+tasks 3 and 4, 2 seeds). Legs once per instance outside timing.
+
+Rows: common columns + `family`, `n_tasks`, `n_robots`, `n_slots`, `n_stations`, `B_max`,
+`empty_domains` and `diagnosis`.
+- `empty_domains`: number of CSP variables whose domain is empty before search (only X variables can
+  be empty).
+- `diagnosis`: for infeasible instances, `diagnose_detail(...).code`, computed once per instance with
+  `bt_mrv_fc` outside timing.
+
+Summary per family value × method, as in Exp 2 after MS05 fix round 1:
+- status shares;
+- `share_trivial` (instances with `empty_domains > 0`);
+- median, mean and max calls; median backtracks; median time;
+- `status_disagreements` (must be 0);
+- diagnosis-code distribution.
+
+In the full run every family value must have some solved and some infeasible instances. If one does
+not, report it in the hand-off and ask the architect before changing parameters.
 
 ### 4.4 Exp 3+ — battery threshold (`NAME = "exp3p_threshold"`)
 
@@ -102,10 +142,20 @@ if exceeded, propose reductions to the architect before finalising.
 
 ## 5. Required tests (`tests/test_experiments.py`)
 
-Quick runs of the four modules complete; required columns present; two quick runs identical without
-`time_ms`; Exp 1+ quick `ucs_astar_mismatches == 0`; Exp 2+ quick `status_disagreements == 0`; Exp 3+
-demo rows: `no-station-27` infeasible, `no-station-28` solved, `station-x1` and `station-x2` solved,
-`station-x3` infeasible; generators deterministic.
+`tests/test_experiments.py`:
+- quick runs of the four modules complete;
+- required columns present;
+- two quick runs identical without `time_ms`;
+- Exp 1+ quick `ucs_astar_mismatches == 0`;
+- Exp 2+ quick `status_disagreements == 0`;
+- Exp 3+ demo rows: `no-station-27` infeasible, `no-station-28` solved, `station-x1` and `station-x2`
+  solved, `station-x3` infeasible.
+
+`tests/test_generator.py`:
+- generators deterministic;
+- the Base part of `energy_instance(seed, …)` equals `base_instance(seed, …)`;
+- stations sit on distinct free normal cells;
+- every task's UCS round trip ≤ every slot length.
 
 ## 6. Out of scope
 

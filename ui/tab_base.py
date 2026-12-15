@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 
 from ui.draw import draw_gantt, draw_map
+from ui.experiments_view import render_base_experiments
 from ui.state import (
     Context,
     cached_plan_base,
@@ -486,3 +487,7 @@ def render(ctx: Context) -> None:
         fig_gantt = draw_gantt(instance, plan)
         st.pyplot(fig_gantt)
         plt.close(fig_gantt)
+
+    # 6. Mục thí nghiệm Exp 1, Exp 2 (MS05)
+    with st.expander("Thí nghiệm (Exp 1, Exp 2)", expanded=False):
+        render_base_experiments()

@@ -43,8 +43,9 @@ experiments section in tab 1. After approval the Base is frozen (tag `base-freez
 - `base_instance(seed, *, size=10, n_tasks=6, n_robots=2, n_slots=3, density=0.2, slow_ratio=0.1,
   precedence_p=0.2, window_p=0.3, eligibility_p=0.2, unavailable_p=0.1) -> Instance`:
   depot and distinct pickups on normal cells of the largest component; legs with UCS
-  (`build_leg_table(inst, "ucs")`) to calibrate slot lengths: each `L_j = rt + rng.randint(0, 4)` where
-  `rt` is the round trip of a randomly chosen task (so every slot fits at least one task); windows:
+  (`build_leg_table(inst, "ucs")`) to calibrate slot lengths: each `L_j = max_rt + rng.randint(0, 4)`
+  where `max_rt` is the largest task round trip, so every task fits every slot by length (changed in
+  fix round 1; the first rule used the round trip of a random task); windows:
   with probability `window_p` a random sub-interval of `[1, m]`; precedence: for `i < k`, with
   probability `precedence_p` task k gets task i in `after` (acyclic); eligibility: with probability
   `eligibility_p` a random non-empty robot subset; availability: each (robot, slot) unavailable with
@@ -78,15 +79,18 @@ experiments section in tab 1. After approval the Base is frozen (tag `base-freez
 
 - Families (30 seeds each): (a) tasks 4, 6, 8, 10, 12 with 2 robots, `n_slots = ceil(n_tasks / 2) + 1`;
   (b) robots 2, 3, 4 with 8 tasks, `n_slots = ceil(8 / n_robots) + 1`; each at constraint level
-  `low` (precedence 0.1, window 0.2, eligibility 0.1) and `high` (0.4, 0.5, 0.4). Grid 10 × 10.
+  `low` (precedence 0.1, window 0.2, eligibility 0.1) and `high` (0.25, 0.4, 0.3; was 0.4/0.5/0.4
+  before fix round 1). Grid 10 × 10.
 - Methods `bt`, `bt_mrv`, `bt_mrv_fc`; legs built once per instance (outside timing); time limit
   10 s (quick: 2 s). Quick: tasks 4 and 6 only, robots 2, both levels, 3 seeds.
 - Rows: `exp="exp2"`, `instance_id`, `seed`, `size`, `algo_or_method=<method>`, `status`, `calls`,
   `backtracks`, `time_ms`, extras `family`, `n_tasks`, `n_robots`, `n_slots`, `level`,
-  `n_constraints`.
-- `summarize`: per (family value, level, method): share solved/infeasible/timeout, median calls,
-  median backtracks, median time; scalar `status_disagreements` = instances where non-timeout
-  methods disagree (must be 0).
+  `n_constraints`, `empty_domains` (number of tasks whose CSP domain is empty before search).
+- `summarize`: per (family value, level, method): share solved/infeasible/timeout, `share_trivial`
+  (share of instances with `empty_domains > 0`), median, mean and max calls, median backtracks,
+  median time; scalar `status_disagreements` = instances where non-timeout methods disagree (must be
+  0). In the full run every (family value, level) point must have some solved instances (the brief:
+  "use enough slots to permit some feasible instances").
 - Plots: median calls vs n_tasks per method (log); median time vs n_tasks; stacked status shares.
 
 ### 4.5 UI
@@ -106,9 +110,10 @@ reduce seeds/sizes, document the change, and ask the architect before finalising
 ## 5. Required tests
 
 - `tests/test_generator.py`: determinism (`dumps` equal for the same seed, different for another);
-  generated instances validate; all pickups reachable; `search_case` start/goal are normal and far
-  enough; `walled_case` goal unreachable; among 30 default `base_instance` seeds, `plan_base` (method
-  `bt_mrv_fc`, 2 s) yields at least one solved **and** one infeasible instance.
+  generated instances validate; all pickups reachable; every task's UCS round trip ≤ every slot
+  length; `search_case` start/goal are normal and far enough; `walled_case` goal unreachable; among 30
+  default `base_instance` seeds, `plan_base` (method `bt_mrv_fc`, 2 s) yields at least one solved
+  **and** one infeasible instance.
 - `tests/test_experiments.py`: quick runs of both modules complete; columns ⊇ `COMMON_COLUMNS`;
   two quick runs give identical frames after dropping `time_ms`; Exp 1 quick has
   `ucs_astar_mismatches == 0`; Exp 2 quick has `status_disagreements == 0`.

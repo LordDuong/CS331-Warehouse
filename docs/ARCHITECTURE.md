@@ -445,8 +445,11 @@ Seeded generators only (`random.Random(seed)` created inside from the `seed` arg
 n_slots, density, slow_ratio, precedence_p, window_p, eligibility_p, ...)`, `energy_instance(seed, *,
 ..., n_stations, b_max_factor, rho=1, mu=0)`, `small_energy_instance(seed)` (2 robots, 2–3 slots,
 2–3 tasks, 1–2 stations; used by the brute-force agreement test). Pickups/depot/stations on distinct
-normal cells. Slot lengths are calibrated from UCS round trips so that each family contains both
-feasible and infeasible instances. Same seed ⇒ identical `instance_io.dumps(...)`.
+normal cells. Slot lengths are calibrated from UCS round trips: every slot is
+`max round trip + rng.randint(0, 4)`, so every task fits every slot by length and feasibility is
+decided by windows, eligibility, availability, precedence and capacity (C1). (MS05 fix round 1: the
+first rule, "round trip of a random task + randint(0, 4)", left 58.5% of Exp 2 instances infeasible
+before any search.) Same seed ⇒ identical `instance_io.dumps(...)`.
 
 ### 5.9 `energy` (M2)
 
@@ -572,6 +575,19 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 - Every module exposes `NAME`, `run(quick: bool = False, seed: int = 0) -> pd.DataFrame`,
   `summarize(df) -> pd.DataFrame`, `plot(df) -> list[Figure]`, and `main(argv=None)` with
   `--quick`, `--seed`. Run as `uv run python -m experiments.<module> [--quick]`.
+- Conventions as built in MS05:
+  - modules also expose `EXTRA_COLUMNS` and `CHART_NAMES`;
+  - scalar checks (`ucs_astar_mismatches`, `status_disagreements`, …) live in `summary.attrs`;
+  - each instance's seed is a documented formula of its configuration and is recorded in the `seed`
+    column;
+  - shared helpers are in `experiments/common.py` (`COMMON_COLUMNS`, `ordered`, `write_csv`,
+    `save_fig`, `parse_args`, `new_figure`, `style_axes`, `PALETTE`, `STATUS_COLORS`).
+- CSP experiments:
+  - record `empty_domains` per instance (variables with an empty domain before search);
+  - report `share_trivial`, `mean_calls` and `max_calls` next to the medians, because call counts
+    have heavy tails;
+  - every data point of a full run must contain solved instances (brief: "use enough slots to permit
+    some feasible instances").
 - Output: `results/<NAME>_raw.csv`, `results/<NAME>_summary.csv`, `results/<NAME>_<chart>.png`;
   quick runs write to `results/quick/` (git-ignored).
 - CSV (§14.4): one row per run; common columns
@@ -616,8 +632,8 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 | MS13 | optional MAC/AC-3 (cut first) | §8.6, §17 | TV2 | 3 |
 
 **Base freeze** (after MS05 is approved, tag `base-freeze`): `grid.py`, `search.py`, `csp.py`
-(except MS13 additions), `scheduling.py`, the Base parts of `planner.py`/`demo.py`, Exp 1/2 —
-bug fixes only, each listed in the hand-off.
+(except MS13 additions), `scheduling.py`, the Base parts of `planner.py`/`demo.py`, Exp 1/2 (except
+adding the `mac` method to Exp 2 in MS13) — bug fixes only, each listed in the hand-off.
 
 ## 11. Verified reference numbers (independently checked by the architect)
 

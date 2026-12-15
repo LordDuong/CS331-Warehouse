@@ -31,8 +31,14 @@ def test_app_loads_with_demo_solved_tables_and_tab2_placeholder() -> None:
     assert "Khả thi" in text
     assert "Tab Base + pin sẽ có ở milestone MS10." in text
 
-    # Kiểm tra 2 bảng dữ liệu (bảng đi-về và thời gian biểu Robot × Slot)
-    assert len(at.dataframe) == 2
+    # Kiểm tra 2 bảng lõi đầu tiên (bảng đi-về và thời gian biểu Robot × Slot);
+    # nếu đã có CSV kết quả Exp 1/Exp 2 trong results/, expander thí nghiệm thêm tối đa 2 bảng.
+    results_root = Path(__file__).resolve().parent.parent / "results"
+    exp_tables = sum(
+        (results_root / name).exists()
+        for name in ("exp1_search_summary.csv", "exp2_csp_summary.csv")
+    )
+    assert len(at.dataframe) == 2 + exp_tables
     df_rt = at.dataframe[0].value
     assert list(df_rt.columns) == ["Task", "Đi", "Về", "Đi-về", "Slot khả thi"]
     assert list(df_rt["Task"]) == ["A", "B", "C", "D"]

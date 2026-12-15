@@ -86,6 +86,13 @@ list goal is never reached (MS01 write-up §8).
 - `tests/test_ui_smoke.py` (AppTest): tab 2 renders without exception; clicking `energy_step_energy-3`
   shows "Vô nghiệm" and both A and D; clicking `energy_step_energy-6b` shows "Khả thi"; submitting the
   path form with defaults (depot → A, battery 5, A*, K active) shows "Tới được nhờ sạc" and `19`.
+- Update the existing `test_app_loads_with_demo_solved_tables_and_tab2_placeholder` (MS04, adjusted in
+  MS05). It asserts the tab-2 placeholder text and `len(at.dataframe) == 2 + exp_tables`, where
+  `exp_tables` counts the experiment summaries in `results/`. AppTest collects the dataframes of
+  **both** tabs, so tab 2's tables break that count. Rename the test, replace the placeholder assertion
+  with a check on tab 2, and find the two tab-1 tables by their columns (round-trip table
+  `["Task", "Đi", "Về", "Đi-về", "Slot khả thi"]`, then the robot × slot timetable) instead of by the
+  total count. Keep every other MS04 check.
 
 ## 6. Out of scope
 
