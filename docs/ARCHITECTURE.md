@@ -639,7 +639,7 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 - Edits go through `planner.with_*`; an `InstanceError` is shown with `st.error` and the previous
   instance is kept. Status badges: solved (green), infeasible (red), timeout (amber).
 - Demo steps come from `warehouse.demo` and show expected vs actual result.
-- MS14 additions (UI only, `warehouse/` untouched):
+- MS14 additions (UI only, `warehouse/` untouched; as built and approved):
   - `ui/route_panel.py`: the Module 1 output for all five algorithms, on the tab-1 warehouse or on a
     random Exp 1 case built with `generator.search_case` / `walled_case` (same seed ⇒ same case as
     `results/exp1_search_raw.csv`).
@@ -648,6 +648,9 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
   - `ui/validation.py`: the six timetable checks of Figure 1, computed without the CSP.
   - Optional `ui/timeline.py`: robot positions at minute *t*.
   - `draw.draw_search_case`, and an optional `robot_positions` keyword on `draw_map`.
+  - As built: every matplotlib figure in both tabs is rendered once per input set and cached as a PNG
+    data URI (`state.figure_to_png_uri` + `st.cache_data(max_entries=64)`, shown with `st.image`);
+    search results themselves are not cached. `ui/timeline.py` (Part E) was implemented.
 
 ## 10. Milestone map
 

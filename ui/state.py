@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import base64
+import io
 from collections.abc import Callable
 from dataclasses import dataclass
 
+import matplotlib.pyplot as plt
 import streamlit as st
+from matplotlib.figure import Figure
 
 from warehouse import instance_io
 from warehouse.models import Cell, EnergySearchResult, Instance, Plan
 from warehouse.planner import plan_base, plan_energy
 from warehouse.search_energy import energy_search
+
+ALGO_ORDER: tuple[str, ...] = ("bfs", "dfs", "ucs", "greedy", "astar")
 
 ALGO_LABELS: dict[str, str] = {
     "bfs": "BFS",
@@ -166,3 +172,18 @@ def cached_energy_search(
         prune_dominance=bool(prune_dominance),
         b_max=None if b_max is None else int(b_max),
     )
+
+
+def figure_to_png_uri(fig: Figure) -> str:
+    """Chuyển ``Figure`` matplotlib thành chuỗi PNG data URI và đóng hình ngay sau khi xuất.
+
+    Giống ``ui/experiments_view.py``, trả về data URI để ``st.image`` đi qua nhánh URL nhanh
+    và cho phép cache PNG theo khóa đầu vào mà không giải mã lại PIL ở mỗi lần rerun.
+    """
+    buf = io.BytesIO()
+    try:
+        fig.savefig(buf, format="png", bbox_inches="tight")
+    finally:
+        plt.close(fig)
+    encoded = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/png;base64,{encoded}"

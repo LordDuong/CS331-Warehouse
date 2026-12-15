@@ -22,7 +22,7 @@
 | MS11 | Exp 1+ … 4+ | ✅ đã duyệt | [MS11-energy-experiments.md](milestones/MS11-energy-experiments.md) | `ms11` |
 | MS12 | Đóng gói, CHECKLIST, khung báo cáo | ✅ đã duyệt | [MS12-packaging-delivery.md](milestones/MS12-packaging-delivery.md) | `ms12` |
 | MS13 | (tùy chọn) MAC/AC-3 | ⏳ chưa làm | — | — |
-| MS14 | Giao diện: so sánh 5 thuật toán tìm đường, kho ngẫu nhiên, sửa task, Kiểm tra lịch | ⏳ chưa làm | — | — |
+| MS14 | Giao diện: so sánh 5 thuật toán tìm đường, kho ngẫu nhiên, sửa task, Kiểm tra lịch | ✅ đã duyệt | [MS14-ui-route-panel-editing.md](milestones/MS14-ui-route-panel-editing.md) | `ms14` |
 
 Trạng thái: ⏳ chưa làm · 🔨 đang làm · 🔍 đang review · ✅ đã duyệt.
 
@@ -46,7 +46,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | M5 Lịch có pin | `warehouse/battery.py`, `warehouse/scheduling_energy.py`, `tests/brute_force.py` | TV3 | MS06, MS08 |
 | M6 Tích hợp, chẩn đoán | `warehouse/planner.py`, `warehouse/demo.py` | TV4 | MS03, MS09 |
 | M7 Dữ liệu, thí nghiệm | `warehouse/generator.py`, `experiments/`, `data/` | TV4 (thí nghiệm theo TV) | MS05, MS11 |
-| M8 Giao diện | `app.py`, `ui/` | TV5 | MS04, MS10 |
+| M8 Giao diện | `app.py`, `ui/` | TV5 (mục so sánh 5 thuật toán: TV1) | MS04, MS10, MS14 |
 
 ## 4. Mã nguồn hiện có
 
@@ -63,10 +63,14 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `warehouse/planner.py` (phần pin) | lập lịch có pin (thời gian biểu có sạc, lộ trình có điểm sạc), chẩn đoán 5 bước, bảng chế độ, đoạn Gantt, hàm sửa pin/trạm | `plan_energy`, `diagnose_detail`, `diagnose`, `mode_table`, `activity_segments`, `with_battery`, `with_station_active`, `with_station_cell`, `with_refill`, `with_charge_params` | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `warehouse/demo.py` (phần pin) | 7 bước demo tab 2 và 5 mốc kiểm tra cho test, Exp 3+; `DemoStep` thêm `expect_no_stations` | `energy_default`, `ENERGY_STEPS`, `ENERGY_CHECKPOINTS` | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `app.py` | điểm vào Streamlit: thanh bên chung + 2 tab | `main` | [MS04](milestones/MS04-ui-tab-base.md) |
-| `ui/state.py` | thanh bên, `Context`, instance trong `st.session_state`, cache theo `dumps`; instance riêng của tab 2, quy tắc C12 (MS10) | `Context`, `sidebar`, `get_instance`, `set_instance`, `reset_instance`, `cached_plan_base`, `ENERGY_INSTANCE_KEY`, `resolve_energy_algo`, `cached_plan_energy`, `cached_energy_search` | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md) |
-| `ui/draw.py` | vẽ bằng matplotlib thuần (không import streamlit): bản đồ (có trạm, lớp energy map, ⚡), Gantt (có đoạn sạc), biểu đồ pin, đường đi có pin | `draw_map`, `draw_gantt`, `task_color_map`, `draw_battery`, `draw_energy_path`, `OUTCOME_LABELS_VI` | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md) |
-| `ui/tab_base.py` | tab 1: kịch bản demo, chỉnh dữ liệu, kết quả, bản đồ, bảng, Gantt; khung "Thí nghiệm (Exp 1, Exp 2)" (MS05) | `render(ctx)` | [MS04](milestones/MS04-ui-tab-base.md), [MS05](milestones/MS05-generator-exp1-exp2.md) |
-| `ui/tab_energy.py` | tab 2 "Base + pin": 7 bước demo, thông số pin, kết quả và chẩn đoán, bản đồ, Gantt, biểu đồ pin, bảng chặng và chế độ, form tìm đường có pin | `render(ctx)` | [MS10](milestones/MS10-ui-tab-energy.md) |
+| `ui/state.py` | thanh bên, `Context`, instance trong `st.session_state`, cache theo `dumps`; instance riêng của tab 2, quy tắc C12 (MS10) | `Context`, `sidebar`, `get_instance`, `set_instance`, `reset_instance`, `cached_plan_base`, `ENERGY_INSTANCE_KEY`, `resolve_energy_algo`, `cached_plan_energy`, `cached_energy_search`, `ALGO_ORDER`, `figure_to_png_uri` (MS14) | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `ui/draw.py` | vẽ bằng matplotlib thuần (không import streamlit): bản đồ (có trạm, lớp energy map, ⚡), Gantt (có đoạn sạc), biểu đồ pin, đường đi có pin | `draw_map` (MS14 thêm `robot_positions=`), `draw_gantt`, `task_color_map`, `draw_battery`, `draw_energy_path`, `draw_search_case` (MS14), `OUTCOME_LABELS_VI` | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `ui/tab_base.py` | tab 1: kịch bản demo, chỉnh dữ liệu, kết quả, bản đồ, bảng, Gantt; khung "Thí nghiệm (Exp 1, Exp 2)" (MS05); bảng sửa task, nút ô chậm, Kiểm tra lịch, thanh trượt thời gian, mục so sánh 5 thuật toán, ảnh vẽ được cache (MS14) | `render(ctx)` | [MS04](milestones/MS04-ui-tab-base.md), [MS05](milestones/MS05-generator-exp1-exp2.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `ui/tab_energy.py` | tab 2 "Base + pin": 7 bước demo, thông số pin, kết quả và chẩn đoán, bản đồ, Gantt, biểu đồ pin, bảng chặng và chế độ, form tìm đường có pin; expander "Chỉnh trạm và dữ liệu" (dời trạm, nhập/xuất JSON) (MS14) | `render(ctx)` | [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `ui/route_panel.py` | mục "Tìm đường — so sánh 5 thuật toán" ở tab 1: kho hiện tại hoặc kho ngẫu nhiên từ `search_case`/`walled_case` (cùng seed với Exp 1); bảng 7 cột, bản đồ | `RouteCase`, `instance_route_case`, `random_route_case`, `run_all_algorithms`, `results_table`, `render_route_panel` | [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `ui/task_editor.py` | đọc/ghi bảng task để thêm, sửa, xoá task (qua `instance_io.to_dict`/`from_dict`) | `TASK_COLUMNS`, `tasks_to_rows`, `instance_with_task_rows` | [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `ui/validation.py` | khung "Kiểm tra lịch" (Figure 1): 6 điều kiện, không gọi CSP/planner | `Check`, `base_checks` | [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `ui/timeline.py` | vị trí từng robot ở phút t (thanh trượt tab 1) | `robot_positions` | [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `ui/experiments_view.py` | mục thí nghiệm: bảng tổng hợp và PNG từ `results/`, nút "Chạy bản nhanh" ghi vào `results/quick/` | `render_base_experiments` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 | `warehouse/generator.py` | sinh lưới, ca tìm đường và instance Base theo seed; slot dài bằng chuyến đi-về dài nhất + 0..4 phút; instance có pin cỡ nhỏ để đối chiếu vét cạn (MS08); ca tìm đường có pin và instance có pin cho thí nghiệm (MS11) | `random_grid`, `largest_component`, `search_case`, `walled_case`, `base_instance`, `small_energy_instance`, `energy_search_case`, `energy_instance` | [MS05](milestones/MS05-generator-exp1-exp2.md), [MS08](milestones/MS08-energy-csp.md), [MS11](milestones/MS11-energy-experiments.md) |
 | `experiments/common.py` | khung thí nghiệm: 12 cột CSV chung, thư mục kết quả, ghi CSV/PNG, `--quick`/`--seed`, kiểu vẽ | `COMMON_COLUMNS`, `REPO_ROOT`, `results_dir`, `ordered`, `write_csv`, `save_fig`, `parse_args`, `new_figure`, `style_axes`, `PALETTE`, `STATUS_COLORS` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
@@ -95,7 +99,8 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `tests/base_checks.py`, `test_scheduling_base.py`, `test_planner_base.py`, `test_demo_base.py` | bộ kiểm lịch Base độc lập + 42 test: CSP Base, `plan_base`, chẩn đoán, hàm sửa, 5 bước demo | `assert_valid_base_plan` | [MS03](milestones/MS03-base-scheduling-planner.md) |
 | `tests/schedule_validator.py` | bộ kiểm lịch độc lập cho lịch Base và lịch có pin: đi lại từng ô, kiểm thời gian, pin ≥ μ, sạc đúng trạm, độc quyền trạm (không import `battery`, `scheduling_energy`, `planner`) | `validate_plan` | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `tests/test_schedule_validator.py`, `test_planner_energy.py`, `test_demo_energy.py` | 63 test: validator bắt từng kiểu lỗi, thời gian biểu bước 2, Base là trường hợp riêng, 5 bước chẩn đoán, hàm sửa, 7 bước demo × 3 phương pháp, 5 mốc | — | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
-| `tests/test_draw.py`, `test_ui_smoke.py` | 16 test: hàm vẽ (backend Agg) và chạy app bằng `AppTest`; MS10 thêm 4 test vẽ, 3 test tab 2 và tìm bảng theo cột | — | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md) |
+| `tests/test_draw.py`, `test_ui_smoke.py` | 20 test: hàm vẽ (backend Agg) và chạy app bằng `AppTest`; MS10 thêm 4 test vẽ, 3 test tab 2 và tìm bảng theo cột; MS14 thêm 2 test vẽ, 2 test `AppTest` | — | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `tests/test_route_panel.py`, `test_ui_helpers.py` | 27 test: số liệu 5 thuật toán trên kho demo, 3 ca Exp 1 dựng lại từ seed, ca vây kín; sửa task; 6 kiểm tra lịch với lịch cố ý làm sai; vị trí robot theo phút | — | [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `tests/test_energy_map.py`, `test_battery.py` | 17 test: energy map so với UCS, số demo của hàm chuyển pin, instance hồi quy v1, ba tính chất; `conftest.py` thêm `energy_legs`, `v1_regression_instance` | — | [MS06](milestones/MS06-energy-battery-model.md) |
 | `tests/test_search_energy.py` | 60 test: số demo (19/7, 17/5, 8), 5 thuật toán × 4 tổ hợp cắt tỉa, ca biên, 40 ca ngẫu nhiên | — | [MS07](milestones/MS07-energy-search.md) |
 | `tests/brute_force.py` | bộ vét cạn và bộ kiểm lịch có pin độc lập (không import `battery`, `scheduling_energy`, `planner`; `test_architecture.py` kiểm) | `brute_force`, `check_schedule` | [MS08](milestones/MS08-energy-csp.md) |
@@ -199,3 +204,12 @@ hoặc không có `--quick` (bản đầy đủ, khoảng 7,5 phút, ghi đè `r
     vào CHECKLIST. Với podman không cần root, dùng `127.0.0.1` thay `localhost`.
   - Còn lại là việc của nhóm: viết phần phân tích của báo cáo, quay video 2 phút, ôn module, thuyết
     trình. MS13 (MAC/AC-3) là tuỳ chọn.
+- 16/12/2026 — Viết prompt MS14 (bổ sung giao diện, chỉ sửa `ui/`) sau khi đối chiếu app với đề: còn thiếu
+  đầu ra từng truy vấn của Module 1, sửa task trên trang, khung Validation của Figure 1. Thêm nút sinh kho
+  ngẫu nhiên bằng bộ sinh của Exp 1 thay cho việc vẽ tay kho lớn.
+- 16/12/2026 — Duyệt MS14 sau 1 vòng sửa (bảng 5 thuật toán bị cắt 2 cột ở màn hình 1440 px; test dời
+  trạm kiểm quá lỏng).
+  - Kiến trúc sư dựng lại cả 630 ca của Exp 1 qua `random_route_case`: 3.150/3.150 dòng khớp CSV. Bảng sửa
+    task và Kiểm tra lịch đúng trên 39 instance; thanh trượt mỗi phút dịch tối đa 1 ô.
+  - Antigravity cache mọi hình thành PNG; bộ test từ 55,6 s còn 30 s dù thêm 31 test.
+  - `docs/ON-TAP-BAO-VE.md` (tài liệu ôn tập, không thuộc MS14) để ngoài commit MS14.

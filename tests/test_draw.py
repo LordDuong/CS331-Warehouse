@@ -13,7 +13,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 
-from ui.draw import draw_battery, draw_energy_path, draw_gantt, draw_map
+from ui.draw import draw_battery, draw_energy_path, draw_gantt, draw_map, draw_search_case
+from ui.route_panel import instance_route_case, random_route_case, run_all_algorithms
 from warehouse.demo import BASE_STEPS, ENERGY_STEPS
 from warehouse.energy import energy_map_matrix
 from warehouse.grid import Grid
@@ -393,3 +394,77 @@ def test_draw_energy_path_all_four_outcomes(energy_instance: Instance) -> None:
         plt.close(fig_direct)
         plt.close(fig_insuff)
         plt.close(fig_no_path)
+
+
+def test_draw_search_case_small_and_large_styling(base_instance: Instance) -> None:
+    """``draw_search_case`` vẽ đúng kiểu lưới nhỏ (có số 5, marker) và lưới 50×50 (MS14 §4.1)."""
+    small_case = instance_route_case(
+        base_instance, base_instance.depot, base_instance.point_cell("A")
+    )
+    small_res = run_all_algorithms(small_case)
+    fig_small = draw_search_case(
+        small_case,
+        {
+            "BFS: 4 bước / 12 phút": small_res["bfs"].path,
+            "A*: 8 bước / 8 phút": small_res["astar"].path,
+        },
+    )
+
+    large_case = random_route_case(50, 0.3, True, 501300)
+    large_res = run_all_algorithms(large_case)
+    fig_large = draw_search_case(
+        large_case,
+        {
+            "BFS: 35 bước / 63 phút": large_res["bfs"].path,
+            "A*: 39 bước / 51 phút": large_res["astar"].path,
+        },
+    )
+
+    try:
+        ax_small = fig_small.axes[0]
+        assert ax_small.get_ylim() == (float(len(base_instance.grid)), 0.0)
+        assert "5" in {t.get_text() for t in ax_small.texts}
+        assert ax_small.get_legend() is not None
+        assert all(line.get_marker() == "o" for line in ax_small.lines)
+
+        ax_large = fig_large.axes[0]
+        assert ax_large.get_ylim() == (50.0, 0.0)
+        assert len(ax_large.texts) <= len(large_case.point_labels)
+        assert fig_large.get_figwidth() <= 8.5
+        assert len(ax_large.get_xticks()) == 10  # 0, 5, ..., 45
+        assert all(line.get_marker() in ("None", "none", "", None) for line in ax_large.lines)
+
+        for fig in (fig_small, fig_large):
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png")
+            assert len(buf.getvalue()) > 0
+    finally:
+        plt.close(fig_small)
+        plt.close(fig_large)
+
+
+def test_draw_map_with_robot_positions_overlapping_and_separate(base_instance: Instance) -> None:
+    """``draw_map(..., robot_positions=...)`` vẽ đủ nhãn robot khi trùng ô và khi tách ô (§4.5)."""
+    fig_same = draw_map(
+        base_instance,
+        None,
+        robot_positions={"R1": (3, 4), "R2": (3, 4)},
+        title="Phút 0",
+    )
+    fig_split = draw_map(
+        base_instance,
+        None,
+        robot_positions={"R1": (7, 4), "R2": (7, 8)},
+        title="Phút 8",
+    )
+    try:
+        for fig in (fig_same, fig_split):
+            texts = {t.get_text() for t in fig.axes[0].texts}
+            assert "R1" in texts
+            assert "R2" in texts
+            buf = io.BytesIO()
+            fig.savefig(buf, format="png")
+            assert len(buf.getvalue()) > 0
+    finally:
+        plt.close(fig_same)
+        plt.close(fig_split)

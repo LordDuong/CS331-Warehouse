@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.cm import ScalarMappable
-from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.colors import LinearSegmentedColormap, Normalize, to_rgb
 from matplotlib.figure import Figure
 from matplotlib.patches import Patch, Rectangle
+
+if TYPE_CHECKING:
+    from ui.route_panel import RouteCase
 
 from warehouse.battery import activity_cost, transition
 from warehouse.models import (
@@ -90,6 +93,7 @@ def draw_map(
     title: str | None = None,
     energy_layer: Sequence[Sequence[int | None]] | None = None,
     charge_points: Iterable[Cell] | None = None,
+    robot_positions: Mapping[str, Cell] | None = None,
 ) -> Figure:
     """Vẽ lưới kho 2D cùng depot, ô lấy hàng, trạm sạc, lớp energy map và lộ trình (§15, §9).
 
@@ -381,6 +385,55 @@ def draw_map(
                 },
                 zorder=8,
             )
+
+    # 5b. Đánh dấu vị trí các robot tại thời điểm t theo bảng màu _ROBOT_STYLES (MS14 §4.5)
+    if robot_positions:
+        robot_color_map: dict[str, str] = {
+            robot.id: _ROBOT_STYLES[idx % len(_ROBOT_STYLES)][0]
+            for idx, robot in enumerate(instance.robots)
+        }
+        ordered_ids = [r.id for r in instance.robots if r.id in robot_positions]
+        extra_ids = sorted(rid for rid in robot_positions if rid not in robot_color_map)
+        for offset_idx, rid in enumerate(extra_ids, start=len(instance.robots)):
+            robot_color_map[rid] = _ROBOT_STYLES[offset_idx % len(_ROBOT_STYLES)][0]
+        ordered_ids.extend(extra_ids)
+
+        robots_by_cell: dict[Cell, list[str]] = {}
+        for rid in ordered_ids:
+            raw_pos = robot_positions[rid]
+            pos: Cell = (int(raw_pos[0]), int(raw_pos[1]))
+            if 0 <= pos[0] < height and 0 <= pos[1] < width:
+                robots_by_cell.setdefault(pos, []).append(rid)
+
+        for (r_row, r_col), rids in robots_by_cell.items():
+            count = len(rids)
+            dx_step = min(0.28, 0.56 / max(count - 1, 1)) if count > 1 else 0.0
+            # Nếu ô có nhãn đặc biệt (depot/pickup/trạm), đặt huy hiệu robot hơi chếch lên trên
+            is_labeled_cell = (
+                (r_row, r_col) == instance.depot
+                or (r_row, r_col) in pickup_by_cell
+                or (r_row, r_col) in station_by_cell
+            )
+            y_pos = r_row + (0.23 if is_labeled_cell else 0.50)
+            for idx, rid in enumerate(rids):
+                dx = (idx - (count - 1) / 2.0) * dx_step
+                ax.text(
+                    r_col + 0.5 + dx,
+                    y_pos,
+                    rid,
+                    ha="center",
+                    va="center",
+                    fontsize=7.6,
+                    fontweight="bold",
+                    color="#FFFFFF",
+                    bbox={
+                        "boxstyle": "round,pad=0.18",
+                        "facecolor": robot_color_map[rid],
+                        "edgecolor": "#FFFFFF",
+                        "linewidth": 1.1,
+                    },
+                    zorder=9,
+                )
 
     # 6. Thiết lập hệ tọa độ: hàng 0 ở trên cùng
     ax.set_xlim(0, width)
@@ -1053,3 +1106,255 @@ def draw_energy_path(instance: Instance, result: EnergySearchResult) -> Figure:
 
     charge_cells = _extract_charge_cells(instance, result)
     return draw_map(instance, routes, title=title, charge_points=charge_cells)
+
+
+def draw_search_case(
+    case: RouteCase,
+    paths: Mapping[str, Sequence[Cell]],
+    *,
+    title: str | None = None,
+) -> Figure:
+    """Vẽ một ca tìm đường độc lập bằng ``ax.imshow`` kèm các đường đi so sánh (MS14 §4.1).
+
+    Dùng chung bảng màu địa hình với ``draw_map``; với lưới lớn (``max(rows, cols) > 20``),
+    ẩn chữ trên từng ô chậm, đặt vạch chia mỗi 5 ô, đường lưới mảnh (≤ 0.3 pt), không vẽ
+    marker trên đường đi và giới hạn bề rộng hình ≤ 8.5 inch để hiển thị nhanh trên lưới 50×50.
+    Hàm thuần matplotlib, không import ``streamlit`` hay ``ui.route_panel`` lúc chạy.
+    """
+    height = len(case.grid)
+    width = len(case.grid[0]) if height > 0 else 0
+    is_large = max(height, width) > 20
+
+    start_cell: Cell = (int(case.start[0]), int(case.start[1]))
+    goal_cell: Cell = (int(case.goal[0]), int(case.goal[1]))
+
+    rgb_map = {k: to_rgb(v) for k, v in _TERRAIN_FILL.items()}
+    start_rgb = to_rgb("#DBEAFE")
+    goal_rgb = to_rgb("#DCFCE7")
+    other_point_rgb = to_rgb("#F0FDF4")
+    default_rgb = rgb_map["normal"]
+
+    # Xây mảng RGB địa hình để vẽ bằng một lệnh imshow duy nhất (tối ưu cho 50×50).
+    image: list[list[tuple[float, float, float]]] = []
+    for r_idx, row_str in enumerate(case.grid):
+        rgb_row: list[tuple[float, float, float]] = []
+        for c_idx, ch in enumerate(row_str):
+            kind = case.terrain.get(ch, "normal")
+            cell: Cell = (r_idx, c_idx)
+            color_rgb = rgb_map.get(kind, default_rgb)
+            if kind != "shelf":
+                if cell == start_cell:
+                    color_rgb = start_rgb
+                elif cell == goal_cell:
+                    color_rgb = goal_rgb
+                elif not is_large and cell in case.point_labels:
+                    color_rgb = other_point_rgb
+            rgb_row.append(color_rgb)
+        image.append(rgb_row)
+
+    if is_large:
+        aspect = height / max(width, 1)
+        fig_w = min(8.4, max(6.6, width * 0.16 + 0.8))
+        fig_h = min(8.4, max(5.8, fig_w * aspect + 0.8))
+    else:
+        fig_w = max(5.2, min(8.5, width * 0.64 + 1.4))
+        fig_h = max(4.4, min(8.0, height * 0.62 + 1.3))
+
+    fig = Figure(figsize=(fig_w, fig_h), dpi=110)
+    FigureCanvasAgg(fig)
+    ax = fig.add_subplot(111)
+
+    if height > 0 and width > 0:
+        ax.imshow(
+            image,
+            extent=(0.0, float(width), float(height), 0.0),
+            origin="upper",
+            interpolation="nearest",
+            zorder=1,
+        )
+
+    # Đường lưới mảnh cho lưới lớn (≤ 0.3 pt) và rõ hơn cho lưới nhỏ
+    ax.set_xticks(list(range(width + 1)), minor=True)
+    ax.set_yticks(list(range(height + 1)), minor=True)
+    ax.grid(which="minor", color=_GRID_EDGE, linewidth=0.25 if is_large else 0.75, zorder=2)
+    ax.tick_params(which="minor", length=0)
+
+    # Ghi chi phí ô chậm chỉ trên lưới nhỏ (≤ 20)
+    if not is_large:
+        slow_cost = str(case.cost.get("slow", 5))
+        slow_fs = 8.5 if max(height, width) <= 12 else 6.6
+        for r_idx, row_str in enumerate(case.grid):
+            for c_idx, ch in enumerate(row_str):
+                if case.terrain.get(ch) != "slow":
+                    continue
+                cell = (r_idx, c_idx)
+                if cell in case.point_labels or cell in (start_cell, goal_cell):
+                    continue
+                ax.text(
+                    c_idx + 0.5,
+                    r_idx + 0.5,
+                    slow_cost,
+                    ha="center",
+                    va="center",
+                    fontsize=slow_fs,
+                    fontweight="bold",
+                    color="#92400E",
+                    zorder=3,
+                )
+
+    # Vẽ các đường đi theo thứ tự màu ROUTE_COLORS
+    valid_paths: list[tuple[str, Sequence[Cell]]] = [
+        (label, cells) for label, cells in paths.items() if cells
+    ]
+    n_paths = len(valid_paths)
+    if n_paths > 1:
+        offset_step = (
+            min(0.14, 0.32 / max(n_paths - 1, 1))
+            if is_large
+            else min(0.08, 0.24 / max(n_paths - 1, 1))
+        )
+    else:
+        offset_step = 0.0
+
+    for idx, (label, cells) in enumerate(valid_paths):
+        delta = (idx - (n_paths - 1) / 2.0) * offset_step
+        xs = [col + 0.5 + delta for (_row, col) in cells]
+        ys = [row + 0.5 + delta for (row, _col) in cells]
+        color = ROUTE_COLORS[idx % len(ROUTE_COLORS)]
+        if is_large:
+            ax.plot(
+                xs,
+                ys,
+                color=color,
+                linewidth=1.8,
+                alpha=0.90,
+                label=label,
+                zorder=4,
+            )
+        else:
+            ax.plot(
+                xs,
+                ys,
+                color=color,
+                linewidth=2.3,
+                alpha=0.88,
+                marker="o",
+                markersize=3.2,
+                label=label,
+                zorder=4,
+            )
+
+    # Khung nhấn mạnh điểm đầu (xanh dương) và điểm đích (xanh lá)
+    if 0 <= start_cell[0] < height and 0 <= start_cell[1] < width:
+        ax.add_patch(
+            Rectangle(
+                (start_cell[1] + 0.03, start_cell[0] + 0.03),
+                0.94,
+                0.94,
+                facecolor="none",
+                edgecolor="#2563EB",
+                linewidth=1.6,
+                zorder=5,
+            )
+        )
+    if 0 <= goal_cell[0] < height and 0 <= goal_cell[1] < width:
+        ax.add_patch(
+            Rectangle(
+                (goal_cell[1] + 0.03, goal_cell[0] + 0.03),
+                0.94,
+                0.94,
+                facecolor="none",
+                edgecolor="#16A34A",
+                linewidth=1.6,
+                zorder=5,
+            )
+        )
+
+    # Nhãn các điểm trên bản đồ (trên lưới lớn chỉ hiển thị đúng các point_labels, vd S và G)
+    labels_to_draw: dict[Cell, str] = dict(case.point_labels)
+    if start_cell == goal_cell:
+        labels_to_draw.setdefault(start_cell, "S/G")
+    else:
+        labels_to_draw.setdefault(start_cell, "S")
+        labels_to_draw.setdefault(goal_cell, "G")
+
+    point_fs = 7.6 if is_large else (8.8 if max(height, width) <= 12 else 7.0)
+    for cell, text in labels_to_draw.items():
+        r_idx, c_idx = cell
+        if not (0 <= r_idx < height and 0 <= c_idx < width):
+            continue
+        if cell == start_cell:
+            txt_color = "#1E3A8A"
+            box_bg = "#EFF6FF"
+            box_edge = "#2563EB" if is_large else "none"
+        elif cell == goal_cell:
+            txt_color = "#14532D"
+            box_bg = "#F0FDF4"
+            box_edge = "#16A34A" if is_large else "none"
+        else:
+            txt_color = "#14532D"
+            box_bg = "#F0FDF4"
+            box_edge = "none"
+
+        ax.text(
+            c_idx + 0.5,
+            r_idx + 0.5,
+            text,
+            ha="center",
+            va="center",
+            fontsize=point_fs,
+            fontweight="bold",
+            color=txt_color,
+            bbox={
+                "boxstyle": "round,pad=0.14",
+                "facecolor": box_bg,
+                "edgecolor": box_edge,
+                "linewidth": 0.9 if is_large else 0.0,
+                "alpha": 0.92,
+            },
+            zorder=6,
+        )
+
+    # Hệ trục: hàng 0 trên cùng; lưới lớn chia vạch mỗi 5 ô
+    ax.set_xlim(0, width)
+    ax.set_ylim(height, 0)
+    ax.set_aspect("equal")
+
+    if is_large:
+        x_ticks = list(range(0, width, 5))
+        y_ticks = list(range(0, height, 5))
+        tick_fs = 8.0
+    else:
+        x_ticks = list(range(width))
+        y_ticks = list(range(height))
+        tick_fs = 8.5 if max(height, width) <= 12 else 7.2
+
+    ax.set_xticks([c + 0.5 for c in x_ticks])
+    ax.set_xticklabels([str(c) for c in x_ticks], fontsize=tick_fs, color="#334155")
+    ax.set_yticks([r + 0.5 for r in y_ticks])
+    ax.set_yticklabels([str(r) for r in y_ticks], fontsize=tick_fs, color="#334155")
+    ax.tick_params(which="major", length=0)
+    ax.set_xlabel("Cột (col)", fontsize=9, color="#334155")
+    ax.set_ylabel("Hàng (row)", fontsize=9, color="#334155")
+
+    for spine in ax.spines.values():
+        spine.set_color("#94A3B8")
+        spine.set_linewidth(1.0)
+
+    resolved_title = case.label if title is None else title
+    if resolved_title:
+        ax.set_title(resolved_title, fontsize=10.5, fontweight="bold", color="#0F172A", pad=10)
+
+    if valid_paths:
+        ax.legend(
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.10 if is_large else -0.12),
+            ncol=min(2, n_paths),
+            frameon=True,
+            facecolor="#F8FAFC",
+            edgecolor="#E2E8F0",
+            fontsize=8.2,
+        )
+
+    fig.tight_layout()
+    return fig

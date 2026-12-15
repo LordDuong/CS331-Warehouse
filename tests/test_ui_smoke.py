@@ -135,7 +135,15 @@ def test_demo_steps_4a_and_4b_behave_as_expected() -> None:
     assert any("Khả thi" in msg.value for msg in at.success)
     assert any("✓" in info.value for info in at.info)
     assert at.multiselect(key="base_avail_R1").value == [1, 3]
-    df_tt = at.dataframe[1].value
+    df_tt = _find_dataframe_by_columns(
+        at,
+        [
+            "Robot",
+            "Slot 1 (16 phút)",
+            "Slot 2 (12 phút)",
+            "Slot 3 (16 phút)",
+        ],
+    )
     assert df_tt.loc[df_tt["Robot"] == "R1", "Slot 2 (12 phút)"].iloc[0] == "Idle"
 
     at.button(key="base_step_base-4b").click().run()
@@ -315,3 +323,91 @@ def test_tab2_battery_edits_energy_layer_and_c12_fallback() -> None:
     info_text = "\n".join(info.value for info in at.info)
     assert "C12" in info_text
     assert "A*" in info_text
+
+
+def test_route_panel_current_and_random_cases() -> None:
+    """Panel tìm đường (Module 1): bảng mặc định, kho ngẫu nhiên 10×10 Exp 1 và ca vây kín (§5)."""
+    route_cols = [
+        "Thuật toán",
+        "Tìm thấy",
+        "Số bước",
+        "Chi phí (phút)",
+        "Tối ưu",
+        "Node mở rộng",
+        "Thời gian (ms)",
+    ]
+    at = AppTest.from_file(APP_PATH, default_timeout=60).run()
+    assert not at.exception
+
+    # Mặc định: kho hiện tại depot -> A; A* chi phí 8, BFS chi phí 12
+    df_route = _find_dataframe_by_columns(at, route_cols)
+    by_algo = df_route.set_index("Thuật toán")
+    assert by_algo.loc["A*", "Chi phí (phút)"] == "8"
+    assert by_algo.loc["BFS", "Chi phí (phút)"] == "12"
+
+    # Chuyển sang kho ngẫu nhiên -> sinh ca 10×10, mật độ 0.1, không trọng số, seed 100100
+    at.radio(key="route_source").set_value("random").run()
+    assert not at.exception
+
+    at.selectbox(key="route_rand_size").select(10)
+    at.selectbox(key="route_rand_density").select(0.1)
+    at.checkbox(key="route_rand_weighted").uncheck()
+    at.number_input(key="route_rand_seed").set_value(100100)
+    at.button(key="route_rand_generate").click().run()
+    assert not at.exception
+
+    df_rand = _find_dataframe_by_columns(at, route_cols).set_index("Thuật toán")
+    assert df_rand.loc["BFS", "Số bước"] == "5"
+    assert int(df_rand.loc["BFS", "Node mở rộng"]) == 44
+    assert df_rand.loc["DFS", "Số bước"] == "55"
+
+    # Bật đích bị vây kín, seed 105000 -> cả 5 thuật toán đều 'Không'
+    at.checkbox(key="route_rand_walled").check()
+    at.number_input(key="route_rand_seed").set_value(105000)
+    at.button(key="route_rand_generate").click().run()
+    assert not at.exception
+
+    df_walled = _find_dataframe_by_columns(at, route_cols)
+    assert list(df_walled["Tìm thấy"]) == ["Không"] * 5
+
+
+def test_validation_slow_toggle_and_tab2_station_move() -> None:
+    """Kiểm tra 6 dòng ✅, đổi ô thường ↔ ô chậm tại (7,6) và dời trạm K ở Tab 2 (MS14 §5)."""
+    at = AppTest.from_file(APP_PATH, default_timeout=60).run()
+    assert not at.exception
+
+    # Mặc định có đủ 6 dòng kiểm tra đạt ✅
+    text = _all_messages(at)
+    assert text.count("✅") == 6
+
+    # Đổi ô (7,6) sang ô chậm -> vô nghiệm kèm task A; bấm lại -> khả thi
+    at.number_input(key="base_cell_row").set_value(7)
+    at.number_input(key="base_cell_col").set_value(6)
+    at.button(key="base_toggle_slow").click().run()
+    assert not at.exception
+    err_text = "\n".join(err.value for err in at.error)
+    assert "Vô nghiệm" in err_text
+    assert "Task A" in err_text
+
+    at.button(key="base_toggle_slow").click().run()
+    assert not at.exception
+    assert not at.error
+    assert any("Khả thi" in msg.value for msg in at.success)
+
+    # Tab 2: dời trạm K tới (2,4) -> K thật sự đổi tọa độ, riêng Tab 2 vẫn Khả thi
+    at.number_input(key="energy_station_row_K").set_value(2)
+    at.number_input(key="energy_station_col_K").set_value(4)
+    at.button(key="energy_move_K").click().run()
+    assert not at.exception
+    assert not at.error
+    assert at.session_state["energy_instance"].point_cell("K") == (2, 4)
+    assert any("Khả thi" in msg.value for msg in at.tabs[1].success)
+
+    # Thử dời trạm K trùng ô depot (3,4) -> báo lỗi nhắc depot ở Tab 2, K giữ nguyên (2,4)
+    at.number_input(key="energy_station_row_K").set_value(3)
+    at.number_input(key="energy_station_col_K").set_value(4)
+    at.button(key="energy_move_K").click().run()
+    assert not at.exception
+    assert any("depot" in err.value.lower() for err in at.tabs[1].error)
+    assert at.session_state["energy_instance"].point_cell("K") == (2, 4)
+    assert any("Khả thi" in msg.value for msg in at.tabs[1].success)

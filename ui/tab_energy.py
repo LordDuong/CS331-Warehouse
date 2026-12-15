@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
-import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
@@ -22,6 +23,7 @@ from ui.state import (
     Context,
     cached_energy_search,
     cached_plan_energy,
+    figure_to_png_uri,
     get_instance,
     reset_instance,
     resolve_energy_algo,
@@ -40,10 +42,13 @@ from warehouse.planner import (
     with_charge_params,
     with_refill,
     with_station_active,
+    with_station_cell,
 )
 
 _ACTIVE_STEP_KEY = "energy_active_step_id"
 _EDIT_ERROR_KEY = "energy_edit_error"
+_STATION_EDIT_ERROR_KEY = "energy_station_edit_error"
+_LAST_UPLOAD_SIG_KEY = "energy_last_upload_sig"
 _PATH_QUERY_KEY = "energy_path_query"
 _CUSTOM_POINT = "__custom__"
 
@@ -82,10 +87,14 @@ def _sync_editor_state(instance: Instance) -> None:
         st.session_state["energy_refill"] = bool(instance.energy.refill)
         for station in instance.energy.stations:
             st.session_state[f"energy_station_{station.id}"] = bool(station.active)
+            st.session_state[f"energy_station_row_{station.id}"] = int(station.cell[0])
+            st.session_state[f"energy_station_col_{station.id}"] = int(station.cell[1])
 
 
 def _ensure_editor_state(instance: Instance) -> None:
     """Khởi tạo các khóa widget trong expander 'Thông số pin' nếu chưa tồn tại trong phiên."""
+    height = len(instance.grid)
+    width = len(instance.grid[0]) if height > 0 else 0
     if (
         "energy_b_max_all" not in st.session_state
         and instance.robots
@@ -107,6 +116,16 @@ def _ensure_editor_state(instance: Instance) -> None:
             key = f"energy_station_{station.id}"
             if key not in st.session_state:
                 st.session_state[key] = bool(station.active)
+            row_key = f"energy_station_row_{station.id}"
+            col_key = f"energy_station_col_{station.id}"
+            if row_key not in st.session_state:
+                st.session_state[row_key] = int(station.cell[0])
+            elif height > 0:
+                st.session_state[row_key] = min(max(int(st.session_state[row_key]), 0), height - 1)
+            if col_key not in st.session_state:
+                st.session_state[col_key] = int(station.cell[1])
+            elif width > 0:
+                st.session_state[col_key] = min(max(int(st.session_state[col_key]), 0), width - 1)
 
 
 def _apply_edit(updated: Instance) -> None:
@@ -114,6 +133,7 @@ def _apply_edit(updated: Instance) -> None:
     set_instance(ENERGY_INSTANCE_KEY, updated)
     st.session_state[_ACTIVE_STEP_KEY] = None
     st.session_state.pop(_EDIT_ERROR_KEY, None)
+    st.session_state.pop(_STATION_EDIT_ERROR_KEY, None)
     _sync_editor_state(updated)
 
 
@@ -129,6 +149,7 @@ def _on_select_demo_step(step: DemoStep) -> None:
     set_instance(ENERGY_INSTANCE_KEY, updated)
     st.session_state[_ACTIVE_STEP_KEY] = step.id
     st.session_state.pop(_EDIT_ERROR_KEY, None)
+    st.session_state.pop(_STATION_EDIT_ERROR_KEY, None)
     _sync_editor_state(updated)
 
 
@@ -137,6 +158,7 @@ def _on_reset_demo() -> None:
     restored = reset_instance(ENERGY_INSTANCE_KEY, energy_default)
     st.session_state[_ACTIVE_STEP_KEY] = None
     st.session_state.pop(_EDIT_ERROR_KEY, None)
+    st.session_state.pop(_STATION_EDIT_ERROR_KEY, None)
     _sync_editor_state(restored)
 
 
@@ -208,6 +230,20 @@ def _on_toggle_refill() -> None:
         updated = with_refill(instance, refill)
     except InstanceError as exc:
         _reject_edit(instance, exc)
+        return
+    _apply_edit(updated)
+
+
+def _on_move_station(station_id: str) -> None:
+    """Callback dời trạm sạc ``station_id`` tới tọa độ mới qua ``with_station_cell`` (MS14 §4.4)."""
+    instance = get_instance(ENERGY_INSTANCE_KEY, energy_default)
+    row = int(st.session_state.get(f"energy_station_row_{station_id}", 0))
+    col = int(st.session_state.get(f"energy_station_col_{station_id}", 0))
+    try:
+        updated = with_station_cell(instance, station_id, (row, col))
+    except InstanceError as exc:
+        st.session_state[_STATION_EDIT_ERROR_KEY] = str(exc)
+        _sync_editor_state(instance)
         return
     _apply_edit(updated)
 
@@ -316,6 +352,101 @@ def _build_map_routes_and_charges(
         if leg is not None and leg.found and leg.path:
             routes[f"Task {task.id} (chiều đi: {leg.time}′)"] = leg.path
     return routes, charge_points
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_energy_map_uri(
+    instance_json: str,
+    algo: str,
+    method: str,
+    time_limit_s: float,
+    show_energy_layer: bool,
+) -> str:
+    """Vẽ và lưu cache ảnh PNG bản đồ Tab 2 theo instance, kế hoạch và lớp energy map."""
+    instance = instance_io.loads(instance_json)
+    plan = cached_plan_energy(instance_json, algo, method, time_limit_s)
+    energy_layer: list[list[int | None]] | None = None
+    if show_energy_layer:
+        active_cells = [s.cell for s in instance.active_stations()]
+        energy_layer = energy_map_matrix(Grid.from_instance(instance), active_cells)
+    map_routes, charge_points = _build_map_routes_and_charges(instance, plan)
+    map_title = (
+        "Lộ trình theo lịch (có trạm sạc)"
+        if plan.status == "solved"
+        else "Đường đi chiều đi từ depot (kế hoạch chưa khả thi)"
+    )
+    fig = draw_map(
+        instance,
+        map_routes,
+        title=map_title,
+        energy_layer=energy_layer,
+        charge_points=charge_points,
+    )
+    return figure_to_png_uri(fig)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_energy_gantt_uri(
+    instance_json: str,
+    algo: str,
+    method: str,
+    time_limit_s: float,
+) -> str:
+    """Vẽ và lưu cache ảnh PNG biểu đồ Gantt có đoạn sạc trên Tab 2."""
+    instance = instance_io.loads(instance_json)
+    plan = cached_plan_energy(instance_json, algo, method, time_limit_s)
+    segments = (
+        {
+            (row.robot, row.slot): activity_segments(instance, plan.legs, row)
+            for row in plan.timetable
+            if row.activity != "idle"
+        }
+        if plan.status == "solved"
+        else {}
+    )
+    fig = draw_gantt(instance, plan, segments=segments)
+    return figure_to_png_uri(fig)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_energy_battery_uri(
+    instance_json: str,
+    algo: str,
+    method: str,
+    time_limit_s: float,
+) -> str:
+    """Vẽ và lưu cache ảnh PNG biểu đồ pin theo robot trên Tab 2."""
+    instance = instance_io.loads(instance_json)
+    plan = cached_plan_energy(instance_json, algo, method, time_limit_s)
+    fig = draw_battery(instance, plan, plan.legs)
+    return figure_to_png_uri(fig)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_energy_path_uri(
+    instance_json: str,
+    start: Cell,
+    b_start: int,
+    goal: Cell,
+    algo: str,
+    prune_energy_map: bool,
+    prune_dominance: bool,
+    b_max: int | None,
+) -> str:
+    """Vẽ và lưu cache ảnh PNG lộ trình truy vấn 'Tìm đường có pin' (M2)."""
+    instance = instance_io.loads(instance_json)
+    res = cached_energy_search(
+        instance_json,
+        start,
+        b_start,
+        goal,
+        algo,
+        prune_energy_map,
+        prune_dominance,
+        b_max,
+    )
+    fig = draw_energy_path(instance, res)
+    return figure_to_png_uri(fig)
 
 
 def _build_timetable_df(plan: Plan) -> pd.DataFrame:
@@ -450,6 +581,105 @@ def _render_battery_editor(instance: Instance) -> None:
                 )
 
 
+def _render_station_and_data_editor(instance: Instance) -> None:
+    """Hiển thị expander 'Chỉnh trạm và dữ liệu': dời trạm sạc và nhập/xuất JSON (MS14 §4.4)."""
+    pending_error: str | None = st.session_state.pop(_STATION_EDIT_ERROR_KEY, None)
+    height = len(instance.grid)
+    width = len(instance.grid[0]) if height > 0 else 0
+
+    with st.expander("Chỉnh trạm và dữ liệu", expanded=bool(pending_error)):
+        if pending_error:
+            st.error(pending_error)
+
+        st.markdown("**Dời vị trí trạm sạc**")
+        stations = instance.energy.stations if instance.energy is not None else ()
+        if not stations:
+            st.caption("Instance hiện không khai báo trạm sạc nào.")
+        else:
+            for station in stations:
+                state_desc = "đang bật" if station.active else "đang tắt"
+                c_lbl, c_row, c_col, c_btn = st.columns(
+                    [1.3, 1.0, 1.0, 1.1], vertical_alignment="bottom"
+                )
+                with c_lbl:
+                    st.markdown(f"**Trạm {station.id}** hiện tại `{station.cell}` ({state_desc})")
+                with c_row:
+                    st.number_input(
+                        f"Hàng trạm {station.id}",
+                        min_value=0,
+                        max_value=max(height - 1, 0),
+                        step=1,
+                        key=f"energy_station_row_{station.id}",
+                    )
+                with c_col:
+                    st.number_input(
+                        f"Cột trạm {station.id}",
+                        min_value=0,
+                        max_value=max(width - 1, 0),
+                        step=1,
+                        key=f"energy_station_col_{station.id}",
+                    )
+                with c_btn:
+                    st.button(
+                        "Dời trạm",
+                        key=f"energy_move_{station.id}",
+                        on_click=_on_move_station,
+                        args=(station.id,),
+                        width="stretch",
+                    )
+            st.caption("Trạm sạc phải nằm trên ô thường (.) và không được đặt trùng ô depot.")
+
+        st.markdown("**Nhập / xuất dữ liệu JSON**")
+        dl_col, ul_col = st.columns(2)
+        pretty_json = json.dumps(instance_io.to_dict(instance), indent=2, ensure_ascii=False) + "\n"
+        with dl_col:
+            st.download_button(
+                "Tải xuống instance JSON",
+                data=pretty_json.encode("utf-8"),
+                file_name=f"{instance.name or 'warehouse_energy'}.json",
+                mime="application/json",
+                key="energy_download_json",
+                width="stretch",
+            )
+        with ul_col:
+            uploaded = st.file_uploader(
+                "Tải lên instance JSON",
+                type=["json"],
+                key="energy_upload_json",
+            )
+            if uploaded is not None:
+                raw_bytes = uploaded.getvalue()
+                sig = (
+                    uploaded.name,
+                    len(raw_bytes),
+                    hashlib.sha256(raw_bytes).hexdigest(),
+                )
+                if st.session_state.get(_LAST_UPLOAD_SIG_KEY) != sig:
+                    st.session_state[_LAST_UPLOAD_SIG_KEY] = sig
+                    try:
+                        text = raw_bytes.decode("utf-8")
+                        loaded = instance_io.loads(text)
+                    except UnicodeDecodeError:
+                        st.error("Tệp tải lên không phải mã hóa UTF-8 hợp lệ.")
+                    except InstanceError as exc:
+                        st.error(str(exc))
+                    else:
+                        if loaded.energy is None or not loaded.energy.enabled:
+                            st.error(
+                                "Tab Base + pin yêu cầu instance có khối 'energy' đang bật "
+                                "(enabled: true) cho phần pin và trạm sạc. Instance cũ được giữ "
+                                "nguyên."
+                            )
+                        else:
+                            set_instance(ENERGY_INSTANCE_KEY, loaded)
+                            st.session_state[_ACTIVE_STEP_KEY] = None
+                            st.session_state.pop(_EDIT_ERROR_KEY, None)
+                            st.session_state.pop(_STATION_EDIT_ERROR_KEY, None)
+                            st.session_state.pop(_PATH_QUERY_KEY, None)
+                            _sync_editor_state(loaded)
+                            st.rerun()
+
+
 def _point_label(instance: Instance, key: str) -> str:
     """Định dạng tên hiển thị cho lựa chọn điểm đầu/đích trong form 'Tìm đường có pin'."""
     if key == _CUSTOM_POINT:
@@ -490,6 +720,34 @@ def _render_energy_path_query(instance: Instance, instance_json: str) -> None:
     robot_ids = [r.id for r in instance.robots]
     robot_bmax_label = {r.id: f"{r.id} (B_max = {r.B_max})" for r in instance.robots}
     algo_keys = list(ALGO_LABELS)
+
+    # Tránh lỗi khóa phiên cũ nếu vừa tải lên JSON có tập task/trạm/robot hoặc kích thước lưới khác
+    if (
+        "energy_path_start_select" in st.session_state
+        and st.session_state["energy_path_start_select"] not in point_options
+    ):
+        st.session_state["energy_path_start_select"] = "depot"
+    if (
+        "energy_path_goal_select" in st.session_state
+        and st.session_state["energy_path_goal_select"] not in point_options
+    ):
+        st.session_state["energy_path_goal_select"] = point_options[default_goal_idx]
+    if (
+        robot_ids
+        and "energy_path_robot" in st.session_state
+        and st.session_state["energy_path_robot"] not in robot_ids
+    ):
+        st.session_state["energy_path_robot"] = robot_ids[0]
+    for row_key in ("energy_path_start_row", "energy_path_goal_row"):
+        if row_key in st.session_state and height > 0:
+            val = int(st.session_state[row_key])
+            if not (0 <= val < height):
+                st.session_state[row_key] = min(max(val, 0), height - 1)
+    for col_key in ("energy_path_start_col", "energy_path_goal_col"):
+        if col_key in st.session_state and width > 0:
+            val = int(st.session_state[col_key])
+            if not (0 <= val < width):
+                st.session_state[col_key] = min(max(val, 0), width - 1)
 
     with st.form(key="energy_path_form"):
         r1_c1, r1_c2, r1_c3 = st.columns([1.2, 1.2, 1.0])
@@ -676,9 +934,17 @@ def _render_energy_path_query(instance: Instance, instance_json: str) -> None:
     pm5.metric("Trạng thái sinh", str(res.states_generated))
     pm6.metric("Thời gian chạy", f"{res.time_ms:.2f} ms")
 
-    fig_path = draw_energy_path(instance, res)
-    st.pyplot(fig_path)
-    plt.close(fig_path)
+    path_uri = _cached_energy_path_uri(
+        instance_json,
+        q_start,
+        int(saved_query["b_start"]),
+        q_goal,
+        str(saved_query["algo"]),
+        bool(saved_query["prune_map"]),
+        bool(saved_query["prune_dom"]),
+        q_b_max,
+    )
+    st.image(path_uri, width="stretch")
 
 
 def render(ctx: Context) -> None:
@@ -739,8 +1005,9 @@ def render(ctx: Context) -> None:
         else:
             st.warning(banner_md)
 
-    # 3. Thông số pin (expander)
+    # 3. Thông số pin & Chỉnh trạm/dữ liệu (expanders)
     _render_battery_editor(instance)
+    _render_station_and_data_editor(instance)
 
     # 4. Kết quả lịch: trạng thái, chẩn đoán 5 bước, thống kê, bảng thời gian biểu, Gantt, pin
     st.markdown("### Kết quả lịch")
@@ -800,28 +1067,13 @@ def render(ctx: Context) -> None:
                 "(Dijkstra ngược)."
             ),
         )
-        energy_layer: list[list[int | None]] | None = None
-        if show_energy_layer:
-            active_cells = [s.cell for s in instance.active_stations()]
-            energy_layer = energy_map_matrix(Grid.from_instance(instance), active_cells)
-            if not active_cells:
-                st.caption("Hiện không có trạm sạc nào đang bật (mọi ô hiển thị ∞).")
+        if show_energy_layer and not instance.active_stations():
+            st.caption("Hiện không có trạm sạc nào đang bật (mọi ô hiển thị ∞).")
 
-        map_routes, charge_points = _build_map_routes_and_charges(instance, plan)
-        map_title = (
-            "Lộ trình theo lịch (có trạm sạc)"
-            if plan.status == "solved"
-            else "Đường đi chiều đi từ depot (kế hoạch chưa khả thi)"
+        map_uri = _cached_energy_map_uri(
+            instance_json, effective_algo, ctx.method, ctx.time_limit_s, show_energy_layer
         )
-        fig_map = draw_map(
-            instance,
-            map_routes,
-            title=map_title,
-            energy_layer=energy_layer,
-            charge_points=charge_points,
-        )
-        st.pyplot(fig_map)
-        plt.close(fig_map)
+        st.image(map_uri, width="stretch")
         st.caption(
             "Ô tím đậm = trạm sạc đang bật · Ô xám nhạt nét đứt = trạm đang tắt · "
             "⚡ = điểm sạc trong lịch · Màu lộ trình task đồng bộ với Gantt và biểu đồ pin."
@@ -829,23 +1081,16 @@ def render(ctx: Context) -> None:
 
     with right_col:
         st.markdown("#### Biểu đồ Gantt (có đoạn sạc)")
-        segments = (
-            {
-                (row.robot, row.slot): activity_segments(instance, plan.legs, row)
-                for row in plan.timetable
-                if row.activity != "idle"
-            }
-            if plan.status == "solved"
-            else {}
+        gantt_uri = _cached_energy_gantt_uri(
+            instance_json, effective_algo, ctx.method, ctx.time_limit_s
         )
-        fig_gantt = draw_gantt(instance, plan, segments=segments)
-        st.pyplot(fig_gantt)
-        plt.close(fig_gantt)
+        st.image(gantt_uri, width="stretch")
 
         st.markdown("#### Biểu đồ pin theo robot")
-        fig_battery = draw_battery(instance, plan, plan.legs)
-        st.pyplot(fig_battery)
-        plt.close(fig_battery)
+        battery_uri = _cached_energy_battery_uri(
+            instance_json, effective_algo, ctx.method, ctx.time_limit_s
+        )
+        st.image(battery_uri, width="stretch")
 
     # 6. Bảng chặng và bảng chế độ hoạt động
     st.markdown("### Bảng chặng")

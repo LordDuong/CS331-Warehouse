@@ -5,19 +5,23 @@ from __future__ import annotations
 import hashlib
 import json
 
-import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
 from ui.draw import draw_gantt, draw_map
 from ui.experiments_view import render_base_experiments
+from ui.route_panel import render_route_panel
 from ui.state import (
     Context,
     cached_plan_base,
+    figure_to_png_uri,
     get_instance,
     reset_instance,
     set_instance,
 )
+from ui.task_editor import TASK_COLUMNS, instance_with_task_rows, tasks_to_rows
+from ui.timeline import robot_positions
+from ui.validation import base_checks
 from warehouse import instance_io
 from warehouse.demo import BASE_STEPS, DemoStep, base_default
 from warehouse.instance_io import InstanceError
@@ -34,6 +38,7 @@ _ACTIVE_STEP_KEY = "base_active_step_id"
 _HIGHLIGHT_KEY = "base_highlight_cells"
 _EDIT_ERROR_KEY = "base_edit_error"
 _LAST_UPLOAD_SIG_KEY = "base_last_upload_sig"
+_TASK_EDITOR_VERSION_KEY = "base_task_editor_version"
 
 _STATUS_VI: dict[str, str] = {
     "solved": "Khả thi",
@@ -68,6 +73,13 @@ def _diff_cells(before: Instance, after: Instance) -> tuple[Cell, ...]:
             if ch_a != ch_b:
                 changed.append((r_idx, c_idx))
     return tuple(changed)
+
+
+def _bump_task_editor_version() -> None:
+    """Tăng phiên bản khóa ``st.data_editor`` để loại bỏ chỉnh sửa cũ khi thay instance."""
+    st.session_state[_TASK_EDITOR_VERSION_KEY] = (
+        int(st.session_state.get(_TASK_EDITOR_VERSION_KEY, 0)) + 1
+    )
 
 
 def _sync_editor_state(instance: Instance) -> None:
@@ -109,6 +121,7 @@ def _ensure_editor_state(instance: Instance) -> None:
     if width > 0:
         cur_col = int(st.session_state.get("base_cell_col", 0))
         st.session_state["base_cell_col"] = min(max(cur_col, 0), width - 1)
+    st.session_state.setdefault(_TASK_EDITOR_VERSION_KEY, 0)
 
 
 def _on_select_demo_step(step: DemoStep) -> None:
@@ -118,8 +131,10 @@ def _on_select_demo_step(step: DemoStep) -> None:
     set_instance(BASE_INSTANCE_KEY, updated)
     st.session_state[_ACTIVE_STEP_KEY] = step.id
     st.session_state[_HIGHLIGHT_KEY] = _diff_cells(default_inst, updated)
+    st.session_state["base_time_slider"] = 0
     st.session_state.pop(_EDIT_ERROR_KEY, None)
     _sync_editor_state(updated)
+    _bump_task_editor_version()
 
 
 def _on_reset_demo() -> None:
@@ -127,8 +142,10 @@ def _on_reset_demo() -> None:
     restored = reset_instance(BASE_INSTANCE_KEY, base_default)
     st.session_state[_ACTIVE_STEP_KEY] = None
     st.session_state[_HIGHLIGHT_KEY] = ()
+    st.session_state["base_time_slider"] = 0
     st.session_state.pop(_EDIT_ERROR_KEY, None)
     _sync_editor_state(restored)
+    _bump_task_editor_version()
 
 
 def _on_toggle_cell() -> None:
@@ -153,6 +170,37 @@ def _on_toggle_cell() -> None:
     st.session_state[_HIGHLIGHT_KEY] = ((row, col),)
     st.session_state.pop(_EDIT_ERROR_KEY, None)
     _sync_editor_state(updated)
+    _bump_task_editor_version()
+
+
+def _on_toggle_slow() -> None:
+    """Callback đổi ô thường ↔ ô chậm tại (row, col); từ chối nếu ô đang là kệ (MS14 §4.4)."""
+    instance = get_instance(BASE_INSTANCE_KEY, base_default)
+    row = int(st.session_state.get("base_cell_row", 0))
+    col = int(st.session_state.get("base_cell_col", 0))
+
+    cur_char = instance.grid[row][col]
+    cur_kind = instance.terrain.get(cur_char)
+    if cur_kind == "shelf":
+        st.session_state[_EDIT_ERROR_KEY] = "Ô đang là kệ; đổi sang ô thường trước."
+        return
+
+    normal_char = _find_terrain_char(instance, "normal", ".")
+    slow_char = _find_terrain_char(instance, "slow", "~")
+    target_char = normal_char if cur_kind == "slow" else slow_char
+
+    try:
+        updated = with_cell(instance, (row, col), target_char)
+    except InstanceError as exc:
+        st.session_state[_EDIT_ERROR_KEY] = str(exc)
+        return
+
+    set_instance(BASE_INSTANCE_KEY, updated)
+    st.session_state[_ACTIVE_STEP_KEY] = None
+    st.session_state[_HIGHLIGHT_KEY] = ((row, col),)
+    st.session_state.pop(_EDIT_ERROR_KEY, None)
+    _sync_editor_state(updated)
+    _bump_task_editor_version()
 
 
 def _format_step_comparison(step: DemoStep, plan: Plan) -> tuple[str, bool]:
@@ -198,6 +246,49 @@ def _build_map_routes(instance: Instance, plan: Plan) -> dict[str, tuple[Cell, .
         if leg is not None and leg.found and leg.path:
             routes[f"Task {task.id} (chiều đi: {leg.time}′)"] = leg.path
     return routes
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_base_map_uri(
+    instance_json: str,
+    algo: str,
+    method: str,
+    time_limit_s: float,
+    highlight_cells: tuple[Cell, ...],
+    robot_pos_items: tuple[tuple[str, Cell], ...] | None = None,
+) -> str:
+    """Vẽ và lưu cache ảnh PNG bản đồ Tab 1 theo instance, kế hoạch, ô nhấn và vị trí robot."""
+    instance = instance_io.loads(instance_json)
+    plan = cached_plan_base(instance_json, algo, method, time_limit_s)
+    map_routes = _build_map_routes(instance, plan)
+    map_title = (
+        "Lộ trình đi-về theo lịch"
+        if plan.status == "solved"
+        else "Đường đi chiều đi từ depot (kế hoạch chưa khả thi)"
+    )
+    pos_dict = dict(robot_pos_items) if robot_pos_items is not None else None
+    fig = draw_map(
+        instance,
+        map_routes,
+        highlight=highlight_cells,
+        title=map_title,
+        robot_positions=pos_dict,
+    )
+    return figure_to_png_uri(fig)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_base_gantt_uri(
+    instance_json: str,
+    algo: str,
+    method: str,
+    time_limit_s: float,
+) -> str:
+    """Vẽ và lưu cache ảnh PNG biểu đồ Gantt Tab 1 theo instance và kế hoạch."""
+    instance = instance_io.loads(instance_json)
+    plan = cached_plan_base(instance_json, algo, method, time_limit_s)
+    fig = draw_gantt(instance, plan)
+    return figure_to_png_uri(fig)
 
 
 def _build_round_trip_df(instance: Instance, plan: Plan) -> pd.DataFrame:
@@ -271,6 +362,7 @@ def _render_editor(instance: Instance) -> None:
                     set_instance(BASE_INSTANCE_KEY, updated)
                     st.session_state[_ACTIVE_STEP_KEY] = None
                     st.session_state[_HIGHLIGHT_KEY] = ()
+                    _bump_task_editor_version()
                     st.rerun()
 
         # 2. Slot sẵn sàng của từng robot
@@ -294,13 +386,52 @@ def _render_editor(instance: Instance) -> None:
                     set_instance(BASE_INSTANCE_KEY, updated)
                     st.session_state[_ACTIVE_STEP_KEY] = None
                     st.session_state[_HIGHLIGHT_KEY] = ()
+                    _bump_task_editor_version()
                     st.rerun()
 
-        # 3. Đổi kệ hàng ↔ ô thường
-        st.markdown("**Đổi vật cản trên bản đồ**")
+        # 3. Danh sách task (thêm / sửa / xóa task — MS14 §4.2)
+        st.markdown("**Danh sách task**")
+        editor_version = int(st.session_state.get(_TASK_EDITOR_VERSION_KEY, 0))
+        task_df = pd.DataFrame(tasks_to_rows(instance), columns=TASK_COLUMNS)
+        edited_tasks_df = st.data_editor(
+            task_df,
+            num_rows="dynamic",
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "Mã task": st.column_config.TextColumn("Mã task"),
+                "Hàng": st.column_config.NumberColumn("Hàng", step=1),
+                "Cột": st.column_config.NumberColumn("Cột", step=1),
+                "Robot được phép": st.column_config.TextColumn("Robot được phép"),
+                "Slot sớm nhất": st.column_config.NumberColumn("Slot sớm nhất", step=1),
+                "Slot muộn nhất": st.column_config.NumberColumn("Slot muộn nhất", step=1),
+                "Làm sau": st.column_config.TextColumn("Làm sau"),
+            },
+            key=f"base_task_editor_{editor_version}",
+        )
+        st.caption(
+            "Ô lấy hàng phải là ô thường; để trống cột robot = mọi robot; để trống slot = cả ca"
+        )
+        if st.button("Áp dụng thay đổi task", key="base_apply_tasks"):
+            try:
+                updated = instance_with_task_rows(instance, edited_tasks_df.to_dict("records"))
+            except (InstanceError, ValueError) as exc:
+                st.error(str(exc))
+            else:
+                set_instance(BASE_INSTANCE_KEY, updated)
+                st.session_state[_ACTIVE_STEP_KEY] = None
+                st.session_state[_HIGHLIGHT_KEY] = ()
+                _sync_editor_state(updated)
+                _bump_task_editor_version()
+                st.rerun()
+
+        # 4. Đổi kệ hàng ↔ ô thường và ô thường ↔ ô chậm (MS14 §4.4)
+        st.markdown("**Đổi vật cản và ô chậm trên bản đồ**")
         height = len(instance.grid)
         width = len(instance.grid[0]) if height > 0 else 0
-        c_row, c_col, c_btn = st.columns([1, 1, 1.4], vertical_alignment="bottom")
+        c_row, c_col, c_btn_shelf, c_btn_slow = st.columns(
+            [0.9, 0.9, 1.3, 1.4], vertical_alignment="bottom"
+        )
         with c_row:
             sel_row = int(
                 st.number_input(
@@ -321,11 +452,18 @@ def _render_editor(instance: Instance) -> None:
                     key="base_cell_col",
                 )
             )
-        with c_btn:
+        with c_btn_shelf:
             st.button(
                 "Đổi kệ ↔ ô thường",
                 key="base_toggle_cell",
                 on_click=_on_toggle_cell,
+                width="stretch",
+            )
+        with c_btn_slow:
+            st.button(
+                "Đổi ô thường ↔ ô chậm",
+                key="base_toggle_slow",
+                on_click=_on_toggle_slow,
                 width="stretch",
             )
         if height > 0 and width > 0:
@@ -333,7 +471,7 @@ def _render_editor(instance: Instance) -> None:
             cur_kind = instance.terrain.get(cur_ch, "normal")
             st.caption(f"Ô ({sel_row}, {sel_col}) hiện tại: {_TERRAIN_VI.get(cur_kind, cur_kind)}.")
 
-        # 4. Tải xuống / tải lên JSON
+        # 5. Tải xuống / tải lên JSON
         st.markdown("**Nhập / xuất dữ liệu JSON**")
         dl_col, ul_col = st.columns(2)
         pretty_json = json.dumps(instance_io.to_dict(instance), indent=2, ensure_ascii=False) + "\n"
@@ -373,6 +511,7 @@ def _render_editor(instance: Instance) -> None:
                         st.session_state[_ACTIVE_STEP_KEY] = None
                         st.session_state[_HIGHLIGHT_KEY] = ()
                         _sync_editor_state(loaded)
+                        _bump_task_editor_version()
                         st.rerun()
 
 
@@ -458,15 +597,35 @@ def render(ctx: Context) -> None:
 
     with left_col:
         st.markdown("#### Bản đồ kho và lộ trình")
-        map_routes = _build_map_routes(instance, plan)
-        map_title = (
-            "Lộ trình đi-về theo lịch"
-            if plan.status == "solved"
-            else "Đường đi chiều đi từ depot (kế hoạch chưa khả thi)"
+        robot_pos_items: tuple[tuple[str, Cell], ...] | None = None
+        if plan.status == "solved":
+            total_minutes = max(sum(instance.slots), 1)
+            cur_min = int(st.session_state.get("base_time_slider", 0))
+            st.session_state["base_time_slider"] = min(max(cur_min, 0), total_minutes)
+            with st.expander("Vị trí robot theo thời gian", expanded=False):
+                minute = int(
+                    st.slider(
+                        "Thời điểm t (phút)",
+                        min_value=0,
+                        max_value=total_minutes,
+                        step=1,
+                        key="base_time_slider",
+                    )
+                )
+                positions = robot_positions(instance, plan, minute)
+                robot_pos_items = tuple(positions.items())
+                pos_desc = " · ".join(f"**{rid}** tại `{cell}`" for rid, cell in positions.items())
+                st.caption(f"Phút **{minute}/{total_minutes}**: {pos_desc}.")
+
+        map_uri = _cached_base_map_uri(
+            instance_json,
+            ctx.algo,
+            ctx.method,
+            ctx.time_limit_s,
+            highlight_cells,
+            robot_pos_items,
         )
-        fig_map = draw_map(instance, map_routes, highlight=highlight_cells, title=map_title)
-        st.pyplot(fig_map)
-        plt.close(fig_map)
+        st.image(map_uri, width="stretch")
         st.caption(
             "Ô xám đậm = kệ hàng (#) · Ô vàng cam = ô chậm (~, 5 phút) · "
             "Ô trắng = ô thường (., 1 phút) · 0/Depot = trạm xuất phát · "
@@ -483,11 +642,25 @@ def render(ctx: Context) -> None:
         else:
             st.caption("Không có thời gian biểu khả thi để hiển thị.")
 
-        st.markdown("#### Biểu đồ Gantt")
-        fig_gantt = draw_gantt(instance, plan)
-        st.pyplot(fig_gantt)
-        plt.close(fig_gantt)
+        st.markdown("#### Kiểm tra lịch")
+        checks = base_checks(instance, plan)
+        if checks:
+            check_lines = [
+                f"✅ {item.label}" if item.ok else f"❌ {item.label} — {item.detail}"
+                for item in checks
+            ]
+            st.markdown("  \n".join(check_lines))
+        else:
+            st.caption("Chưa có thời gian biểu khả thi để kiểm tra.")
 
-    # 6. Mục thí nghiệm Exp 1, Exp 2 (MS05)
+        st.markdown("#### Biểu đồ Gantt")
+        gantt_uri = _cached_base_gantt_uri(instance_json, ctx.algo, ctx.method, ctx.time_limit_s)
+        st.image(gantt_uri, width="stretch")
+
+    # 6. Panel tìm đường so sánh 5 thuật toán — Module 1 (MS14 §4.1)
+    st.divider()
+    render_route_panel(instance)
+
+    # 7. Mục thí nghiệm Exp 1, Exp 2 (MS05)
     with st.expander("Thí nghiệm (Exp 1, Exp 2)", expanded=False):
         render_base_experiments()

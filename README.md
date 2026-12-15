@@ -72,7 +72,12 @@ Mặc định nạp [`data/assignment_instance.json`](data/assignment_instance.j
 | 4b | **`Khôi phục Slot 1; đặt kệ tại (6, 6)`** | **Vô nghiệm (đã chứng minh)**. Ô `(6, 6)` được tô nhấn trên bản đồ; chuyến đi-về của `A` tăng từ `16′` lên `20′` (> 16′ của Slot 1) trong khi `D` vẫn `16′`, nên chỉ **`Task A`** rỗng miền. |
 | Khôi phục | **`Khôi phục mặc định`** | Đưa Tab 1 về lại instance gốc (trạng thái **Khả thi**). |
 
-> **Mẹo kiểm chứng thêm ở Tab 1:** đổi thuật toán tìm đường ở thanh bên sang **`BFS`** trên kho mặc định — BFS đi xuyên hai ô chậm (`~`) nên `A` và `D` tốn `24′` đi-về (`12 + 12`), lịch lập tức thành **Vô nghiệm**. Mục **`Chỉnh dữ liệu`** cho phép tự sửa độ dài slot, lịch sẵn sàng của robot, bật/tắt kệ hàng tại `(row, col)` và tải lên/tải xuống JSON.
+> **Tính năng tương tác bổ sung ở Tab 1:**
+> - **Kiểm tra lịch (`ui/validation.py`):** ngay dưới bảng thời gian biểu, hệ thống chạy 6 kiểm tra độc lập (không gọi CSP/planner) tương ứng Figure 1 của đề bài và đánh dấu `✅` / `❌` kèm chi tiết vi phạm nếu có.
+> - **Vị trí robot theo thời gian (`ui/timeline.py`):** mở mục **`Vị trí robot theo thời gian`** ngay trên bản đồ khi lịch khả thi để kéo thanh trượt phút `t ∈ [0, Σ L_j]` và xem vị trí từng robot cập nhật trực tiếp trên bản đồ.
+> - **Tìm đường — so sánh 5 thuật toán (Module 1):** nằm ngay dưới phần bản đồ/Gantt, chạy đồng thời cả 5 thuật toán (`BFS`, `DFS`, `UCS`, `Greedy`, `A*`) độc lập với thanh bên trên **Kho hiện tại (tab 1)** (chọn Depot, từng Task hoặc ô tuỳ chọn) hoặc **Kho ngẫu nhiên (bộ sinh Exp 1)** (`10×10 / 20×20 / 50×50`, mật độ `0.1 / 0.2 / 0.3`, chi phí đều/không đều, chế độ *đích bị vây kín*, nhập lại đúng `seed` từ `results/exp1_search_raw.csv`, ví dụ `100100` hoặc `105000`, hoặc bấm **`Seed kế tiếp`**).
+> - **Chỉnh dữ liệu:** ngoài độ dài slot, lịch sẵn sàng của robot, bật/tắt kệ hàng (`# ↔ .`) và nhập/xuất JSON, Tab 1 bổ sung **trình sửa danh sách task** (thêm/sửa/xóa task trực tiếp rồi bấm **`Áp dụng thay đổi task`**) và nút **`Đổi ô thường ↔ ô chậm`** (`~ ↔ .`, ví dụ đặt `(7, 6)` thành ô chậm sẽ làm chuyến đi-về của `A` tăng lên `24′` và lịch thành **Vô nghiệm**).
+> - **Mẹo kiểm chứng BFS vs A*:** đổi thuật toán ở thanh bên sang **`BFS`** trên kho mặc định — BFS đi xuyên hai ô chậm (`~`) nên `A` và `D` tốn `24′` đi-về (`12 + 12`), lịch lập tức thành **Vô nghiệm**.
 
 ### Tab 2 — `Base + pin` (kịch bản 6 bước / 7 tình huống)
 
@@ -89,7 +94,8 @@ Mặc định nạp [`data/assignment_energy.json`](data/assignment_energy.json)
 | 6b | **`Bước 6b: b0(R2) = 22, bật thêm trạm L`** | **Khả thi**. Ở Slot 2, một robot sạc tại `K` và robot kia sạc tại `L` (cùng giải tỏa tranh trạm), rồi hoàn thành `B` và `C` ở Slot 3 (còn `2` pin). |
 | Khôi phục | **`Khôi phục mặc định`** | Trả Tab 2 về tình huống mặc định (`B_max = 26`, chỉ trạm `K` bật). |
 
-> **Hai tính năng tương tác bổ sung ở Tab 2:**
+> **Các tính năng tương tác bổ sung ở Tab 2:**
+> - **Chỉnh trạm và dữ liệu:** cho phép **dời vị trí từng trạm sạc** trên lưới (`with_station_cell`, tự động từ chối nếu trùng depot hoặc kệ hàng) và **nhập / xuất instance JSON** (từ chối tệp không bật khối `energy` và giữ nguyên instance cũ).
 > - Tích **`Lớp energy map`** ngay trên bản đồ để hiện nhiệt đồ năng lượng tối thiểu từ từng ô tới trạm sạc đang bật gần nhất (Dijkstra ngược).
 > - Kéo xuống mục **`Tìm đường có pin (truy vấn độc lập M2)`** và bấm **`Tìm đường có pin`** với giá trị mặc định (`depot`, `b_start = 5` → `A`, `A*`): khi `K` bật sẽ trả về **`Tới được nhờ sạc`** (`19` phút, `7` phút sạc); khi tắt `K` (ví dụ sau khi bấm Bước 4) sẽ trả về **`Có đường nhưng không đủ pin`**.
 
@@ -193,11 +199,11 @@ docker compose down
 │   ├── planner.py                  M6: plan_base, plan_energy, chẩn đoán 5 bước, hàm sửa thuần
 │   ├── demo.py                     M6/M8: kịch bản demo Base (4 bước) & Base + pin (6 bước)
 │   └── generator.py                M7: bộ sinh lưới và instance tất định theo seed
-├── ui/                             M8: giao diện Streamlit (state, draw thuần matplotlib, 2 tab, thí nghiệm)
+├── ui/                             M8: giao diện Streamlit (state, draw thuần matplotlib, 2 tab, route panel, task editor, validation, timeline, thí nghiệm)
 ├── experiments/                    M7: 6 script Exp 1..4+, run_all.py, make_report_tables.py
 ├── data/                           4 file instance JSON chuẩn (assignment, energy, figure2, legacy)
 ├── results/                        CSV, 17 biểu đồ PNG bản đầy đủ và results/README.md
-├── tests/                          22 bộ kiểm thử pytest (gồm brute_force.py, schedule_validator.py)
+├── tests/                          24 bộ kiểm thử pytest (gồm brute_force.py, schedule_validator.py, route_panel, ui_helpers)
 ├── docs/                           Đặc tả, kiến trúc, kiểm kê tiêu chí, khung báo cáo và nhật ký cột mốc
 └── legacy/                         Mã nguồn cũ chỉ để đối chiếu (không import)
 ```
