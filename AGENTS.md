@@ -55,7 +55,8 @@ formula — the spec states every formula you need (§6–§10).
 - **R7 — Layers.** `warehouse/` never imports `ui`, `experiments`, `streamlit`, `pandas`,
   `matplotlib`. `warehouse/planner.py` never imports `warehouse.search_energy`. Nothing imports `legacy/`.
   `warehouse/` never imports `web`. `web/bridge.py` and `web/build.py` import only the standard library,
-  `warehouse`, `ui.validation` and `ui.timeline`.
+  `warehouse`, `ui.validation`, `ui.timeline` and `ui.leg_quality` (MS16). These three `ui` modules
+  stay free of `streamlit`, `pandas` and `matplotlib`.
 - **R8 — Vocabulary.** Status ∈ `solved | infeasible | timeout`; energy outcome ∈ `no_charge |
   with_charge | no_path | insufficient_battery`; activity ∈ `direct | pre | post | charge | idle`;
   algo ∈ `bfs | dfs | ucs | greedy | astar`; method ∈ `bt | bt_mrv | bt_mrv_fc | mac`.

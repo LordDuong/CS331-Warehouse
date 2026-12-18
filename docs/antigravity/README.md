@@ -80,6 +80,8 @@ Khi kiểm tra plan của Antigravity ở bước 2, hãy xem:
 | 13 | [MS13](prompts/MS13-optional-mac-ac3.md) | (tùy chọn) MAC/AC-3 | ms12 | — | TV2 |
 | 14 | [MS14](prompts/MS14-ui-route-panel-editing.md) | Bảng so sánh 5 thuật toán tìm đường (trên kho hiện tại hoặc kho ngẫu nhiên từ bộ sinh Exp 1), sửa task, Kiểm tra lịch, dời trạm | ms12 | seed 100100 cho BFS 5 bước, 44 node | TV1, TV5 |
 | 15 | [MS15](prompts/MS15-web-interactive-demo.md) | Trang web HTML/JS chạy chính code Python bằng Pyodide: vẽ kho bằng chuột, animation robot và thuật toán, giải thích, hỏi đáp bảo vệ. **Làm 2 phase** (xem dưới bảng) | ms14 | depot → A: BFS mở 11 ô, A* mở 14 ô | TV5, TV1 |
+| 16 | [MS16](prompts/MS16-energy-all-algorithms-web.md) | Base + pin chạy thật cả 5 thuật toán (bỏ tự chuyển A*), cảnh báo chặng không tối ưu, bảng "thuật toán nào dùng được với pin", so sánh 5 thuật toán vẽ trên lưới, test riêng BFS/DFS | ms15 | tab 2 chọn BFS: vô nghiệm, A 24′ so với 16′ tối ưu | TV4, TV5, TV1 |
+| 17 | [MS17](prompts/MS17-exp5p-fleet-sizing.md) | Exp 5+: số robot × số trạm × dung lượng pin; 1 trạm cho 2 robot; vị trí trạm; ảnh hưởng thuật toán tìm đường; ý nghĩa thực tiễn | ms16 | quick run 2 lần ra cùng số, 0 timeout | TV4, TV3 |
 
 **Riêng MS15 làm 2 phase trong cùng một conversation Antigravity:**
 1. Gửi `Execute @docs/antigravity/prompts/MS15-web-interactive-demo.md`. Antigravity làm Phase 1 rồi dừng.
@@ -91,6 +93,7 @@ Lịch gợi ý (đặc tả §17):
 - Tuần 1: MS00–MS05 và đóng băng Base.
 - Tuần 2: MS06–MS10.
 - Tuần 3: MS11–MS12, sau đó báo cáo, slide, video; MS14 (giao diện) rồi MS13 nếu còn thời gian.
+- Tuần 4: MS16 rồi MS17 (mỗi milestone một conversation mới, review như thường).
 
 ## 5. Khi Antigravity hỏi lại hoặc bị kẹt
 

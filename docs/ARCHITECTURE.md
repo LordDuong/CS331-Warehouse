@@ -60,7 +60,7 @@ Layer rules (enforced by `tests/test_architecture.py`):
 | `warehouse/scheduling_energy.py` | M5 | MS08 | `build_energy_csp`, `battery_ok` (BATTERY_OK/ACTIVITY) |
 | `ui/` | M8 | MS04, MS10 | `state.py`, `draw.py`, `tab_base.py`, `tab_energy.py`, `experiments_view.py` |
 | `app.py` | M8 | MS04 | Streamlit entry: sidebar + 2 tabs |
-| `experiments/` | M7 | MS05, MS11 | `common.py`, `exp1_search.py`, `exp2_csp.py`, `exp1p_energy_search.py`, `exp2p_energy_csp.py`, `exp3p_threshold.py`, `exp4p_ablation.py`, `run_all.py` |
+| `experiments/` | M7 | MS05, MS11 | `common.py`, `exp1_search.py`, `exp2_csp.py`, `exp1p_energy_search.py`, `exp2p_energy_csp.py`, `exp3p_threshold.py`, `exp4p_ablation.py`, `exp5p_fleet.py` (MS17), `run_all.py` |
 | `data/` | M7 | MS00 | `assignment_instance.json`, `assignment_energy.json`, `figure2_instance.json`, `legacy_10x10.json` |
 | `results/` | M7 | MS05+ | full-run CSV/PNG (committed); `results/quick/` is git-ignored |
 | `tests/` | all | every MS | see §7; `tests/brute_force.py` and `tests/schedule_validator.py` are independent oracles |
@@ -410,7 +410,11 @@ def activity_segments(instance, legs, row) -> list[dict]     # travel / charge p
 - Timetable: exactly one row per (robot, slot) for **all** robots and slots, sorted by (slot, robot order).
   Base rows: `mode="direct"`, `station=None`, `charge_minutes=0`, batteries `None`, `end = T_j + round trip`.
   Idle rows: `mode="none"`, `end = start`.
-- `plan_energy` requires `algo ∈ {"ucs", "astar"}` and an enabled energy config (else `ValueError`).
+- `plan_energy` accepts all five algorithms (C12, revised for MS16) and requires an enabled energy
+  config (else `ValueError`). With `bfs`/`dfs`/`greedy` the leg table holds the paths those algorithms
+  find, so legs can be longer than the fastest ones (more minutes and, since e = τ, more battery) and the
+  triangle inequality of spec §6 may fail (a station detour can beat the "direct" leg). The plan is still
+  exact **for that leg table**; an `infeasible` verdict does not prove the instance infeasible.
   Battery columns are replayed slot by slot with `battery.transition` (refill resets to `B_max`).
   Routes concatenate leg paths (`d→k→p→d` etc.); `charge_at` = index of the station visit where
   charging happens (end of the first leg for pre/charge, end of the second leg for post).
@@ -567,7 +571,8 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 | C9 | Late goal test for all 5 algorithms; neighbour order up, down, left, right; start = goal ⇒ `expanded=1`. |
 | C10 | Loader also checks `mu ≤ b0 ≤ B_max`, stations not on the depot, unique ids across depot/tasks/stations. |
 | C11 | One `TimetableRow` per (robot, slot) incl. idle; Base rows: batteries `None`, `mode="direct"`, `charge_minutes=0`. |
-| C12 | `plan_energy` accepts only `ucs`/`astar` (needs optimal legs); `plan_base` accepts all 5 (UI warns). |
+| C12 | (revised for MS16, 19/12/2026) `plan_base` and `plan_energy` accept all 5 algorithms. Only `ucs`/`astar` give the fastest legs; with `bfs`/`dfs`/`greedy` the result is exact for that algorithm's leg table, not for the warehouse, and the triangle inequality (spec §6) may fail. UIs never substitute another algorithm: they show the chosen one and label non-optimal legs (`leg_quality`, C17). Before MS16: `plan_energy` raised `ValueError` and the UIs fell back to A*. |
+| C17 | (MS16) `web/bridge.py` adds `leg_quality` to every `plan` response and two functions, `compare_plan_algorithms` and `compare_energy_paths` (§9). The computation lives in `ui/leg_quality.py` (standard library + `warehouse` only), shared by the bridge and the Streamlit tab 2. `leg_quality` = `{algo, optimal, round_trips: [{task, algo_minutes, optimal_minutes}], extra_minutes, n_triangle_violations, triangle_violations}`; the optimal reference is `build_leg_table(instance, "astar")`; a violation is a triple (u, k, v) with u ≠ v in {depot} ∪ tasks, k a station (active or not), all three legs reachable, with T(u, k) + T(k, v) < T(u, v); at most 20 are listed, sorted by (u, k, v) in leg-point order. |
 | C13 | Extra modules `battery.py` (pure battery model, shared by M5/M6) and `demo.py` (scenarios). |
 | C14 | CSP variable names: Base = task id; battery = `("X", t)`, `("Y", r, j)`. |
 | C15 | Extra data file `data/figure2_instance.json` (the 5×5 map of the brief's Figure 2). |
@@ -625,6 +630,25 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
   charge_minutes, states_generated, diagnosis, toggle`). Not-applicable cells are empty.
   Search `status` ∈ `{"found", "no_path"}`; energy search `status` = outcome; CSP `status` = solve status.
 - Default 30 instances per data point (§16.2); quick mode uses small sizes/counts (≤ ~20 s per module).
+- **Exp 5+ (`exp5p_fleet`, MS17): practical sizing.** Four parts, one CSV (column `part` ∈ `A|B|C|D`):
+  - A *fleet sizing*: for each (robots k, stations s) the smallest `α` on a fixed grid such that
+    `B_max = b0 = max(1, round(α × mean_rt))` is solved. Feasibility is monotone in `B_max` when
+    `b0 = B_max` (Property 1 of spec §8.2), so the scan goes upward and stops at the first `solved`;
+    a `timeout` is recorded and the scan continues (the answer is then an upper bound, flagged).
+  - B *station sharing*: 2 robots, fixed α, workload N grows (first N tasks of one draw); status and
+    diagnosis shares per charging set-up (0 stations; 1 station; 2 stations; 1 station with ρ = 2, a
+    faster charger) and utilisation `N / (k × m)`.
+  - C *station placement*: one station tried on every normal cell that is not the depot or a pickup;
+    status, diagnosis and the cell's features (fastest time from the depot, mean time to the pickups,
+    mean detour `T(d,k) + T(k,p) − T(d,p)`).
+  - D *leg algorithm*: the same instances planned with each of the 5 algorithms (C12); status,
+    diagnosis, total travel minutes (= energy, e = τ) of solved plans, extra minutes vs A*,
+    triangle violations.
+  - Instances keep `eligibility_p = window_p = precedence_p = unavailable_p = 0`, so only robots,
+    stations and battery decide feasibility. Variants are built with `instance_io.to_dict`/`from_dict`
+    (keep the first k robots and s stations of one draw), so all configurations share one map and task
+    set. Parts A, B, D keep only draws whose Base CSP with the largest fleet is solvable (as Exp 3+).
+  - 20 instances per data point (not 30: Part A is a scan per instance); Part C uses 10 instances.
 - Timing excludes instance generation, CSP construction and plotting.
 
 ## 9. UI architecture (`app.py`, `ui/`)
@@ -662,7 +686,10 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 - **`web/bridge.py`:** a JSON-in/JSON-out API over `warehouse` (and `ui.validation`, `ui.timeline`):
   - `demo_catalog`, `check_instance`, `plan` (with `events` for animation and `explain` sentences);
   - `compare_search` (with optional `trace`), `random_search_case`, `random_instance`;
-  - `energy_path`, `energy_layer`.
+  - `energy_path`, `energy_layer`;
+  - MS16 (C17): `leg_quality` in `plan` (computed by `ui/leg_quality.py`, which the bridge may import); `compare_plan_algorithms` (plan with all 5 algorithms, one
+    row each, routes included so the page draws the selected algorithm without re-solving);
+    `compare_energy_paths` (the 1b query with all 5 algorithms).
 - **`web/build.py`:** writes `web/bundle/py.zip` (deterministic) + `manifest.json`. `web/bundle/` and
   `web/vendor/` are gitignored.
 - **Serve:** `uv run python -m http.server 8600 --directory web`.
@@ -694,6 +721,8 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 | MS13 | optional MAC/AC-3 (cut first) | §8.6, §17 | TV2 | 3 |
 | MS14 | UI: route panel (5 algorithms, random Exp 1 warehouse), task editor, validation panel, tab-2 station move/JSON | §6, §12.1, §15; brief Module 1, Figure 1 | TV1, TV5 | 3 |
 | MS15 | Web demo (HTML/JS + Pyodide): editor, planning, robot and search animations, explanations, defence Q&A; `trace` hook (R11 exception, C16) | §6–§9, §12, §15 | TV5, TV1 | 3 |
+| MS16 | All 5 algorithms in Base + pin (C12 revised, C17): `plan_energy`, bridge, web tab 2 (applicability panel, 5-algorithm comparison drawn on the grid), Streamlit tab 2; per-algorithm test files for BFS and DFS | §6, §7, §9, §15 | TV4 (BFS), TV5 (DFS), TV1 (UCS/Greedy/A*) | 4 |
+| MS17 | Exp 5+ fleet sizing (robots × stations × B_max, station sharing, station placement, leg algorithm); practical reading of Exp 3+/4+; web + Streamlit experiment views | §16.2 | TV4, TV3 (Part D: TV4 BFS, TV5 DFS) | 4 |
 
 **Base freeze** (after MS05 is approved, tag `base-freeze`): `grid.py`, `search.py`, `csp.py`
 (except MS13 additions), `scheduling.py`, the Base parts of `planner.py`/`demo.py`, Exp 1/2 (except
@@ -746,3 +775,59 @@ depot `(0, 0)`, task t at `(0, 1)` window [1, 1], station k at `(0, 2)`, task u 
 [2, 2]; one robot, B_max 20, b0 5, slots [20, 20], μ 0, ρ 1. `post(t, k)`: τ 4, b1 3, Δ 16, b2 19,
 end 17; then `direct(u)` (14) ⇒ 3. With `Y(r,1) = None`, `X_u = (r, 2, direct)` and `X_t` unassigned,
 `battery_ok` must return **True** (the v1 rule would prune here).
+
+### 11.1 All five algorithms in Base + pin (MS16, checked 19/12/2026 by lifting the C12 guard locally)
+
+Leg-table round trips on the demo map (A, B, C, D): BFS 24/12/8/24, DFS 24/36/28/36, Greedy
+24/12/8/24, UCS = A* 16/12/8/16. No triangle violation on the demo map for any algorithm.
+
+`plan_energy` on the seven battery steps (slots 16/12/16), method `bt_mrv_fc`:
+
+| Step | BFS | DFS | Greedy | UCS = A* |
+|---|---|---|---|---|
+| every step 1 … 6b | infeasible, step 1 `task_time_or_base` (A, D) | infeasible, step 1 `task_time_or_base` (A, B, C, D) | as BFS | as in §11 (charge minutes: step 2 = 8, step 6b = 16, others solved = 0) |
+
+All slots set to the same length L (otherwise the demo), B_max = b0 = B:
+
+| L, B | BFS | DFS | Greedy | UCS = A* |
+|---|---|---|---|---|
+| 24, 26 | solved | infeasible, `task_time_or_base` (B, C, D) | solved | solved |
+| 24, 40 | solved, 0 charge minutes | infeasible, `task_time_or_base` (B, C, D) | solved, 0 | solved, 8 |
+| 36, 26 | solved | infeasible, `task_battery` (B, C, D) | solved | solved |
+| 36, 40 | solved, 0 | infeasible, `station_shortage` | solved, 0 | solved, 20 |
+
+(Charge minutes are the maximal Δ of the transition, not the minutes needed, so they are not a
+battery-need metric; use travel minutes = energy instead.)
+
+R9 per algorithm: unlimited battery and no active station ⇒ `plan_energy(algo=a)` has the same status as
+`plan_base(algo=a)` for every a (demo: BFS/DFS/Greedy infeasible, UCS/A* solved).
+
+Random `generator.energy_instance(seed, n_stations=2)`, seeds 0–39: instances with at least one triangle
+violation among depot/pickups via a station: BFS 15, DFS 19, Greedy 20, UCS 0 (47/65/54/0 triples).
+Seeds 0–59 with `n_stations = 1 + seed % 2`: solved UCS = A* 30, BFS 9, Greedy 8, DFS 0; every solved plan
+passes `tests/schedule_validator.validate_plan`.
+
+Energy search (1b) on the demo, depot → A, K active, B_max 26 (outcome, minutes, charge minutes):
+
+| b0 | BFS | DFS | Greedy | UCS | A* |
+|---|---|---|---|---|---|
+| 5 | with_charge 19, 7 | with_charge 19, 7 | with_charge 19, 7 | with_charge 19, 7 | with_charge 19, 7 |
+| 8, 10 | no_charge 8 | with_charge 17, 5 | no_charge 8 | no_charge 8 | no_charge 8 |
+| 12 | no_charge 12 (4 moves, arrives with 0) | with_charge 21 | no_charge 12 | no_charge 8 | no_charge 8 |
+| 26 | no_charge 12 | no_charge 12 | no_charge 12 | no_charge 8 | no_charge 8 |
+
+With b0 8–11 the battery forbids BFS's slow 12-minute route, so BFS returns the 8-minute one. Expanded
+states at b0 5: BFS 102, DFS 34, Greedy 36, UCS 98, A* 58.
+
+### 11.2 Exp 5+ prototype numbers (architect's scratch runs, indicative; MS17 recomputes them)
+
+- Part A (N 6 tasks, m 4 slots, seeds 0–4, time limit 1.5 s, binary search on B): 1 robot is always
+  `base_infeasible`; 2 robots need α ≈ 3.0 × mean round trip with 0–1 station and 1.7–3.0 with 2;
+  3 robots need α ≈ 2.0–2.25. Some non-monotone cells came from timeouts, hence the upward scan in §8.
+- Part B (2 robots, m 3, α 1.5, 10 seeds, time limit 2 s): solved out of 10 with 0/1/2 stations —
+  N 2: 9/9/9; N 3: 0/1/4; N 4: 0/3/5; N 5: 0/0/0 (one `station_shortage` with 1 and 2 stations);
+  N 6: 0/0/0. With every slot busy, charging time inside the slots, not the number of stations, is
+  the bottleneck.
+- Part C (`energy_instance` seed 1, N 4, m 3, 2 robots, α 1.5, time limit 2 s): 21 cells solved; they
+  form a corridor from the depot `(1, 1)` towards the pickups; cells right next to the pickups give
+  `station_shortage`, far corners `chain_battery`. Without a station: `chain_battery`. 4.3 s in total.

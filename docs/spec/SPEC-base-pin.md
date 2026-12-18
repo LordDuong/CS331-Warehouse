@@ -112,9 +112,11 @@ Ràng buộc thời gian của đề ánh xạ vào cửa sổ như sau: "Comple
 - **Heuristic cho A* và Greedy:** h(c) = Manhattan(c, đích) × min τ. Admissible và consistent vì mỗi bước tốn ít nhất min τ.
 - **Thuật toán:** BFS, DFS, UCS, Greedy Best-First, A*, như đề.
 
-Base + pin dùng bài toán này (bằng UCS hoặc A*, vì cần đường rẻ nhất) để tính **bảng chặng**: thời gian T(u, v) của đường nhanh nhất giữa mọi cặp điểm cần dùng, gồm depot, các ô lấy hàng và các trạm sạc. Vì e = τ nên năng lượng E(u, v) = T(u, v); hai đại lượng vẫn được ghi riêng trong code để sau này có thể tách. Bảng chặng là đầu vào duy nhất về đường đi của CSP (mục 8) và của chẩn đoán (mục 9).
+Base + pin dùng bài toán này để tính **bảng chặng**: thời gian T(u, v) của đường mà thuật toán đã chọn tìm được giữa mọi cặp điểm cần dùng (với UCS hoặc A* là đường nhanh nhất; người dùng được chọn cả 5 thuật toán, xem đoạn cuối mục này), gồm depot, các ô lấy hàng và các trạm sạc. Vì e = τ nên năng lượng E(u, v) = T(u, v); hai đại lượng vẫn được ghi riêng trong code để sau này có thể tách. Bảng chặng là đầu vào duy nhất về đường đi của CSP (mục 8) và của chẩn đoán (mục 9).
 
-Bảng chặng thỏa bất đẳng thức tam giác: T(u, k) + T(k, v) ≥ T(u, v), vì nối hai đường u → k và k → v cho ra một đường từ u tới v. Hệ quả: ghé trạm không bao giờ làm chuyến ngắn hơn đi thẳng.
+Với UCS hoặc A*, bảng chặng thỏa bất đẳng thức tam giác: T(u, k) + T(k, v) ≥ T(u, v), vì nối hai đường u → k và k → v cho ra một đường từ u tới v. Hệ quả: ghé trạm không bao giờ làm chuyến ngắn hơn đi thẳng.
+
+**Bảng chặng từ BFS, DFS, Greedy (chốt 19/12/2026).** Cả Base và Base + pin đều chạy được với 5 thuật toán. BFS, DFS, Greedy không bảo đảm đường nhanh nhất, nên chuyến đi-về có thể dài hơn; vì e = τ, chuyến dài hơn cũng tốn pin hơn. Bất đẳng thức tam giác có thể không còn đúng: chuyến ghé trạm có thể nhanh hơn chặng "đi thẳng" mà thuật toán tìm được. Kết quả lập lịch khi đó đúng **với bảng chặng của thuật toán đó**, không phải với kho: "vô nghiệm" với BFS không chứng minh kho vô nghiệm. Giao diện hiển thị thuật toán đã chọn (không tự đổi sang A*) và ghi rõ chặng nào dài hơn đường nhanh nhất. Ví dụ trên instance demo: BFS và Greedy cho A, D đi-về 24 phút, DFS cho B 36 phút, nên mọi bước demo pin đều vô nghiệm ngay ở bước 1 của chẩn đoán (thiếu thời gian) trước khi pin kịp có vai trò.
 
 Vì depot và ô lấy hàng cùng tốn 1 phút, T(d, p) = T(p, d) với mọi ô lấy hàng p. Code vẫn tính cả hai chiều, không giả định đối xứng.
 
@@ -388,7 +390,7 @@ Luồng tổng thể: **bản đồ → bảng chặng (M1) → CSP có pin (M5)
 - Bài toán con 1 (mục 6): lưới 4 hướng; ô thường 1, chậm 5, kệ không đi được; depot, ô lấy hàng và trạm sạc 1; ô xuất phát 0.
 - BFS, DFS, UCS, Greedy Best-First, A* (heuristic = Manhattan × chi phí nhỏ nhất mỗi bước).
 - Output: đường đi hoặc "no path", số bước, tổng thời gian, node mở rộng, runtime.
-- Bảng chặng: thời gian và pin của đường nhanh nhất (UCS hoặc A*) giữa depot, các ô lấy hàng và các trạm. Vì e = τ, pin = thời gian; vẫn lưu hai trường riêng.
+- Bảng chặng: thời gian và pin của đường mà thuật toán đã chọn tìm được giữa depot, các ô lấy hàng và các trạm (UCS/A*: đường nhanh nhất; BFS/DFS/Greedy: xem cuối mục 6). Vì e = τ, pin = thời gian; vẫn lưu hai trường riêng.
 
 **M2 – Tìm đường có pin (search_energy.py, energy.py)**
 
@@ -594,6 +596,7 @@ Nhóm nộp 5 thứ: robot làm đúng các tính năng ở mục 16.1, giao di�
 | Exp 2+ – CSP có pin | 3 phương pháp (+ MAC/AC-3 nếu làm) trên cùng instance có pin; tăng dần task, robot, slot, trạm | Như Exp 2, thêm nguyên nhân vô nghiệm |
 | Exp 3+ – Ngưỡng pin | Quét B_max từ thấp lên cao, tính theo bội số round trip trung bình. Mốc kiểm tra trên instance demo: không trạm thì 27 vô nghiệm, 28 khả thi | % instance khả thi; lời gọi và thời gian trung vị của từng phương pháp; vị trí vùng khó nhất quanh ngưỡng |
 | Exp 4+ – Bật/tắt ràng buộc | Refill so với pin mang qua slot; có và không có ràng buộc trạm; chỉ "chỉ sạc" so với đủ chế độ; có và không có kiểm tra trên phép gán dở dang | Số backtrack, thời gian, % khả thi; ràng buộc nào làm bài toán khó nhất |
+| Exp 5+ – Quy mô đội robot (thêm 19/12/2026) | A: số robot × số trạm × B_max nhỏ nhất để hoàn thành cùng một khối lượng việc; B: 1 trạm có đủ cho 2 robot khi số task tăng; C: đặt 1 trạm ở từng ô; D: bảng chặng từ 5 thuật toán tìm đường | A: hệ số B_max nhỏ nhất theo (robot, trạm); B: % khả thi và nguyên nhân theo khối lượng; C: bản đồ nhiệt vị trí trạm; D: % khả thi, phút di chuyển (= pin) so với A* |
 
 Mọi thí nghiệm dùng seed cố định, mỗi điểm dữ liệu chạy trên nhiều instance (mặc định 30), không tính thời gian vẽ hình.
 
@@ -602,7 +605,7 @@ Mọi thí nghiệm dùng seed cố định, mỗi điểm dữ liệu chạy tr
 - **Introduction:** bối cảnh kho, bài toán, mục tiêu, phạm vi; vì sao chọn nâng cấp bằng pin thay vì va chạm.
 - **Problem formulation:** lấy từ Phần II của tài liệu này: tìm đường; CSP Base; mô hình pin, các loại hoạt động, hàm chuyển pin, ba tính chất; tìm đường trên (ô, pin); CSP có pin với ràng buộc theo chuỗi.
 - **Method:** pseudocode 5 thuật toán search, 3 phương pháp CSP, tìm đường trên (ô, pin), BATTERY_OK, chẩn đoán vô nghiệm; kiến trúc hệ thống.
-- **Experiments:** cách bố trí 6 thí nghiệm, seed, bộ sinh instance, quy ước đo.
+- **Experiments:** cách bố trí 7 thí nghiệm (gồm Exp 5+), seed, bộ sinh instance, quy ước đo.
 - **Results:** bảng và biểu đồ.
 - **Discussion:** khi nào heuristic không giúp; vì sao pin mang qua slot làm bài toán khó; vùng khó quanh ngưỡng B_max; cái giá của trạng thái (ô, pin); vì sao kiểm tra dở dang phải dùng cận trên đúng.
 - **Conclusion và hạn chế:** theo mục 11; hướng phát triển.
@@ -643,8 +646,8 @@ Code được viết với sự hỗ trợ của AI. Mỗi người nhận 1 mod
 | TV1 | Đường đi | M1 Tìm đường (vừa), M2 Tìm đường có pin (nặng) | Exp 1, Exp 1+ | Formulation và Method phần tìm đường, tìm đường có pin |
 | TV2 | Bộ giải CSP | M3 Bộ giải CSP, thêm ràng buộc nhiều biến (nặng), M4 Lịch Base (nhẹ) | Exp 2, Exp 2+ | Formulation và Method phần CSP |
 | TV3 | Mô hình pin | M5 Lịch có pin (nặng), tests/brute_force.py | Exp 3+ | Mô hình pin, hàm chuyển pin, ba tính chất; Introduction, Conclusion |
-| TV4 | Tích hợp và thí nghiệm | M0 Kiểu dữ liệu (nhẹ), M6 Tích hợp và chẩn đoán (vừa), M7 Dữ liệu, sinh instance, khung thí nghiệm (vừa) | Exp 4+; chạy lại toàn bộ để lấy số | Experiments, Results |
-| TV5 | Giao diện và đóng gói | M8 Giao diện 2 tab (nặng); Docker, README, video | Không | Ghép báo cáo, slide, dẫn demo |
+| TV4 | Tích hợp và thí nghiệm | M0 Kiểu dữ liệu (nhẹ), M6 Tích hợp và chẩn đoán (vừa), M7 Dữ liệu, sinh instance, khung thí nghiệm (vừa); **thuật toán BFS** ở cả Base và Base + pin (từ 19/12/2026, xem 19.3) | Exp 4+, Exp 5+; cột BFS của Exp 1, Exp 1+, Exp 5+ phần D; chạy lại toàn bộ để lấy số | Experiments, Results; pseudocode và phân tích BFS |
+| TV5 | Giao diện và đóng gói | M8 Giao diện 2 tab và trang web (nặng); Docker, README, video; **thuật toán DFS** ở cả Base và Base + pin (từ 19/12/2026, xem 19.3) | Cột DFS của Exp 1, Exp 1+, Exp 5+ phần D | Ghép báo cáo, slide, dẫn demo; pseudocode và phân tích DFS |
 
 **Vì sao cân bằng:** TV1 và TV2 giữ phần lõi được chấm điểm nhiều nhất (thuật toán đúng 30%) và mỗi người hai thí nghiệm. TV3 chỉ có một module nhưng đó là phần mới và khó nhất về mặt mô hình, kèm bộ duyệt vét cạn để kiểm chính module đó. TV4 không có module nặng nhưng gánh hợp đồng dữ liệu, chẩn đoán và chạy toàn bộ thí nghiệm để viết Results. TV5 làm giao diện nên chỉ ghép báo cáo.
 
@@ -664,13 +667,29 @@ Code được viết với sự hỗ trợ của AI. Mỗi người nhận 1 mod
 
 Phần Discussion cả nhóm cùng viết.
 
+#### 19.3 Thay đổi phân công (19/12/2026): BFS cho TV4, DFS cho TV5
+
+File `search.py` và `search_energy.py` vẫn do TV1 phụ trách (duyệt PR), nhưng trách nhiệm hiểu, kiểm tra, sửa và trình bày từng thuật toán chia như sau:
+
+| **Phần** | **TV4 – BFS** | **TV5 – DFS** |
+|---|---|---|
+| Base (M1) | `search.bfs`: hàng đợi FIFO, tập đã thăm, kiểm tra đích khi lấy ra, vì sao ít bước nhất nhưng không ít phút nhất | `search.dfs`: ngăn xếp LIFO, tập đã thăm, thứ tự đẩy láng giềng, vì sao đường có thể rất dài |
+| Bảng chặng và lịch (M5, M6) | Bảng chặng BFS trong `plan_base` và `plan_energy`; vì sao demo báo thiếu thời gian cho A, D | Bảng chặng DFS; vì sao demo báo thiếu thời gian cho cả 4 task |
+| Tìm đường có pin (M2) | `_run_bfs` trên (ô, pin): BFS tối thiểu số hành động (đi + sạc); quy tắc trội cho BFS | `_run_dfs` trên (ô, pin); quy tắc trội cho DFS |
+| Test | `tests/test_bfs.py` (gom mọi test BFS của Base và Base + pin) | `tests/test_dfs.py` |
+| Thí nghiệm | Cột BFS của Exp 1, Exp 1+, Exp 5+ phần D | Cột DFS của Exp 1, Exp 1+, Exp 5+ phần D |
+| Trang web | Dòng BFS trong bảng "Thuật toán nào dùng được với pin" và bảng so sánh 5 thuật toán | Dòng DFS tương ứng |
+| Báo cáo | Pseudocode BFS, phân tích BFS trong Results/Discussion | Pseudocode DFS, phân tích DFS |
+
+TV1 giữ UCS, Greedy, A*, heuristic, khung trạng thái (ô, pin), energy map và hai dạng cắt tỉa; TV1 trả lời các câu so sánh chéo (UCS = A*, vì sao A* mở ít node hơn).
+
 #### 19.2 Toàn cảnh: delivery, module và người phụ trách
 
 | **Delivery** | **Module** | **Phụ trách** | **Liên quan** |
 |---|---|---|---|
 | Kiểu dữ liệu, đọc instance | M0 | TV4 | Cả nhóm |
-| Tìm đường đúng, rẻ nhất, báo no path | M1 | TV1 | TV2, TV3 |
-| Tìm đường có pin, báo "có đường nhưng thiếu pin" | M2 | TV1 | TV3 |
+| Tìm đường đúng, rẻ nhất, báo no path | M1 | TV1 (UCS, Greedy, A*, heuristic); TV4 (BFS); TV5 (DFS) | TV2, TV3 |
+| Tìm đường có pin, báo "có đường nhưng thiếu pin" | M2 | TV1 (khung (ô, pin), cắt tỉa, UCS, Greedy, A*); TV4 (BFS); TV5 (DFS) | TV3 |
 | Nhận đúng việc, đúng giờ, báo vô nghiệm | M3, M4 | TV2 | TV1 |
 | Lịch có pin, tự chèn lần sạc, trạm 1 robot/slot | M5 | TV3 | TV2, TV1 |
 | Báo nguyên nhân vô nghiệm | M6 | TV4 | TV3, TV2 |
@@ -681,6 +700,7 @@ Phần Discussion cả nhóm cùng viết.
 | Exp 2, Exp 2+ | M3, M4, M5, M7 | TV2 | TV4 |
 | Exp 3+ | M5, M7 | TV3 | TV4 |
 | Exp 4+ | M5, M6, M7 | TV4 | TV2, TV3 |
+| Exp 5+ | M5, M6, M7 | TV4 (phần D: TV4 cột BFS, TV5 cột DFS) | TV3, TV5 |
 | Introduction, Conclusion | — | TV3 | TV5 |
 | Formulation và Method | — | TV1 (search), TV2 (CSP), TV3 (pin) | TV4 |
 | Experiments, Results | — | TV4 | TV1, TV2, TV3 |
@@ -711,15 +731,16 @@ Mỗi người nắm sâu module của mình và hiểu đủ module láng giề
 
 **TV4 – Tích hợp và thí nghiệm**
 
-- **Học sâu:** models.py và định dạng JSON; plan_base, plan_energy; chẩn đoán vô nghiệm 5 bước; bộ sinh instance theo seed; thiết kế 6 thí nghiệm, quy ước đo và cách bật/tắt ràng buộc.
-- **Hiểu thêm:** Kết quả của cả 6 thí nghiệm để viết Results.
-- **Câu có thể bị hỏi:** "Làm sao biết vô nghiệm do pin hay do thời gian?", "Ràng buộc nào làm bài toán khó nhất, số liệu nào chứng minh?"
+- **Học sâu:** models.py và định dạng JSON; plan_base, plan_energy; chẩn đoán vô nghiệm 5 bước; bộ sinh instance theo seed; thiết kế 7 thí nghiệm, quy ước đo và cách bật/tắt ràng buộc; **BFS** ở Base (hàng đợi FIFO, ít bước nhất) và Base + pin (bảng chặng BFS, BFS trên (ô, pin)); Exp 5+.
+- **Hiểu thêm:** Kết quả của cả 7 thí nghiệm để viết Results.
+- **Câu có thể bị hỏi:** "Làm sao biết vô nghiệm do pin hay do thời gian?", "Ràng buộc nào làm bài toán khó nhất, số liệu nào chứng minh?", "Vì sao BFS ít bước hơn mà lịch Base + pin lại vô nghiệm?", "Doanh nghiệp cần bao nhiêu robot, trạm, pin để làm hết việc?"
 
 **TV5 – Giao diện và đóng gói**
 
 - **Học sâu:** Streamlit (tab, session state, sidebar); vẽ bản đồ, Gantt, biểu đồ pin; Docker Compose.
 - **Hiểu thêm:** Nội dung các phần báo cáo để ghép và làm slide; mỗi nút trên giao diện gọi hàm nào.
-- **Câu có thể bị hỏi:** "Đổi B_max trên giao diện thì phía sau chạy những gì?", "Kết quả thí nghiệm trên tab lấy từ đâu?"
+- **Học thêm (từ 19/12/2026):** **DFS** ở Base (ngăn xếp LIFO, thứ tự láng giềng) và Base + pin (bảng chặng DFS, DFS trên (ô, pin)).
+- **Câu có thể bị hỏi:** "Đổi B_max trên giao diện thì phía sau chạy những gì?", "Kết quả thí nghiệm trên tab lấy từ đâu?", "Vì sao DFS đi đường dài và tốn pin hơn?", "Chọn DFS ở tab Base + pin thì lịch thay đổi thế nào?"
 
 **Cách học**
 
@@ -803,3 +824,11 @@ Gộp từ phụ lục của hai bản v2. Số mục ở cột đầu là số 
 - **Sửa cho nhất quán:** bản tóm tắt v2 ghi plan_energy() "gọi M1, M2 để lấy bảng chặng", trái với quy tắc M6 không gọi M2. Bản này ghi plan_energy() chỉ gọi M1; bảng kiểu dữ liệu bỏ M6 khỏi bên dùng EnergySearchResult và thêm M6 vào bên dùng LegTable.
 - Thuật ngữ thống nhất: "Base + pin" cho phần nâng cao; tên hoạt động direct/pre/post/charge/idle kèm tên tiếng Việt (đi thẳng, sạc trước, sạc sau, chỉ sạc, nghỉ) định nghĩa một lần ở mục 8.1; "bài toán con 1b" và "tìm đường có pin" chỉ cùng một thứ (M2).
 - Thêm đường dẫn tới các script kiểm chứng trong v2/kiem-chung/.
+
+## Phụ lục C. Thay đổi ngày 19/12/2026
+
+| **Mục** | **Thay đổi** | **Lý do** |
+|---|---|---|
+| 6, 13 | Bảng chặng của Base + pin được tính bằng cả 5 thuật toán; BFS, DFS, Greedy được ghi rõ là không tối ưu và có thể phá bất đẳng thức tam giác | Trước đây tab Base + pin cho chọn BFS/DFS/Greedy nhưng lặng lẽ chạy A*; nay chạy đúng thuật toán đã chọn và giải thích ảnh hưởng tới thời gian và pin |
+| 16.2 | Thêm Exp 5+ (quy mô đội robot, trạm sạc, B_max; vị trí trạm; ảnh hưởng của thuật toán tìm đường) | Cho kết quả pin ý nghĩa thực tế: doanh nghiệp cần bao nhiêu robot, trạm, dung lượng pin |
+| 19, 19.2, 19.3, 20 | TV4 phụ trách BFS, TV5 phụ trách DFS ở cả Base và Base + pin | Phân công lại theo nhóm |

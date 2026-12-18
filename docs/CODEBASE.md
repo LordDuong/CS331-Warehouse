@@ -3,6 +3,9 @@
 > Kiến trúc sư (Claude) cập nhật file này sau mỗi milestone được duyệt. Thiết kế đầy đủ:
 > [`ARCHITECTURE.md`](ARCHITECTURE.md). Đặc tả: [`spec/SPEC-base-pin.md`](spec/SPEC-base-pin.md).
 > Hướng dẫn điều phối: [`antigravity/README.md`](antigravity/README.md).
+> Tài liệu học và họp nhóm: bài giảng lý thuyết [`BAI-GIANG-BASE-VA-BASE-PIN.md`](BAI-GIANG-BASE-VA-BASE-PIN.md),
+> câu hỏi kiểm tra từng người [`CAU-HOI-HOP-NHOM.md`](CAU-HOI-HOP-NHOM.md), ôn tập bảo vệ
+> [`ON-TAP-BAO-VE.md`](ON-TAP-BAO-VE.md).
 
 ## 1. Trạng thái milestone
 
@@ -24,6 +27,8 @@
 | MS13 | (tùy chọn) MAC/AC-3 | ⏳ chưa làm | — | — |
 | MS14 | Giao diện: so sánh 5 thuật toán tìm đường, kho ngẫu nhiên, sửa task, Kiểm tra lịch | ✅ đã duyệt | [MS14-ui-route-panel-editing.md](milestones/MS14-ui-route-panel-editing.md) | `ms14` |
 | MS15 | Trang web tương tác (HTML/JS + Pyodide), animation, giải thích, hỏi đáp bảo vệ | ✅ đã duyệt | [MS15-web-interactive-demo.md](milestones/MS15-web-interactive-demo.md) | `ms15` |
+| MS16 | Cả 5 thuật toán tìm đường chạy thật ở Base + pin (bỏ tự chuyển A*, C12 sửa đổi), nhãn chặng không tối ưu, so sánh 5 thuật toán vẽ trên lưới, test riêng BFS (TV4) và DFS (TV5) | ⏳ chưa làm | — | — |
+| MS17 | Exp 5+: cần bao nhiêu robot, trạm sạc, dung lượng pin; 1 trạm có đủ cho 2 robot không; đặt trạm ở đâu; ảnh hưởng của thuật toán tìm đường; ý nghĩa thực tiễn của Exp 3+/4+/5+ | ⏳ chưa làm | — | — |
 
 Trạng thái: ⏳ chưa làm · 🔨 đang làm · 🔍 đang review · ✅ đã duyệt.
 
@@ -40,14 +45,14 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | Module | File | Người phụ trách | Milestone |
 |---|---|---|---|
 | M0 Kiểu dữ liệu | `warehouse/models.py`, `warehouse/instance_io.py` | TV4 | MS00 |
-| M1 Tìm đường | `warehouse/grid.py`, `warehouse/search.py` | TV1 | MS01 |
-| M2 Tìm đường có pin | `warehouse/energy.py`, `warehouse/search_energy.py` | TV1 | MS06, MS07 |
+| M1 Tìm đường | `warehouse/grid.py`, `warehouse/search.py` | TV1 (UCS, Greedy, A*, heuristic, bảng chặng); **TV4: BFS**, **TV5: DFS** (từ 19/12/2026, đặc tả §19.3) | MS01 |
+| M2 Tìm đường có pin | `warehouse/energy.py`, `warehouse/search_energy.py` | TV1 (khung trạng thái (ô, pin), cắt tỉa, UCS/Greedy/A*); **TV4: `_run_bfs`**, **TV5: `_run_dfs`** | MS06, MS07 |
 | M3 Bộ giải CSP | `warehouse/csp.py` | TV2 | MS02 (MS13) |
 | M4 Lịch Base | `warehouse/scheduling.py` | TV2 | MS03 |
 | M5 Lịch có pin | `warehouse/battery.py`, `warehouse/scheduling_energy.py`, `tests/brute_force.py` | TV3 | MS06, MS08 |
 | M6 Tích hợp, chẩn đoán | `warehouse/planner.py`, `warehouse/demo.py` | TV4 | MS03, MS09 |
-| M7 Dữ liệu, thí nghiệm | `warehouse/generator.py`, `experiments/`, `data/` | TV4 (thí nghiệm theo TV) | MS05, MS11 |
-| M8 Giao diện | `app.py`, `ui/`, `web/` | TV5 (mục so sánh 5 thuật toán và phát lại tìm đường: TV1) | MS04, MS10, MS14, MS15 |
+| M7 Dữ liệu, thí nghiệm | `warehouse/generator.py`, `experiments/`, `data/` | TV4 (thí nghiệm theo TV; Exp 5+ của TV4, phần D: cột BFS TV4, cột DFS TV5) | MS05, MS11, MS17 |
+| M8 Giao diện | `app.py`, `ui/`, `web/` | TV5 (mục so sánh 5 thuật toán và phát lại tìm đường: TV1; `ui/leg_quality.py`: TV1) | MS04, MS10, MS14, MS15, MS16 |
 
 ## 4. Mã nguồn hiện có
 
@@ -64,7 +69,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `warehouse/planner.py` (phần pin) | lập lịch có pin (thời gian biểu có sạc, lộ trình có điểm sạc), chẩn đoán 5 bước, bảng chế độ, đoạn Gantt, hàm sửa pin/trạm | `plan_energy`, `diagnose_detail`, `diagnose`, `mode_table`, `activity_segments`, `with_battery`, `with_station_active`, `with_station_cell`, `with_refill`, `with_charge_params` | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `warehouse/demo.py` (phần pin) | 7 bước demo tab 2 và 5 mốc kiểm tra cho test, Exp 3+; `DemoStep` thêm `expect_no_stations` | `energy_default`, `ENERGY_STEPS`, `ENERGY_CHECKPOINTS` | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `app.py` | điểm vào Streamlit: thanh bên chung + 2 tab | `main` | [MS04](milestones/MS04-ui-tab-base.md) |
-| `ui/state.py` | thanh bên, `Context`, instance trong `st.session_state`, cache theo `dumps`; instance riêng của tab 2, quy tắc C12 (MS10) | `Context`, `sidebar`, `get_instance`, `set_instance`, `reset_instance`, `cached_plan_base`, `ENERGY_INSTANCE_KEY`, `resolve_energy_algo`, `cached_plan_energy`, `cached_energy_search`, `ALGO_ORDER`, `figure_to_png_uri` (MS14) | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
+| `ui/state.py` | thanh bên, `Context`, instance trong `st.session_state`, cache theo `dumps`; instance riêng của tab 2, quy tắc C12 (MS10; từ MS16 không còn tự chuyển sang A*) | `Context`, `sidebar`, `get_instance`, `set_instance`, `reset_instance`, `cached_plan_base`, `ENERGY_INSTANCE_KEY`, `resolve_energy_algo`, `cached_plan_energy`, `cached_energy_search`, `ALGO_ORDER`, `figure_to_png_uri` (MS14) | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `ui/draw.py` | vẽ bằng matplotlib thuần (không import streamlit): bản đồ (có trạm, lớp energy map, ⚡), Gantt (có đoạn sạc), biểu đồ pin, đường đi có pin | `draw_map` (MS14 thêm `robot_positions=`), `draw_gantt`, `task_color_map`, `draw_battery`, `draw_energy_path`, `draw_search_case` (MS14), `OUTCOME_LABELS_VI` | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `ui/tab_base.py` | tab 1: kịch bản demo, chỉnh dữ liệu, kết quả, bản đồ, bảng, Gantt; khung "Thí nghiệm (Exp 1, Exp 2)" (MS05); bảng sửa task, nút ô chậm, Kiểm tra lịch, thanh trượt thời gian, mục so sánh 5 thuật toán, ảnh vẽ được cache (MS14) | `render(ctx)` | [MS04](milestones/MS04-ui-tab-base.md), [MS05](milestones/MS05-generator-exp1-exp2.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `ui/tab_energy.py` | tab 2 "Base + pin": 7 bước demo, thông số pin, kết quả và chẩn đoán, bản đồ, Gantt, biểu đồ pin, bảng chặng và chế độ, form tìm đường có pin; expander "Chỉnh trạm và dữ liệu" (dời trạm, nhập/xuất JSON) (MS14) | `render(ctx)` | [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
