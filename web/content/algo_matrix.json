@@ -1,0 +1,124 @@
+{
+  "columns": [
+    "Dùng cho lịch Base",
+    "Dùng cho lịch Base + pin",
+    "Dùng cho tìm đường có pin (1b)",
+    "Chặng nhanh nhất?",
+    "Ảnh hưởng tới pin",
+    "Ghi chú"
+  ],
+  "rows": [
+    {
+      "key": "bfs",
+      "label": "BFS",
+      "kind": "search",
+      "cells": {
+        "Dùng cho lịch Base": "Có (không tối ưu phút)",
+        "Dùng cho lịch Base + pin": "Có (đúng theo bảng chặng BFS)",
+        "Dùng cho tìm đường có pin (1b)": "Có (ít hành động nhất)",
+        "Chặng nhanh nhất?": "Không",
+        "Ảnh hưởng tới pin": "Bỏ qua trọng số τ nên đi xuyên ô chậm ⇒ tốn nhiều pin hơn (demo: A, D đi-về 24′ thay vì 16′)",
+        "Ghi chú": "Ít bước nhất nhưng không ít phút nhất; có thể gây vi phạm bất đẳng thức tam giác và làm kho trông như vô nghiệm."
+      },
+      "note": "Ít bước nhất nhưng không ít phút nhất; có thể gây vi phạm bất đẳng thức tam giác và làm kho trông như vô nghiệm."
+    },
+    {
+      "key": "dfs",
+      "label": "DFS",
+      "kind": "search",
+      "cells": {
+        "Dùng cho lịch Base": "Có (không tối ưu)",
+        "Dùng cho lịch Base + pin": "Có (đúng theo bảng chặng DFS)",
+        "Dùng cho tìm đường có pin (1b)": "Có (không tối ưu)",
+        "Chặng nhanh nhất?": "Không",
+        "Ảnh hưởng tới pin": "Đường đi thường vòng rất dài (demo: B đi-về 36′ thay vì 12′) ⇒ tốn pin nhất và dễ báo vô nghiệm nhất",
+        "Ghi chú": "Không tối ưu cả số bước lẫn thời gian; nhiều vi phạm bất đẳng thức tam giác trên lưới ngẫu nhiên."
+      },
+      "note": "Không tối ưu cả số bước lẫn thời gian; nhiều vi phạm bất đẳng thức tam giác trên lưới ngẫu nhiên."
+    },
+    {
+      "key": "ucs",
+      "label": "UCS",
+      "kind": "search",
+      "cells": {
+        "Dùng cho lịch Base": "Có (tối ưu)",
+        "Dùng cho lịch Base + pin": "Có (chuẩn tham chiếu)",
+        "Dùng cho tìm đường có pin (1b)": "Có (tối ưu phút)",
+        "Chặng nhanh nhất?": "Có",
+        "Ảnh hưởng tới pin": "Chặng nhanh nhất ⇒ tốn ít năng lượng di chuyển nhất (vì e = τ); luôn thỏa bất đẳng thức tam giác",
+        "Ghi chú": "Cho cùng chi phí tối ưu với A* nhưng mở rộng nhiều node hơn vì không có heuristic."
+      },
+      "note": "Cho cùng chi phí tối ưu với A* nhưng mở rộng nhiều node hơn vì không có heuristic."
+    },
+    {
+      "key": "greedy",
+      "label": "Greedy Best-First",
+      "kind": "search",
+      "cells": {
+        "Dùng cho lịch Base": "Có (không tối ưu)",
+        "Dùng cho lịch Base + pin": "Có (đúng theo bảng chặng Greedy)",
+        "Dùng cho tìm đường có pin (1b)": "Có (không tối ưu)",
+        "Chặng nhanh nhất?": "Không",
+        "Ảnh hưởng tới pin": "Chỉ bám theo heuristic h, bỏ qua chi phí g đã đi ⇒ có thể đi xuyên ô chậm (trên demo giống BFS: A, D = 24′)",
+        "Ghi chú": "Nhanh nhưng không bảo đảm đường rẻ nhất; có thể vi phạm bất đẳng thức tam giác."
+      },
+      "note": "Nhanh nhưng không bảo đảm đường rẻ nhất; có thể vi phạm bất đẳng thức tam giác."
+    },
+    {
+      "key": "astar",
+      "label": "A*",
+      "kind": "search",
+      "cells": {
+        "Dùng cho lịch Base": "Có (tối ưu, mặc định)",
+        "Dùng cho lịch Base + pin": "Có (chuẩn tham chiếu, mặc định)",
+        "Dùng cho tìm đường có pin (1b)": "Có (tối ưu phút, mặc định)",
+        "Chặng nhanh nhất?": "Có",
+        "Ảnh hưởng tới pin": "Chặng nhanh nhất ⇒ tốn ít năng lượng di chuyển nhất (vì e = τ); luôn thỏa bất đẳng thức tam giác",
+        "Ghi chú": "Cùng chi phí tối ưu với UCS nhưng mở rộng ít node hơn nhờ heuristic Manhattan × min(τ)."
+      },
+      "note": "Cùng chi phí tối ưu với UCS nhưng mở rộng ít node hơn nhờ heuristic Manhattan × min(τ)."
+    },
+    {
+      "key": "bt",
+      "label": "Backtracking",
+      "kind": "csp",
+      "cells": {
+        "Dùng cho lịch Base": "Có",
+        "Dùng cho lịch Base + pin": "Có",
+        "Dùng cho tìm đường có pin (1b)": "Không (bộ giải CSP)",
+        "Chặng nhanh nhất?": "—",
+        "Ảnh hưởng tới pin": "Không đổi tập lịch khả thi hay vô nghiệm; chỉ ảnh hưởng số lời gọi, backtrack và nguy cơ timeout",
+        "Ghi chú": "Duyệt theo thứ tự biến cố định, không cắt miền sớm nên dễ timeout trên bài toán lớn."
+      },
+      "note": "Duyệt theo thứ tự biến cố định, không cắt miền sớm nên dễ timeout trên bài toán lớn."
+    },
+    {
+      "key": "bt_mrv",
+      "label": "Backtracking + MRV",
+      "kind": "csp",
+      "cells": {
+        "Dùng cho lịch Base": "Có",
+        "Dùng cho lịch Base + pin": "Có",
+        "Dùng cho tìm đường có pin (1b)": "Không (bộ giải CSP)",
+        "Chặng nhanh nhất?": "—",
+        "Ảnh hưởng tới pin": "Không đổi tập lịch khả thi hay vô nghiệm; giảm mạnh số lời gọi CSP so với Backtracking thuần",
+        "Ghi chú": "Chọn biến ít giá trị hợp lệ nhất trước (fail-first), giữ nguyên tập nghiệm."
+      },
+      "note": "Chọn biến ít giá trị hợp lệ nhất trước (fail-first), giữ nguyên tập nghiệm."
+    },
+    {
+      "key": "bt_mrv_fc",
+      "label": "Backtracking + MRV + FC",
+      "kind": "csp",
+      "cells": {
+        "Dùng cho lịch Base": "Có (mặc định)",
+        "Dùng cho lịch Base + pin": "Có (mặc định)",
+        "Dùng cho tìm đường có pin (1b)": "Không (bộ giải CSP)",
+        "Chặng nhanh nhất?": "—",
+        "Ảnh hưởng tới pin": "Không đổi tập lịch khả thi hay vô nghiệm; ít lời gọi/backtrack nhất và ít timeout nhất",
+        "Ghi chú": "Kết hợp MRV với Forward Checking loại giá trị xung đột ngay sau mỗi bước gán."
+      },
+      "note": "Kết hợp MRV với Forward Checking loại giá trị xung đột ngay sau mỗi bước gán."
+    }
+  ]
+}

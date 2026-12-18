@@ -13,10 +13,12 @@ const ALLOWED_FUNCTIONS = [
   "demo_catalog",
   "check_instance",
   "plan",
+  "compare_plan_algorithms",
   "compare_search",
   "random_search_case",
   "random_instance",
   "energy_path",
+  "compare_energy_paths",
   "energy_layer",
 ];
 const ALLOWED_SET = new Set(ALLOWED_FUNCTIONS);

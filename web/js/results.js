@@ -152,10 +152,112 @@ export function formatStepComparison(mode, step, plan) {
   };
 }
 
+const ALGO_NON_OPTIMAL_DESC = {
+  bfs: "đường ít bước nhất, không phải nhanh nhất",
+  dfs: "không tối ưu số bước lẫn thời gian và thường đi vòng rất dài",
+  greedy: "chỉ bám theo heuristic h, không bảo đảm đường nhanh nhất",
+};
+
+const DIAG_CODE_EXPLAIN = {
+  task_time_or_base: "diag_step1",
+  task_battery: "diag_step2",
+  base_infeasible: "diag_step3",
+  station_shortage: "diag_step4",
+  chain_battery: "diag_step5",
+};
+
+/**
+ * Tạo hộp cảnh báo chất lượng bảng chặng (C17) dùng chung cho Tab 1 (Base) và Tab 2 (Base + pin).
+ */
+export function buildLegQualityAlert(mode, plan) {
+  const lq = plan && plan.leg_quality;
+  if (!lq || lq.optimal) return null;
+
+  const box = document.createElement("div");
+  box.id = `${mode}-leg-quality`;
+  box.className = mode === "energy" ? "alert alert-info leg-quality-alert" : "alert alert-warn leg-quality-alert";
+
+  const algoName = ALGO_VI[lq.algo] || lq.algo;
+  const desc = ALGO_NON_OPTIMAL_DESC[lq.algo] || "không bảo đảm đường nhanh nhất theo chi phí phút";
+  const intro =
+    mode === "energy"
+      ? `<p class="lq-intro"><strong data-explain="leg_quality">Bảng chặng dùng ${escapeHtml(algoName)}:</strong> ${escapeHtml(desc)}. Vì <code>e = τ</code>, chặng dài hơn cũng tốn pin hơn. Kết quả đúng với bảng chặng này; "vô nghiệm" ở đây chưa chắc kho vô nghiệm thật.</p>`
+      : `<p class="lq-intro"><strong data-explain="leg_quality">Lưu ý (${escapeHtml(algoName)}):</strong> ${escapeHtml(desc)} trên lưới có ô chậm (<code>~</code>), nên chuyến đi-về có thể dài hơn và làm kế hoạch trở thành vô nghiệm.</p>`;
+
+  const diffs = (lq.round_trips || []).filter(
+    (rt) =>
+      rt.algo_minutes !== null &&
+      rt.optimal_minutes !== null &&
+      rt.algo_minutes - rt.optimal_minutes > 0
+  );
+
+  let tableHtml = "";
+  if (diffs.length > 0) {
+    const rowsHtml = diffs
+      .map((rt) => {
+        const diff = rt.algo_minutes - rt.optimal_minutes;
+        return `<tr>
+          <td><strong>${escapeHtml(rt.task)}</strong></td>
+          <td class="mono">${rt.algo_minutes}′</td>
+          <td class="mono">${rt.optimal_minutes}′</td>
+          <td class="mono"><strong>+${diff}′</strong></td>
+        </tr>`;
+      })
+      .join("");
+    tableHtml = `
+      <div class="data-table-wrap lq-table-wrap">
+        <table class="data-table lq-table">
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Đi-về (${escapeHtml(algoName)})</th>
+              <th>Đi-về nhanh nhất (A*)</th>
+              <th>Chênh lệch</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  } else {
+    tableHtml = '<p class="lq-ok-note">Mọi chuyến đi-về đều bằng tối ưu.</p>';
+  }
+
+  let triHtml = "";
+  if (mode === "energy") {
+    const nTri = Number(lq.n_triangle_violations || 0);
+    if (nTri > 0) {
+      const items = (lq.triangle_violations || [])
+        .map(
+          (v) =>
+            `<li>Đi qua trạm <strong>${escapeHtml(v.k)}</strong> nhanh hơn đi thẳng <code>${escapeHtml(v.u)} → ${escapeHtml(v.v)}</code>: ${v.via_station}′ &lt; ${v.direct}′</li>`
+        )
+        .join("");
+      const truncatedNote =
+        nTri > (lq.triangle_violations || []).length
+          ? `<p class="muted" style="margin:4px 0 0;">Hiển thị ${(lq.triangle_violations || []).length} / ${nTri} bộ ba đầu tiên.</p>`
+          : "";
+      triHtml = `
+        <details class="lq-tri-details">
+          <summary><span data-explain="triangle_violation">Vi phạm bất đẳng thức tam giác</span>: <strong>${nTri}</strong> bộ ba (đi qua trạm nhanh hơn đi thẳng)</summary>
+          <ul class="lq-tri-list">${items}</ul>
+          ${truncatedNote}
+        </details>
+      `;
+    } else {
+      triHtml =
+        '<p class="lq-tri-zero"><span data-explain="triangle_violation">Vi phạm bất đẳng thức tam giác</span>: <strong>0</strong> (không có bộ ba nào trên kho này).</p>';
+    }
+  }
+
+  box.innerHTML = `${intro}${tableHtml}${triHtml}`;
+  return box;
+}
+
 /**
  * Hiển thị toàn bộ khu vực kết quả của một chế độ (`base` hoặc `energy`).
  */
-export function renderResultsSection(rootEl, mode, instance, plan, selectedAlgo) {
+export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo) {
   rootEl.innerHTML = "";
   if (!plan) {
     rootEl.innerHTML = '<div class="card"><p class="muted">Chưa có kết quả lập lịch.</p></div>';
@@ -194,22 +296,10 @@ export function renderResultsSection(rootEl, mode, instance, plan, selectedAlgo)
   `;
   card.appendChild(headerRow);
 
-  // Cảnh báo C12 fallback (Base + pin)
-  if (plan.algo_fallback) {
-    const fb = document.createElement("div");
-    fb.className = "alert alert-info";
-    fb.id = `${mode}-fallback-banner`;
-    fb.innerHTML = `Chế độ <strong>Base + pin</strong> yêu cầu bảng chặng tối ưu (UCS hoặc A*, quy ước C12): đã tự động dùng <strong>A*</strong> thay cho <strong>${escapeHtml(ALGO_VI[selectedAlgo] || selectedAlgo)}</strong>.`;
-    card.appendChild(fb);
-  }
-
-  // Cảnh báo thuật toán không tối ưu ở Base
-  if (mode === "base" && ["bfs", "dfs", "greedy"].includes(plan.algo)) {
-    const warn = document.createElement("div");
-    warn.className = "alert alert-warn";
-    warn.textContent =
-      "Lưu ý: BFS, DFS và Greedy không bảo đảm tìm đường ngắn nhất theo chi phí phút (τ) trên lưới có ô chậm (~), nên chuyến đi-về có thể dài hơn và làm kế hoạch trở thành vô nghiệm.";
-    card.appendChild(warn);
+  // Cảnh báo chất lượng bảng chặng (C12 sửa đổi, C17) khi thuật toán không tối ưu
+  const lqAlert = buildLegQualityAlert(mode, plan);
+  if (lqAlert) {
+    card.appendChild(lqAlert);
   }
 
   // 2. Chẩn đoán vô nghiệm / timeout
@@ -558,4 +648,198 @@ export function renderEnergyPathOutput(container, instance, res, startCell, goal
   grid.appendChild(mapDiv);
 
   container.appendChild(grid);
+}
+
+/**
+ * Hiển thị bảng so sánh 5 thuật toán lập lịch (MS16 §4.4–§4.5).
+ */
+export function renderAlgoCompareTable(
+  container,
+  mode,
+  compareData,
+  { selectedAlgo = null, stale = false, onSelectAlgo = null } = {}
+) {
+  container.innerHTML = "";
+  if (!compareData || !Array.isArray(compareData.rows)) {
+    container.innerHTML =
+      '<p class="muted">Bấm <strong>Chạy cả 5 thuật toán</strong> để so sánh BFS, DFS, UCS, Greedy và A* trên kho hiện tại.</p>';
+    return;
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = `data-table-wrap${stale ? " compare-stale" : ""}`;
+
+  if (stale) {
+    const notice = document.createElement("div");
+    notice.className = "compare-stale-banner";
+    notice.textContent = "Kho đã thay đổi — chạy lại";
+    wrap.appendChild(notice);
+  }
+
+  const shortStatus = {
+    solved: { label: "Khả thi", cls: "badge-mini-solved" },
+    infeasible: { label: "Vô nghiệm", cls: "badge-mini-infeasible" },
+    timeout: { label: "Hết thời gian", cls: "badge-mini-timeout" },
+  };
+
+  const table = document.createElement("table");
+  table.className = "data-table compare-table";
+
+  if (mode === "energy") {
+    table.innerHTML = `<thead><tr>
+      <th>Thuật toán</th>
+      <th>Trạng thái</th>
+      <th>Chẩn đoán</th>
+      <th>Di chuyển (= pin)</th>
+      <th>Sạc</th>
+      <th>Lần sạc</th>
+      <th><span data-explain="leg_quality">Dư so với A*</span></th>
+      <th><span data-explain="triangle_violation">Vi phạm Δ</span></th>
+      <th><span data-explain="calls">Lời gọi</span></th>
+      <th><span data-explain="time_ms">Thời gian</span></th>
+      <th>Lộ trình</th>
+    </tr></thead>`;
+  } else {
+    table.innerHTML = `<thead><tr>
+      <th>Thuật toán</th>
+      <th>Trạng thái</th>
+      <th>Di chuyển</th>
+      <th><span data-explain="round_trip">Đi-về từng task</span></th>
+      <th><span data-explain="leg_quality">Dư so với A*</span></th>
+      <th><span data-explain="calls">Lời gọi</span></th>
+      <th><span data-explain="time_ms">Thời gian</span></th>
+      <th>Lộ trình</th>
+    </tr></thead>`;
+  }
+
+  const tbody = document.createElement("tbody");
+  for (const row of compareData.rows) {
+    const tr = document.createElement("tr");
+    tr.className = "compare-row";
+    tr.dataset.algo = row.algo;
+    if (selectedAlgo === row.algo) {
+      tr.classList.add("row-selected");
+    }
+
+    const st = shortStatus[row.status] || { label: row.status, cls: "" };
+    const stExplain = STATUS_EXPLAIN[row.status] || "status_solved";
+    const statusHtml = `<span class="badge-mini ${st.cls}" data-explain="${stExplain}">${escapeHtml(st.label)}</span>`;
+    const algoLabel = ALGO_VI[row.algo] || row.algo;
+    const optTag = row.optimal ? "" : ' <span class="opt-tag">không tối ưu</span>';
+
+    if (mode === "energy") {
+      let diagHtml = "—";
+      if (row.diagnosis_code) {
+        const dKey = DIAG_CODE_EXPLAIN[row.diagnosis_code];
+        const codeSpan = dKey
+          ? `<code data-explain="${dKey}">${escapeHtml(row.diagnosis_code)}</code>`
+          : `<code>${escapeHtml(row.diagnosis_code)}</code>`;
+        const tasksStr =
+          Array.isArray(row.diagnosis_tasks) && row.diagnosis_tasks.length > 0
+            ? ` (${escapeHtml(row.diagnosis_tasks.join(", "))})`
+            : "";
+        diagHtml = `${codeSpan}${tasksStr}`;
+      }
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(algoLabel)}</strong>${optTag}</td>
+        <td>${statusHtml}</td>
+        <td>${diagHtml}</td>
+        <td class="mono">${row.travel_minutes !== null ? `${row.travel_minutes}′` : "—"}</td>
+        <td class="mono">${row.charge_minutes !== null ? `${row.charge_minutes}′` : "—"}</td>
+        <td class="mono">${row.n_charges !== null ? row.n_charges : "—"}</td>
+        <td class="mono">${row.extra_minutes > 0 ? `+${row.extra_minutes}′` : "0′"}</td>
+        <td class="mono">${row.n_triangle_violations}</td>
+        <td class="mono">${row.calls}</td>
+        <td class="mono">${escapeHtml(formatMs(row.time_ms))}</td>
+        <td><button type="button" class="btn btn-xs btn-view-route" data-algo="${escapeHtml(row.algo)}">Xem trên lưới</button></td>
+      `;
+    } else {
+      const rtPairs = Object.entries(row.round_trips || {})
+        .map(([tid, mins]) => `${tid}:${mins !== null ? `${mins}′` : "—"}`)
+        .join(", ");
+      tr.innerHTML = `
+        <td><strong>${escapeHtml(algoLabel)}</strong>${optTag}</td>
+        <td>${statusHtml}</td>
+        <td class="mono">${row.travel_minutes !== null ? `${row.travel_minutes}′` : "—"}</td>
+        <td class="mono">${escapeHtml(rtPairs || "—")}</td>
+        <td class="mono">${row.extra_minutes > 0 ? `+${row.extra_minutes}′` : "0′"}</td>
+        <td class="mono">${row.calls}</td>
+        <td class="mono">${escapeHtml(formatMs(row.time_ms))}</td>
+        <td><button type="button" class="btn btn-xs btn-view-route" data-algo="${escapeHtml(row.algo)}">Xem trên lưới</button></td>
+      `;
+    }
+
+    if (typeof onSelectAlgo === "function") {
+      tr.addEventListener("click", () => {
+        if (!stale) onSelectAlgo(row.algo);
+      });
+    }
+    tbody.appendChild(tr);
+  }
+
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  container.appendChild(wrap);
+}
+
+/**
+ * Hiển thị bảng so sánh 5 thuật toán cho truy vấn 1b 'Tìm đường có pin' (MS16 §4.4).
+ */
+export function renderEnergyPathCompareTable(
+  container,
+  rows,
+  { selectedAlgo = null, onSelectRow = null } = {}
+) {
+  container.innerHTML = "";
+  if (!Array.isArray(rows) || rows.length === 0) return;
+
+  const wrap = document.createElement("div");
+  wrap.className = "data-table-wrap";
+  wrap.style.marginBottom = "12px";
+
+  const table = document.createElement("table");
+  table.className = "data-table compare-table";
+  table.innerHTML = `<thead><tr>
+    <th>Thuật toán</th>
+    <th>Kết quả</th>
+    <th><span data-explain="cost">Tổng phút</span></th>
+    <th>Phút sạc</th>
+    <th><span data-explain="moves">Số bước</span></th>
+    <th><span data-explain="expanded">Node mở rộng</span></th>
+    <th>Trạng thái sinh</th>
+    <th><span data-explain="time_ms">Thời gian</span></th>
+  </tr></thead>`;
+
+  const tbody = document.createElement("tbody");
+  for (const row of rows) {
+    const tr = document.createElement("tr");
+    tr.className = "compare-row";
+    tr.dataset.algo = row.algo;
+    if (selectedAlgo === row.algo) {
+      tr.classList.add("row-selected");
+    }
+    const outcomeLabel = OUTCOME_VI[row.outcome] || row.outcome;
+    const outcomeExplain = Object.hasOwn(OUTCOME_VI, row.outcome) ? row.outcome : null;
+    const outcomeHtml = outcomeExplain
+      ? `<span data-explain="${outcomeExplain}">${escapeHtml(outcomeLabel)}</span>`
+      : escapeHtml(outcomeLabel);
+    tr.innerHTML = `
+      <td><strong>${escapeHtml(ALGO_VI[row.algo] || row.algo)}</strong></td>
+      <td>${outcomeHtml}</td>
+      <td class="mono">${row.cost !== null ? `${row.cost}′` : "—"}</td>
+      <td class="mono">${row.charge_minutes}′</td>
+      <td class="mono">${row.moves !== null ? row.moves : "—"}</td>
+      <td class="mono">${row.expanded}</td>
+      <td class="mono">${row.states_generated}</td>
+      <td class="mono">${escapeHtml(formatMs(row.time_ms))}</td>
+    `;
+    if (typeof onSelectRow === "function") {
+      tr.addEventListener("click", () => onSelectRow(row));
+    }
+    tbody.appendChild(tr);
+  }
+
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  container.appendChild(wrap);
 }

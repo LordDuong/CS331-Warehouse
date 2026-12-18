@@ -17,6 +17,7 @@ from ui.draw import (
     draw_map,
 )
 from ui.experiments_view import render_energy_experiments
+from ui.leg_quality import ALGO_ORDER, compare_plans, leg_quality, plan_summary_row
 from ui.state import (
     ALGO_LABELS,
     ENERGY_INSTANCE_KEY,
@@ -947,6 +948,59 @@ def _render_energy_path_query(instance: Instance, instance_json: str) -> None:
     st.image(path_uri, width="stretch")
 
 
+_ALGO_NON_OPTIMAL_DESC: dict[str, str] = {
+    "bfs": "đường ít bước nhất, không phải nhanh nhất",
+    "dfs": "không tối ưu số bước lẫn thời gian và thường đi vòng rất dài",
+    "greedy": "chỉ bám theo heuristic h, không bảo đảm đường nhanh nhất",
+}
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def _cached_compare_energy_rows(
+    instance_json: str,
+    method: str,
+    time_limit_s: float,
+) -> list[dict[str, Any]]:
+    """Chạy và lưu cache bảng so sánh 5 thuật toán trên Tab 2 theo JSON kho (MS16 §4.6)."""
+    instance = instance_io.loads(instance_json)
+    plans = compare_plans(instance, "energy", method, time_limit_s)
+    opt_legs = plans["astar"].legs
+    rows: list[dict[str, Any]] = []
+    for algo in ALGO_ORDER:
+        p = plans[algo]
+        q = leg_quality(instance, p.legs, algo, optimal_legs=opt_legs)
+        rows.append(plan_summary_row(instance, "energy", algo, p, q))
+    return rows
+
+
+def _build_compare_df(rows: list[dict[str, Any]]) -> pd.DataFrame:
+    """Chuyển danh sách ``plan_summary_row`` sang DataFrame tiếng Việt cho expander so sánh."""
+    records: list[dict[str, Any]] = []
+    for row in rows:
+        diag_str = "—"
+        if row["diagnosis_code"]:
+            tasks_part = f" ({', '.join(row['diagnosis_tasks'])})" if row["diagnosis_tasks"] else ""
+            diag_str = f"{row['diagnosis_code']}{tasks_part}"
+        records.append(
+            {
+                "Thuật toán": ALGO_LABELS.get(row["algo"], row["algo"]),
+                "Tối ưu": "Có" if row["optimal"] else "Không",
+                "Trạng thái": _STATUS_VI.get(row["status"], row["status"]),
+                "Chẩn đoán": diag_str,
+                "Di chuyển (= pin)": (
+                    f"{row['travel_minutes']}′" if row["travel_minutes"] is not None else "—"
+                ),
+                "Sạc": f"{row['charge_minutes']}′" if row["charge_minutes"] is not None else "—",
+                "Lần sạc": str(row["n_charges"]) if row["n_charges"] is not None else "—",
+                "Dư so với A*": f"+{row['extra_minutes']}′" if row["extra_minutes"] > 0 else "0′",
+                "Vi phạm Δ": row["n_triangle_violations"],
+                "Lời gọi": row["calls"],
+                "Thời gian (ms)": round(float(row["time_ms"]), 2),
+            }
+        )
+    return pd.DataFrame(records)
+
+
 def render(ctx: Context) -> None:
     """Hiển thị toàn bộ nội dung Tab 2 'Base + pin' (đặc tả §12.2, §15; ARCHITECTURE §9)."""
     instance = get_instance(ENERGY_INSTANCE_KEY, energy_default)
@@ -961,12 +1015,7 @@ def render(ctx: Context) -> None:
         "tính trực tiếp vào độ dài slot."
     )
 
-    effective_algo, fell_back = resolve_energy_algo(ctx.algo)
-    if fell_back:
-        st.info(
-            f"Tab Base + pin cần bảng chặng tối ưu (UCS hoặc A*, quy ước C12): đã tự động dùng "
-            f"**A*** thay cho **{ALGO_LABELS.get(ctx.algo, ctx.algo)}** để lập kế hoạch."
-        )
+    effective_algo, _ = resolve_energy_algo(ctx.algo)
 
     # 2. Kịch bản demo (7 tình huống + Khôi phục mặc định xếp thành 2 hàng × 4 cột)
     st.markdown("### Kịch bản demo")
@@ -995,6 +1044,33 @@ def render(ctx: Context) -> None:
     # Tính kế hoạch hiện tại (dùng cache theo chuỗi JSON chuẩn hóa)
     instance_json = instance_io.dumps(instance)
     plan = cached_plan_energy(instance_json, effective_algo, ctx.method, ctx.time_limit_s)
+
+    quality = leg_quality(instance, plan.legs, effective_algo)
+    if not quality["optimal"]:
+        algo_name = ALGO_LABELS.get(effective_algo, effective_algo)
+        desc = _ALGO_NON_OPTIMAL_DESC.get(
+            effective_algo, "không bảo đảm đường nhanh nhất theo chi phí phút"
+        )
+        st.warning(
+            f"Bảng chặng dùng **{algo_name}**: {desc}. Vì `e = τ`, chặng dài hơn cũng tốn pin "
+            'hơn. Kết quả đúng với bảng chặng này; "vô nghiệm" ở đây chưa chắc kho vô nghiệm thật.'
+        )
+        diffs = [
+            {
+                "Task": rt["task"],
+                f"Đi-về ({algo_name})": f"{rt['algo_minutes']}′",
+                "Đi-về nhanh nhất (A*)": f"{rt['optimal_minutes']}′",
+                "Chênh lệch": f"+{rt['algo_minutes'] - rt['optimal_minutes']}′",
+            }
+            for rt in quality["round_trips"]
+            if rt["algo_minutes"] is not None
+            and rt["optimal_minutes"] is not None
+            and rt["algo_minutes"] - rt["optimal_minutes"] > 0
+        ]
+        if diffs:
+            st.dataframe(pd.DataFrame(diffs), hide_index=True, width="stretch")
+        else:
+            st.caption("Mọi chuyến đi-về đều bằng tối ưu.")
 
     active_step = next((step for step in ENERGY_STEPS if step.id == active_step_id), None)
     if active_step is not None:
@@ -1107,7 +1183,12 @@ def render(ctx: Context) -> None:
             "hoặc chặng không tới được."
         )
 
-    # 7. Ô truy vấn độc lập 'Tìm đường có pin'
+    # 7. So sánh 5 thuật toán trên kho hiện tại (MS16 §4.6)
+    with st.expander("So sánh 5 thuật toán", expanded=False):
+        cmp_rows = _cached_compare_energy_rows(instance_json, ctx.method, ctx.time_limit_s)
+        st.dataframe(_build_compare_df(cmp_rows), hide_index=True, width="stretch")
+
+    # 8. Ô truy vấn độc lập 'Tìm đường có pin'
     st.divider()
     _render_energy_path_query(instance, instance_json)
 

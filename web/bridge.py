@@ -1,9 +1,10 @@
-"""Cầu nối JSON duy nhất giữa trang web HTML/JS và lõi Python ``warehouse`` (MS15 §4.2).
+"""Cầu nối JSON duy nhất giữa trang web HTML/JS và lõi Python ``warehouse`` (MS15 §4.2, MS16 §4.3).
 
 Module này chạy bên trong Pyodide với tên top-level ``bridge`` và trong bộ kiểm thử CPython
-với tên ``web.bridge``. Chỉ import thư viện chuẩn Python, ``warehouse.*``, ``ui.validation``
-và ``ui.timeline`` (quy tắc R1, R7). Mọi hàm công khai nhận tham số nguyên thủy và trả về
-chuỗi JSON UTF-8 có cờ ``"ok": true | false``, không bao giờ ném ngoại lệ sang JavaScript.
+với tên ``web.bridge``. Chỉ import thư viện chuẩn Python, ``warehouse.*``, ``ui.validation``,
+``ui.timeline`` và ``ui.leg_quality`` (quy tắc R1, R7). Mọi hàm công khai nhận tham số nguyên
+thủy và trả về chuỗi JSON UTF-8 có cờ ``"ok": true | false``, không bao giờ ném ngoại lệ sang
+JavaScript.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import json
 import math
 from typing import Any
 
+from ui.leg_quality import ALGO_ORDER, compare_plans, leg_quality, plan_summary_row
 from ui.validation import base_checks
 from warehouse import generator, instance_io
 from warehouse.demo import BASE_STEPS, ENERGY_STEPS, DemoStep, base_default, energy_default
@@ -30,8 +32,7 @@ from warehouse.scheduling import round_trip
 from warehouse.search import ALGORITHMS, leg_points, search
 from warehouse.search_energy import energy_search
 
-_ALGO_ORDER: tuple[str, ...] = ("bfs", "dfs", "ucs", "greedy", "astar")
-_OPTIMAL_ALGOS: frozenset[str] = frozenset({"ucs", "astar"})
+_ALGO_ORDER: tuple[str, ...] = ALGO_ORDER
 
 _STATUS_VI: dict[str, str] = {
     "solved": "Khả thi",
@@ -343,6 +344,62 @@ def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[s
     return items
 
 
+def _validate_plan_params(mode: str, time_limit_s: float) -> float:
+    """Kiểm tra ``mode`` và ``time_limit_s`` dùng chung cho ``plan`` và so sánh 5 thuật toán."""
+    if mode not in ("base", "energy"):
+        raise ValueError(f"Chế độ lập lịch không hợp lệ: '{mode}'. Chọn 'base' hoặc 'energy'.")
+    if isinstance(time_limit_s, bool) or not isinstance(time_limit_s, (int, float)):
+        raise ValueError(f"Giới hạn thời gian phải là số thực, nhận được {time_limit_s!r}.")
+    limit = float(time_limit_s)
+    if not math.isfinite(limit) or limit < 0.0:
+        raise ValueError(f"Giới hạn thời gian phải hữu hạn và ≥ 0, nhận được {time_limit_s!r}.")
+    return limit
+
+
+def _serialize_timetable(plan_obj: Plan) -> list[dict[str, Any]]:
+    """Chuyển ``plan_obj.timetable`` sang danh sách dict JSON."""
+    return [
+        {
+            "slot": row.slot,
+            "robot": row.robot,
+            "activity": row.activity,
+            "task_id": row.task_id,
+            "mode": row.mode,
+            "station": row.station,
+            "start": row.start,
+            "end": row.end,
+            "charge_minutes": row.charge_minutes,
+            "battery_start": row.battery_start,
+            "battery_end": row.battery_end,
+        }
+        for row in plan_obj.timetable
+    ]
+
+
+def _serialize_routes(plan_obj: Plan) -> list[dict[str, Any]]:
+    """Chuyển ``plan_obj.routes`` sang định dạng JSON dùng chung cho ``renderWarehouseGrid``."""
+    return [
+        {
+            "robot": row.robot,
+            "slot": row.slot,
+            "cells": [[c[0], c[1]] for c in plan_obj.routes[(row.robot, row.slot)].cells],
+            "charge_at": plan_obj.routes[(row.robot, row.slot)].charge_at,
+        }
+        for row in plan_obj.timetable
+        if (row.robot, row.slot) in plan_obj.routes
+    ]
+
+
+def _serialize_outward_paths(instance: Instance, plan_obj: Plan) -> dict[str, list[list[int]]]:
+    """Trích đường đi chiều đi ``depot → task`` cho từng task từ bảng chặng."""
+    outward_paths: dict[str, list[list[int]]] = {}
+    for task in instance.tasks:
+        leg = plan_obj.legs.get(("depot", task.id))
+        if leg is not None and leg.found and leg.path:
+            outward_paths[task.id] = [[c[0], c[1]] for c in leg.path]
+    return outward_paths
+
+
 def plan(
     instance_json: str,
     mode: str,
@@ -352,33 +409,21 @@ def plan(
 ) -> str:
     """Chạy lập lịch Base hoặc Base + pin và trả về đầy đủ bảng, lộ trình, sự kiện, giải thích.
 
-    Thực hiện MS15 §4.2, §4.2.1, §4.2.2 và quy ước C12 (tự chuyển về ``astar`` kèm cờ
-    ``algo_fallback=True`` khi ``mode="energy"`` nhận thuật toán không tối ưu).
+    Thực hiện MS15 §4.2, MS16 §4.3 và quy ước C12 sửa đổi + C17: luôn chạy đúng thuật toán
+    ``algo`` người dùng chọn (không tự đổi sang A*) và đính kèm ``leg_quality``.
     """
     try:
-        if mode not in ("base", "energy"):
-            return _error(f"Chế độ lập lịch không hợp lệ: '{mode}'. Chọn 'base' hoặc 'energy'.")
+        limit = _validate_plan_params(mode, time_limit_s)
         if algo not in ALGORITHMS:
             valid = ", ".join(_ALGO_ORDER)
             return _error(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
-        if isinstance(time_limit_s, bool) or not isinstance(time_limit_s, (int, float)):
-            return _error(f"Giới hạn thời gian phải là số thực, nhận được {time_limit_s!r}.")
-        limit = float(time_limit_s)
-        if not math.isfinite(limit) or limit < 0.0:
-            return _error(f"Giới hạn thời gian phải hữu hạn và ≥ 0, nhận được {time_limit_s!r}.")
 
         instance = instance_io.loads(instance_json)
 
-        algo_fallback = False
-        effective_algo = algo
-        if mode == "energy" and algo not in _OPTIMAL_ALGOS:
-            effective_algo = "astar"
-            algo_fallback = True
-
         if mode == "base":
-            plan_obj = plan_base(instance, algo=effective_algo, method=method, time_limit_s=limit)
+            plan_obj = plan_base(instance, algo=algo, method=method, time_limit_s=limit)
         else:
-            plan_obj = plan_energy(instance, algo=effective_algo, method=method, time_limit_s=limit)
+            plan_obj = plan_energy(instance, algo=algo, method=method, time_limit_s=limit)
 
         points_map = leg_points(instance)
         points_json = {pid: [cell[0], cell[1]] for pid, cell in points_map.items()}
@@ -394,39 +439,9 @@ def plan(
             if (u, v) in plan_obj.legs
         ]
 
-        outward_paths: dict[str, list[list[int]]] = {}
-        for task in instance.tasks:
-            leg = plan_obj.legs.get(("depot", task.id))
-            if leg is not None and leg.found and leg.path:
-                outward_paths[task.id] = [[c[0], c[1]] for c in leg.path]
-
-        timetable_json = [
-            {
-                "slot": row.slot,
-                "robot": row.robot,
-                "activity": row.activity,
-                "task_id": row.task_id,
-                "mode": row.mode,
-                "station": row.station,
-                "start": row.start,
-                "end": row.end,
-                "charge_minutes": row.charge_minutes,
-                "battery_start": row.battery_start,
-                "battery_end": row.battery_end,
-            }
-            for row in plan_obj.timetable
-        ]
-
-        routes_json = [
-            {
-                "robot": row.robot,
-                "slot": row.slot,
-                "cells": [[c[0], c[1]] for c in plan_obj.routes[(row.robot, row.slot)].cells],
-                "charge_at": plan_obj.routes[(row.robot, row.slot)].charge_at,
-            }
-            for row in plan_obj.timetable
-            if (row.robot, row.slot) in plan_obj.routes
-        ]
+        outward_paths = _serialize_outward_paths(instance, plan_obj)
+        timetable_json = _serialize_timetable(plan_obj)
+        routes_json = _serialize_routes(plan_obj)
 
         segments_json = [
             {
@@ -461,13 +476,14 @@ def plan(
 
         events = _build_events(instance, mode, plan_obj)
         explain = _build_explain(instance, mode, plan_obj)
+        quality = leg_quality(instance, plan_obj.legs, algo)
 
         return _dumps(
             {
                 "ok": True,
                 "mode": mode,
-                "algo": effective_algo,
-                "algo_fallback": algo_fallback,
+                "algo": algo,
+                "leg_quality": quality,
                 "status": plan_obj.status,
                 "stats": dict(plan_obj.stats),
                 "diagnosis": diagnosis_json,
@@ -483,6 +499,52 @@ def plan(
                 "events": events,
                 "horizon": sum(instance.slots),
                 "explain": explain,
+            }
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))
+
+
+def compare_plan_algorithms(
+    instance_json: str,
+    mode: str,
+    method: str,
+    time_limit_s: float,
+) -> str:
+    """So sánh kết quả lập lịch của cả 5 thuật toán trên cùng kho và trả kèm lộ trình (C17)."""
+    try:
+        limit = _validate_plan_params(mode, time_limit_s)
+        instance = instance_io.loads(instance_json)
+        plans = compare_plans(instance, mode, method, limit)
+        optimal_legs = plans["astar"].legs
+
+        rows: list[dict[str, Any]] = []
+        routes_by_algo: dict[str, list[dict[str, Any]]] = {}
+        timetables_by_algo: dict[str, list[dict[str, Any]]] = {}
+        outward_by_algo: dict[str, dict[str, list[list[int]]]] = {}
+
+        for algo in _ALGO_ORDER:
+            plan_obj = plans[algo]
+            quality = leg_quality(instance, plan_obj.legs, algo, optimal_legs=optimal_legs)
+            rows.append(plan_summary_row(instance, mode, algo, plan_obj, quality))
+            routes_by_algo[algo] = _serialize_routes(plan_obj)
+            timetables_by_algo[algo] = _serialize_timetable(plan_obj)
+            outward_by_algo[algo] = _serialize_outward_paths(instance, plan_obj)
+
+        optimal_round_trips = {
+            task.id: round_trip(optimal_legs, task.id) for task in instance.tasks
+        }
+
+        return _dumps(
+            {
+                "ok": True,
+                "mode": mode,
+                "method": method,
+                "rows": rows,
+                "routes": routes_by_algo,
+                "timetables": timetables_by_algo,
+                "outward_paths": outward_by_algo,
+                "optimal_round_trips": optimal_round_trips,
             }
         )
     except Exception as exc:  # noqa: BLE001
@@ -642,6 +704,44 @@ def random_instance(
         return _error(str(exc))
 
 
+def _run_energy_path_entry(
+    instance: Instance,
+    start_r: int,
+    start_c: int,
+    b_start: int,
+    goal_r: int,
+    goal_c: int,
+    algo: str,
+    prune_energy_map: bool,
+    prune_dominance: bool,
+    b_max: int | None = None,
+) -> dict[str, Any]:
+    """Chạy một lượt ``energy_search`` và trả về từ điển kết quả dùng chung (MS16 §4.3)."""
+    res = energy_search(
+        instance,
+        (int(start_r), int(start_c)),
+        int(b_start),
+        (int(goal_r), int(goal_c)),
+        algo,
+        prune_energy_map=bool(prune_energy_map),
+        prune_dominance=bool(prune_dominance),
+        b_max=None if b_max is None else int(b_max),
+    )
+    return {
+        "algo": res.algo,
+        "found": res.found,
+        "outcome": res.outcome,
+        "cost": res.cost,
+        "charge_minutes": res.charge_minutes,
+        "moves": res.moves,
+        "expanded": res.expanded,
+        "states_generated": res.states_generated,
+        "time_ms": res.time_ms,
+        "path": [[c[0], c[1]] for c in res.path],
+        "states": [[[c[0], c[1]], b] for c, b in res.states],
+    }
+
+
 def energy_path(
     instance_json: str,
     start_r: int,
@@ -657,32 +757,53 @@ def energy_path(
     """Chạy truy vấn độc lập 'Tìm đường có pin' trên không gian ``(ô, pin)`` (đặc tả §7, §4.2)."""
     try:
         instance = instance_io.loads(instance_json)
-        res = energy_search(
+        entry = _run_energy_path_entry(
             instance,
-            (int(start_r), int(start_c)),
-            int(b_start),
-            (int(goal_r), int(goal_c)),
+            start_r,
+            start_c,
+            b_start,
+            goal_r,
+            goal_c,
             algo,
-            prune_energy_map=bool(prune_energy_map),
-            prune_dominance=bool(prune_dominance),
-            b_max=None if b_max is None else int(b_max),
+            prune_energy_map,
+            prune_dominance,
+            b_max,
         )
-        return _dumps(
-            {
-                "ok": True,
-                "algo": res.algo,
-                "found": res.found,
-                "outcome": res.outcome,
-                "cost": res.cost,
-                "charge_minutes": res.charge_minutes,
-                "moves": res.moves,
-                "expanded": res.expanded,
-                "states_generated": res.states_generated,
-                "time_ms": res.time_ms,
-                "path": [[c[0], c[1]] for c in res.path],
-                "states": [[[c[0], c[1]], b] for c, b in res.states],
-            }
-        )
+        return _dumps({"ok": True, **entry})
+    except Exception as exc:  # noqa: BLE001
+        return _error(str(exc))
+
+
+def compare_energy_paths(
+    instance_json: str,
+    start_r: int,
+    start_c: int,
+    b_start: int,
+    goal_r: int,
+    goal_c: int,
+    prune_energy_map: bool,
+    prune_dominance: bool,
+    b_max: int | None = None,
+) -> str:
+    """Chạy truy vấn 1b 'Tìm đường có pin' cho cả 5 thuật toán theo ``ALGO_ORDER`` (MS16 §4.3)."""
+    try:
+        instance = instance_io.loads(instance_json)
+        rows = [
+            _run_energy_path_entry(
+                instance,
+                start_r,
+                start_c,
+                b_start,
+                goal_r,
+                goal_c,
+                algo,
+                prune_energy_map,
+                prune_dominance,
+                b_max,
+            )
+            for algo in _ALGO_ORDER
+        ]
+        return _dumps({"ok": True, "rows": rows})
     except Exception as exc:  # noqa: BLE001
         return _error(str(exc))
 

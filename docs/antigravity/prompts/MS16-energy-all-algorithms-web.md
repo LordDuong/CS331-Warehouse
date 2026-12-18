@@ -74,6 +74,8 @@ clearly:
     Nothing else in the file; its Base parts are frozen (R11).
   - `web/bridge.py`, `web/js/worker.js`, `web/js/results.js`, `web/js/editor.js`, `web/js/charts.js`
     (additions only), `web/css/style.css`.
+  - `web/build.py`: add `"leg_quality.py"` to `_UI_PURE_FILES` so Pyodide can import
+    `ui.leg_quality` (added after review; the original list forgot it).
   - `web/content/qa.json`, `web/content/glossary.json`, `web/content/tour.json` (only if a tour step
     mentions the fallback).
   - `ui/state.py`, `ui/tab_energy.py`.
@@ -294,7 +296,8 @@ from other test modules or repeat a few existing checks; do **not** delete or we
        seeded);
      - on the demo map, BFS round trips are A, B, C, D = 24, 12, 8, 24 (§11.1);
      - the `trace=None` result equals the traced result.
-  2. **Base plan:** `plan_base(demo, "bfs")` is infeasible with code `task_time_or_base`, tasks (A, D).
+  2. **Base plan:** `plan_base(demo, "bfs")` is infeasible with code `task_domain_empty`, tasks (A, D)
+     (Base uses `explain_base_infeasibility`; `task_time_or_base` is the Base + pin step-1 code).
   3. **Base + pin:**
      - every energy demo step with `"bfs"` is infeasible, step 1, tasks (A, D);
      - the "all slots L, B_max = b0 = B" table of §11.1 (rows L 24/36 × B 26/40), BFS column, with the

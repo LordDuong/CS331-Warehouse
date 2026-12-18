@@ -268,10 +268,9 @@ def test_plan_energy_validation_ucs_and_timeout(
     base_instance: Instance,
     energy_instance: Instance,
 ) -> None:
-    """plan_energy kiểm tra algo/energy_enabled, hỗ trợ ucs và phân biệt timeout (C12)."""
-    for bad_algo in ("bfs", "dfs", "greedy", "unknown"):
-        with pytest.raises(ValueError):
-            plan_energy(energy_instance, algo=bad_algo)
+    """plan_energy chấp nhận cả 5 thuật toán (C12 sửa đổi), từ chối tên lạ và phân biệt timeout."""
+    with pytest.raises(ValueError):
+        plan_energy(energy_instance, algo="xyz")
 
     with pytest.raises(ValueError):
         plan_energy(base_instance, algo="astar")
@@ -283,9 +282,17 @@ def test_plan_energy_validation_ucs_and_timeout(
     with pytest.raises(ValueError):
         plan_energy(disabled_energy, algo="astar")
 
-    ucs_plan = plan_energy(energy_instance, algo="ucs", method="bt_mrv_fc")
-    assert ucs_plan.status == "solved"
-    assert validate_plan(energy_instance, ucs_plan) == []
+    for algo in ("bfs", "dfs", "ucs", "greedy", "astar"):
+        plan = plan_energy(energy_instance, algo=algo, method="bt_mrv_fc")
+        assert plan.stats["algo"] == algo
+        if algo in ("ucs", "astar"):
+            assert plan.status == "solved"
+            assert validate_plan(energy_instance, plan) == []
+        else:
+            assert plan.status == "infeasible"
+            assert plan.diagnosis is not None
+            assert plan.diagnosis.code == "task_time_or_base"
+            assert plan.diagnosis.step == 1
 
     timeout_plan = plan_energy(energy_instance, algo="astar", method="bt_mrv_fc", time_limit_s=0)
     assert timeout_plan.status == "timeout"

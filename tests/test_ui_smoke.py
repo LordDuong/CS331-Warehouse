@@ -286,8 +286,8 @@ def test_tab2_energy_path_form_defaults_and_no_station() -> None:
     assert "Có đường nhưng không đủ pin" in _all_messages(at)
 
 
-def test_tab2_battery_edits_energy_layer_and_c12_fallback() -> None:
-    """Kiểm tra chỉnh thông số pin hợp lệ/lỗi, bật lớp energy map và fallback C12."""
+def test_tab2_battery_edits_energy_layer_and_c12_warning() -> None:
+    """Kiểm tra chỉnh thông số pin hợp lệ/lỗi, bật lớp energy map và chạy thật BFS ở Tab 2."""
     at = AppTest.from_file(APP_PATH, default_timeout=60).run()
     assert not at.exception
 
@@ -317,12 +317,23 @@ def test_tab2_battery_edits_energy_layer_and_c12_fallback() -> None:
     assert len(at.error) >= 1
     assert at.number_input(key="energy_rho").value == 1
 
-    # Chọn BFS trên sidebar -> Tab 2 thông báo chuyển sang A* (C12) và vẫn giải không lỗi
+    # Chọn BFS trên sidebar -> Tab 2 chạy trực tiếp BFS (không đổi sang A*) và hiện cảnh báo
     at.selectbox(key="sidebar_algo").select("bfs").run()
     assert not at.exception
+    warn_text = "\n".join(w.value for w in at.warning)
+    assert "BFS" in warn_text
+    assert "chặng dài hơn" in warn_text
     info_text = "\n".join(info.value for info in at.info)
-    assert "C12" in info_text
-    assert "A*" in info_text
+    assert "đã tự động dùng" not in info_text
+    caption_text = "\n".join(cap.value for cap in at.caption)
+    assert "Thuật toán bảng chặng: **BFS**" in caption_text
+
+    from ui.state import ENERGY_INSTANCE_KEY, cached_plan_energy
+    from warehouse import instance_io
+
+    inst = at.session_state[ENERGY_INSTANCE_KEY]
+    bfs_plan = cached_plan_energy(instance_io.dumps(inst), "bfs", "bt_mrv_fc", 10.0)
+    assert bfs_plan.stats["algo"] == "bfs"
 
 
 def test_route_panel_current_and_random_cases() -> None:

@@ -121,14 +121,16 @@ def cached_plan_base(
 
 
 def resolve_energy_algo(algo: str) -> tuple[str, bool]:
-    """Chuẩn hóa thuật toán bảng chặng cho Tab 2 Base + pin (đặc tả §14.3, C12).
+    """Giữ nguyên thuật toán bảng chặng cho Tab 2 Base + pin (đặc tả §14.3, C12 sửa đổi).
 
-    Trả về ``(algo_hiệu_lực, đã_chuyển_về_astar)``: chỉ giữ ``ucs`` hoặc ``astar``; mọi thuật
-    toán không tối ưu (``bfs``, ``dfs``, ``greedy``) được chuyển sang ``astar``.
+    Từ MS16 (C12 sửa đổi ngày 19/12/2026), mọi thuật toán tìm đường hợp lệ trong ``ALGO_ORDER``
+    đều được chạy trực tiếp ở Base + pin (không tự đổi sang A*), nên hàm luôn trả về
+    ``(algo, False)``. Giữ nguyên tên và chữ ký để tương thích các nơi gọi cũ.
     """
-    if algo in OPTIMAL_ALGOS:
-        return algo, False
-    return "astar", True
+    if algo not in ALGO_ORDER:
+        valid = ", ".join(ALGO_ORDER)
+        raise ValueError(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
+    return algo, False
 
 
 @st.cache_data(show_spinner=False)

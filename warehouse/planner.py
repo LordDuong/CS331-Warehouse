@@ -28,10 +28,9 @@ from warehouse.models import (
 )
 from warehouse.scheduling import build_base_csp, round_trip
 from warehouse.scheduling_energy import build_energy_csp, task_domains, xvar, yvar
-from warehouse.search import build_leg_table
+from warehouse.search import ALGORITHMS, build_leg_table
 
 _ALLOWED_TASK_KEYS = frozenset({"pickup", "eligible", "window", "after"})
-_ENERGY_ALGOS = frozenset({"ucs", "astar"})
 
 
 def _is_int(value: Any) -> bool:
@@ -634,18 +633,20 @@ def plan_energy(
 ) -> Plan:
     """Lập kế hoạch Base + pin: tính bảng chặng M1, dựng và giải CSP M5/M3 (đặc tả §9, §14.3).
 
-    Chỉ chấp nhận thuật toán tìm đường tối ưu ``algo ∈ {"ucs", "astar"}`` (C12) và yêu cầu
-    ``instance.energy_enabled`` là ``True``. Khi giải được, phát lại mức pin từng robot theo
-    ``battery.transition`` (đặt lại ``B_max`` đầu mỗi slot nếu bật ``refill``), tạo đúng một
-    ``TimetableRow`` cho mỗi ``(slot, robot)`` và ghép ``Route(cells, charge_at)`` từ bảng chặng.
-    Khi vô nghiệm, gọi ``diagnose_detail`` (5 bước, không gọi ``search_energy``); khi timeout,
-    trả về ``Diagnosis(code="inconclusive", step=None)``.
+    Chấp nhận cả 5 thuật toán tìm đường trong ``ALGORITHMS`` (C12 sửa đổi ngày 19/12/2026) và
+    yêu cầu ``instance.energy_enabled`` là ``True``. Chỉ ``ucs`` và ``astar`` bảo đảm chặng
+    nhanh nhất; với ``bfs``, ``dfs`` hoặc ``greedy``, các chặng có thể dài hơn (tốn nhiều phút
+    và nhiều pin hơn vì ``e = τ``) và bất đẳng thức tam giác (đặc tả §6) có thể bị vi phạm.
+    Kết quả lập lịch và phán quyết ``infeasible`` khi đó là chính xác **với bảng chặng của thuật
+    toán đã chọn**, không chứng minh kho vô nghiệm với đường tối ưu. Khi giải được, phát lại
+    mức pin từng robot theo ``battery.transition`` (đặt lại ``B_max`` đầu mỗi slot nếu bật
+    ``refill``), tạo đúng một ``TimetableRow`` cho mỗi ``(slot, robot)`` và ghép
+    ``Route(cells, charge_at)`` từ bảng chặng. Khi vô nghiệm, gọi ``diagnose_detail`` (5 bước,
+    không gọi ``search_energy``); khi timeout, trả về ``Diagnosis(code="inconclusive", step=None)``.
     """
-    if algo not in _ENERGY_ALGOS:
-        raise ValueError(
-            f"Thuật toán tìm đường '{algo}' không hợp lệ cho plan_energy; "
-            "chỉ chấp nhận 'ucs' hoặc 'astar' để bảo đảm bảng chặng tối ưu (C12)."
-        )
+    if algo not in ALGORITHMS:
+        valid = ", ".join(ALGORITHMS)
+        raise ValueError(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
     if not instance.energy_enabled or instance.energy is None:
         raise ValueError(
             "Instance chưa bật chế độ pin (instance.energy phải khác None và enabled=True)."

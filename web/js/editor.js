@@ -14,9 +14,20 @@ import {
 import { CancelledError } from "./pyodide_client.js";
 import {
   formatStepComparison,
+  renderAlgoCompareTable,
+  renderEnergyPathCompareTable,
   renderEnergyPathOutput,
   renderResultsSection,
 } from "./results.js";
+
+const ALGO_DISPLAY = {
+  bfs: "BFS",
+  dfs: "DFS",
+  ucs: "UCS",
+  greedy: "Greedy",
+  astar: "A*",
+};
+const NON_OPTIMAL_ALGOS = new Set(["bfs", "dfs", "greedy"]);
 
 const MAX_HISTORY = 100;
 
@@ -144,6 +155,12 @@ export class WarehouseWorkspace {
     this.planResult = null;
     this.energyPathResult = null;
     this.energyPathCells = null;
+    this.compareData = null;
+    this.compareStale = false;
+    this.previewAlgo = null;
+    this.algoMatrixData = null;
+    this.epCompareRows = null;
+    this.epCompareSelectedAlgo = null;
 
     this._editSeq = 0;
     this._planSeq = 0;
@@ -159,6 +176,10 @@ export class WarehouseWorkspace {
     this.lastFrame = null;
 
     this._buildDom();
+    if (this.mode === "energy") {
+      this._initTopBarNonOptimalBadge();
+      this._loadAlgoMatrix();
+    }
     this.animator = new RobotAnimator({
       mode: this.mode,
       controlsRoot: this._el("anim-controls"),
@@ -239,6 +260,10 @@ export class WarehouseWorkspace {
           </div>
 
           <div class="grid-stage">
+            <div id="${this._id("preview-banner")}" class="preview-banner hidden">
+              <span id="${this._id("preview-label")}"></span>
+              <button id="${this._id("btn-preview-restore")}" type="button" class="btn btn-xs">Quay về kế hoạch hiện tại</button>
+            </div>
             <svg id="${this._id("svg-grid")}" class="warehouse-svg" aria-label="Bản đồ kho tương tác"></svg>
             <div id="${this._id("anim-controls")}" style="width:100%;"></div>
             <div id="${this._id("route-legend")}" class="route-legend"></div>
@@ -334,6 +359,34 @@ export class WarehouseWorkspace {
 
       <div id="${this._id("results-root")}"></div>
 
+      <div class="card" id="${this._id("algo-compare")}">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">So sánh 5 thuật toán trên kho này</h3>
+            <p class="card-subtitle">Chạy cùng kho hiện tại với BFS, DFS, UCS, Greedy và A* (giữ nguyên phương pháp CSP và giới hạn thời gian) — bấm một dòng để xem lộ trình trực tiếp trên lưới.</p>
+          </div>
+          <button id="${this._id("btn-compare-algos")}" type="button" class="btn btn-primary btn-sm">⚖ Chạy cả 5 thuật toán</button>
+        </div>
+        <div id="${this._id("compare-error")}" class="alert alert-error hidden"></div>
+        <div id="${this._id("compare-table-root")}">
+          <p class="muted">Bấm <strong>Chạy cả 5 thuật toán</strong> để so sánh BFS, DFS, UCS, Greedy và A* trên kho hiện tại.</p>
+        </div>
+      </div>
+
+      ${
+        isEnergy
+          ? `<details class="card algo-matrix-card" id="energy-algo-matrix">
+               <summary class="algo-matrix-summary">
+                 <strong>Thuật toán nào dùng được với pin?</strong>
+                 <span class="muted">Đối chiếu 5 thuật toán tìm đường và các phương pháp CSP (dòng đang chọn ở thanh đỉnh được tô nhấn)</span>
+               </summary>
+               <div id="energy-algo-matrix-body" class="algo-matrix-body">
+                 <p class="muted">Đang tải bảng đối chiếu thuật toán...</p>
+               </div>
+             </details>`
+          : ""
+      }
+
       ${
         isEnergy
           ? `<div class="card" id="energy-path-card">
@@ -384,8 +437,10 @@ export class WarehouseWorkspace {
                    <input id="energy-ep-prune-dom" type="checkbox" checked> <span data-explain="prune_dominance">Cắt tỉa trội</span>
                  </label>
                  <button id="energy-ep-submit" type="button" class="btn btn-primary">🔍 Tìm đường có pin</button>
+                 <button id="energy-ep-compare" type="button" class="btn">Chạy cả 5</button>
                </div>
                <div id="energy-ep-error" class="alert alert-error hidden"></div>
+               <div id="energy-ep-compare-table"></div>
                <div id="energy-ep-output"></div>
              </div>`
           : ""
@@ -451,6 +506,10 @@ export class WarehouseWorkspace {
     });
     this._el("btn-rand-run").addEventListener("click", () => this._generateRandom(false));
     this._el("btn-rand-next").addEventListener("click", () => this._generateRandom(true));
+
+    // So sánh 5 thuật toán & quay về kế hoạch hiện tại
+    this._el("btn-compare-algos").addEventListener("click", () => this._runCompareAlgorithms());
+    this._el("btn-preview-restore").addEventListener("click", () => this._restoreCurrentPlanPreview());
 
     // Lập lịch & tuỳ chọn
     this._el("btn-plan").addEventListener("click", () => this.runPlan());
@@ -530,6 +589,9 @@ export class WarehouseWorkspace {
       this.container.querySelector("#energy-ep-submit").addEventListener("click", () => {
         this._runEnergyPathQuery();
       });
+      this.container.querySelector("#energy-ep-compare").addEventListener("click", () => {
+        this._runEnergyPathCompare();
+      });
     }
   }
 
@@ -541,6 +603,13 @@ export class WarehouseWorkspace {
     this.redoStack = [];
     this.activeStepId = null;
     this.highlightCells = [];
+    this.compareData = null;
+    this.compareStale = false;
+    this.previewAlgo = null;
+    this.epCompareRows = null;
+    this.epCompareSelectedAlgo = null;
+    this._renderPreviewBanner();
+    this._renderCompareSection();
 
     this._renderDemoSteps();
     this._syncAllUi();
@@ -603,6 +672,7 @@ export class WarehouseWorkspace {
     this.highlightCells = diffGridCells(this.defaultInstance, this.instance);
     this.selectedTaskId = null;
     this.energyPathResult = null;
+    this._invalidateCompare();
     this._clearIoError();
     this._syncAllUi();
     return this.validateAndPlan({ immediate: true });
@@ -616,6 +686,7 @@ export class WarehouseWorkspace {
     this.highlightCells = [];
     this.selectedTaskId = null;
     this.energyPathResult = null;
+    this._invalidateCompare();
     this._clearIoError();
     this._syncAllUi();
     return this.validateAndPlan({ immediate: true });
@@ -642,6 +713,7 @@ export class WarehouseWorkspace {
     this.instance = this.undoStack.pop();
     this.activeStepId = null;
     this.highlightCells = [];
+    this._invalidateCompare();
     this._updateUndoButtons();
     this._syncAllUi();
     this.validateAndPlan({ immediate: false });
@@ -653,6 +725,7 @@ export class WarehouseWorkspace {
     this.instance = this.redoStack.pop();
     this.activeStepId = null;
     this.highlightCells = [];
+    this._invalidateCompare();
     this._updateUndoButtons();
     this._syncAllUi();
     this.validateAndPlan({ immediate: false });
@@ -664,6 +737,7 @@ export class WarehouseWorkspace {
     mutator(this.instance);
     this.activeStepId = null;
     this.highlightCells = highlight;
+    this._invalidateCompare();
     this._clearIoError();
     this._syncAllUi();
     this.validateAndPlan({ immediate });
@@ -693,6 +767,7 @@ export class WarehouseWorkspace {
     this._strokeChanged = false;
     if (changed && before) {
       this._pushUndo(before);
+      this._invalidateCompare();
       this._clearIoError();
       this.validateAndPlan({ immediate: false });
     }
@@ -879,6 +954,7 @@ export class WarehouseWorkspace {
     this.selectedTaskId = null;
     this.planResult = null;
     this.energyPathResult = null;
+    this._invalidateCompare();
     this._clearIoError();
     this._syncAllUi();
     this.validateAndPlan({ immediate: true });
@@ -1028,6 +1104,7 @@ export class WarehouseWorkspace {
     this.selectedTaskId = null;
     this.planResult = null;
     this.energyPathResult = null;
+    this._invalidateCompare();
     this._syncAllUi();
     await this.validateAndPlan({ immediate: true });
   }
@@ -1066,15 +1143,16 @@ export class WarehouseWorkspace {
 
   _renderGrid() {
     if (!this.instance) return;
+    const displayPlan = this._activeGridPlan();
     const diagTasks =
-      this.planResult && this.planResult.diagnosis ? this.planResult.diagnosis.tasks || [] : [];
+      displayPlan && displayPlan.diagnosis ? displayPlan.diagnosis.tasks || [] : [];
     renderWarehouseGrid(
       this._el("svg-grid"),
       this._el("route-legend"),
       this.instance,
       {
         mode: this.mode,
-        plan: this.planResult,
+        plan: displayPlan,
         showRoutes: this.showRoutes,
         energyLayer: this.showEnergyLayer ? this.energyLayerMatrix : null,
         highlightCells: this.highlightCells,
@@ -1082,7 +1160,7 @@ export class WarehouseWorkspace {
         selectedTaskId: this.selectedTaskId,
       }
     );
-    if (this.lastFrame) {
+    if (!this.previewAlgo && this.lastFrame) {
       renderRobotOverlay(this._el("svg-grid"), this.instance, this.lastFrame, this.mode);
     }
   }
@@ -1553,6 +1631,14 @@ export class WarehouseWorkspace {
       const res = await this.client.call("plan", jsonStr, this.mode, algo, method, timeLimitS);
       if (seq !== this._planSeq) return null;
       this.planResult = res;
+      this.previewAlgo = null;
+      this._renderPreviewBanner();
+      if (this.compareData) {
+        this._renderCompareSection();
+      }
+      if (this.mode === "energy") {
+        this._syncAlgoMatrixHighlight();
+      }
       this._renderStepBanner();
       this._renderGrid();
       this._renderTasksTable();
@@ -1840,5 +1926,281 @@ export class WarehouseWorkspace {
     await this._runEnergyPathQuery();
     const card = this.container.querySelector("#energy-path-card");
     if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ---------- MS16: so sánh 5 thuật toán, bảng khả dụng và đánh dấu thanh đỉnh ----------
+
+  _initTopBarNonOptimalBadge() {
+    const algoSel = document.getElementById("global-algo");
+    const methodSel = document.getElementById("global-method");
+    const viewEnergy = document.getElementById("view-energy");
+    if (!algoSel || !viewEnergy) return;
+
+    let badge = document.getElementById("global-algo-nonopt-badge");
+    if (!badge) {
+      badge = document.createElement("span");
+      badge.id = "global-algo-nonopt-badge";
+      badge.className = "algo-nonopt-badge hidden";
+      badge.textContent = "không tối ưu thời gian";
+      const label = algoSel.closest("label") || algoSel.parentElement;
+      if (label) {
+        label.appendChild(badge);
+      }
+    }
+
+    const sync = () => {
+      const isEnergyVisible = !viewEnergy.classList.contains("hidden");
+      const isNonOpt = NON_OPTIMAL_ALGOS.has(algoSel.value);
+      badge.classList.toggle("hidden", !(isEnergyVisible && isNonOpt));
+      this._syncAlgoMatrixHighlight();
+    };
+
+    algoSel.addEventListener("change", sync);
+    if (methodSel) {
+      methodSel.addEventListener("change", sync);
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(viewEnergy, { attributes: true, attributeFilter: ["class"] });
+    sync();
+  }
+
+  async _loadAlgoMatrix() {
+    try {
+      const resp = await fetch("content/algo_matrix.json", { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      this.algoMatrixData = await resp.json();
+      this._renderAlgoMatrix();
+    } catch (err) {
+      const body = this.container.querySelector("#energy-algo-matrix-body");
+      if (body) {
+        body.innerHTML = `<p class="muted">Không tải được bảng đối chiếu thuật toán: ${escapeHtml(err.message || err)}</p>`;
+      }
+    }
+  }
+
+  _renderAlgoMatrix() {
+    const body = this.container.querySelector("#energy-algo-matrix-body");
+    if (!body || !this.algoMatrixData) return;
+    const { columns = [], rows = [] } = this.algoMatrixData;
+    const headCells = columns.map((col) => `<th>${escapeHtml(col)}</th>`).join("");
+    const bodyRows = rows
+      .map((row) => {
+        const tds = columns
+          .map((col) => `<td>${escapeHtml((row.cells && row.cells[col]) ?? "—")}</td>`)
+          .join("");
+        return `<tr data-matrix-kind="${escapeHtml(row.kind)}" data-matrix-key="${escapeHtml(row.key)}">
+          <td><strong>${escapeHtml(row.label)}</strong></td>
+          ${tds}
+        </tr>`;
+      })
+      .join("");
+    body.innerHTML = `
+      <div class="data-table-wrap">
+        <table class="data-table algo-matrix-table">
+          <thead><tr><th>Thuật toán / Phương pháp</th>${headCells}</tr></thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>
+    `;
+    this._syncAlgoMatrixHighlight();
+  }
+
+  _syncAlgoMatrixHighlight() {
+    const body = this.container.querySelector("#energy-algo-matrix-body");
+    if (!body) return;
+    const { algo, method } = this.getGlobalConfig();
+    body.querySelectorAll("tbody tr[data-matrix-key]").forEach((tr) => {
+      const kind = tr.dataset.matrixKind;
+      const key = tr.dataset.matrixKey;
+      const active = (kind === "search" && key === algo) || (kind === "csp" && key === method);
+      tr.classList.toggle("row-selected", active);
+    });
+  }
+
+  _invalidateCompare() {
+    this.previewAlgo = null;
+    this._renderPreviewBanner();
+    if (this.compareData) {
+      this.compareStale = true;
+      this._renderCompareSection();
+    }
+    if (this.mode === "energy") {
+      this.epCompareRows = null;
+      this.epCompareSelectedAlgo = null;
+      const epCmpBox = this.container.querySelector("#energy-ep-compare-table");
+      if (epCmpBox) epCmpBox.innerHTML = "";
+    }
+  }
+
+  _activeGridPlan() {
+    if (!this.previewAlgo || !this.compareData || this.compareStale) {
+      return this.planResult;
+    }
+    const row = (this.compareData.rows || []).find((r) => r.algo === this.previewAlgo);
+    if (!row) return this.planResult;
+    return {
+      status: row.status,
+      routes: (this.compareData.routes && this.compareData.routes[this.previewAlgo]) || [],
+      timetable: (this.compareData.timetables && this.compareData.timetables[this.previewAlgo]) || [],
+      outward_paths:
+        (this.compareData.outward_paths && this.compareData.outward_paths[this.previewAlgo]) || {},
+      diagnosis: row.diagnosis_code
+        ? { code: row.diagnosis_code, tasks: row.diagnosis_tasks || [] }
+        : null,
+    };
+  }
+
+  _renderPreviewBanner() {
+    const banner = this._el("preview-banner");
+    const label = this._el("preview-label");
+    if (!banner || !label) return;
+    if (!this.previewAlgo) {
+      banner.classList.add("hidden");
+      label.textContent = "";
+      return;
+    }
+    label.textContent = `Đang xem lộ trình của: ${ALGO_DISPLAY[this.previewAlgo] || this.previewAlgo}`;
+    banner.classList.remove("hidden");
+  }
+
+  _selectCompareAlgo(algo) {
+    if (!this.compareData || this.compareStale) return;
+    this.previewAlgo = algo;
+    this._renderPreviewBanner();
+    this._renderCompareSection();
+    this._renderGrid();
+  }
+
+  _restoreCurrentPlanPreview() {
+    this.previewAlgo = null;
+    this._renderPreviewBanner();
+    this._renderCompareSection();
+    this._renderGrid();
+  }
+
+  _renderCompareSection() {
+    const root = this._el("compare-table-root");
+    if (!root) return;
+    renderAlgoCompareTable(root, this.mode, this.compareData, {
+      selectedAlgo: this.previewAlgo,
+      stale: this.compareStale,
+      onSelectAlgo: (algo) => this._selectCompareAlgo(algo),
+    });
+  }
+
+  async _runCompareAlgorithms() {
+    if (!this.instance || !this.valid) return;
+    const errBox = this._el("compare-error");
+    errBox.classList.add("hidden");
+    errBox.textContent = "";
+    const btn = this._el("btn-compare-algos");
+    const { method, timeLimitS } = this.getGlobalConfig();
+
+    btn.disabled = true;
+    try {
+      const res = await this.client.call(
+        "compare_plan_algorithms",
+        JSON.stringify(this.instance),
+        this.mode,
+        method,
+        timeLimitS
+      );
+      this.compareData = res;
+      this.compareStale = false;
+      this.previewAlgo = null;
+      this._renderPreviewBanner();
+      this._renderCompareSection();
+      this._renderGrid();
+    } catch (err) {
+      if (err instanceof CancelledError || err.cancelled) return;
+      errBox.textContent = err.message || String(err);
+      errBox.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async _runEnergyPathCompare() {
+    const errBox = this.container.querySelector("#energy-ep-error");
+    errBox.classList.add("hidden");
+    errBox.textContent = "";
+
+    const startCell = this._resolveEpCell(
+      this.container.querySelector("#energy-ep-start").value,
+      "#energy-ep-start-r",
+      "#energy-ep-start-c"
+    );
+    const goalCell = this._resolveEpCell(
+      this.container.querySelector("#energy-ep-goal").value,
+      "#energy-ep-goal-r",
+      "#energy-ep-goal-c"
+    );
+    const bStart = parseInt(this.container.querySelector("#energy-ep-bstart").value, 10);
+    const pruneMap = this.container.querySelector("#energy-ep-prune-map").checked;
+    const pruneDom = this.container.querySelector("#energy-ep-prune-dom").checked;
+    const rid = this.container.querySelector("#energy-ep-robot").value;
+    const robot = (this.instance.robots || []).find((r) => r.id === rid) || this.instance.robots[0];
+    const bMax = robot && typeof robot.B_max === "number" ? robot.B_max : 26;
+
+    const btn = this.container.querySelector("#energy-ep-compare");
+    btn.disabled = true;
+    try {
+      const res = await this.client.call(
+        "compare_energy_paths",
+        JSON.stringify(this.instance),
+        startCell[0],
+        startCell[1],
+        Number.isNaN(bStart) ? 0 : bStart,
+        goalCell[0],
+        goalCell[1],
+        pruneMap,
+        pruneDom,
+        bMax
+      );
+      this.epCompareRows = res.rows || [];
+      this.energyPathCells = { start: startCell, goal: goalCell };
+      const firstRow =
+        this.epCompareRows.find((r) => r.algo === "astar") || this.epCompareRows[0] || null;
+      this.epCompareSelectedAlgo = firstRow ? firstRow.algo : null;
+      this._renderEnergyPathCompareSection();
+      if (firstRow) {
+        this.energyPathResult = firstRow;
+        renderEnergyPathOutput(
+          this.container.querySelector("#energy-ep-output"),
+          this.instance,
+          firstRow,
+          startCell,
+          goalCell
+        );
+      }
+    } catch (err) {
+      if (err instanceof CancelledError || err.cancelled) return;
+      errBox.textContent = err.message || String(err);
+      errBox.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  _renderEnergyPathCompareSection() {
+    const box = this.container.querySelector("#energy-ep-compare-table");
+    if (!box) return;
+    renderEnergyPathCompareTable(box, this.epCompareRows || [], {
+      selectedAlgo: this.epCompareSelectedAlgo,
+      onSelectRow: (row) => {
+        this.epCompareSelectedAlgo = row.algo;
+        this.energyPathResult = row;
+        this._renderEnergyPathCompareSection();
+        if (this.energyPathCells) {
+          renderEnergyPathOutput(
+            this.container.querySelector("#energy-ep-output"),
+            this.instance,
+            row,
+            this.energyPathCells.start,
+            this.energyPathCells.goal
+          );
+        }
+      },
+    });
   }
 }

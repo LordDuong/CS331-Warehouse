@@ -774,10 +774,10 @@
   {
     "id": "ms10-q1",
     "member": "TV5",
-    "topic": "Giao diện Tab 2 Base + pin (MS10)",
-    "question": "Vì sao chọn BFS ở thanh bên thì Tab 2 vẫn dùng A*?",
-    "answer": "Lịch có pin cần bảng chặng là đường ngắn nhất (C12). Nếu chặng không tối ưu, chuyến ghé trạm có thể 'rẻ hơn' chuyến đi thẳng và chẩn đoán bước 3 bị sai. Giao diện tự chuyển về A* và hiện thông báo rõ ràng.",
-    "source": "docs/milestones/MS10-ui-tab-energy.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
+    "topic": "Giao diện Tab 2 Base + pin (MS10 / MS16)",
+    "question": "Khi chọn BFS, DFS hoặc Greedy ở thanh đỉnh, Tab 2 Base + pin chạy thuật toán nào và vì sao dễ báo vô nghiệm?",
+    "answer": "Theo quy ước C12 sửa đổi (19/12/2026), Tab 2 chạy đúng thuật toán người dùng chọn chứ không tự đổi sang A*. Tuy nhiên BFS, DFS và Greedy không bảo đảm chặng nhanh nhất nên vừa tốn nhiều phút hơn vừa tốn nhiều pin hơn (vì e = τ): trên kho mẫu, BFS và Greedy cho A, D đi-về 24′ (thay vì 16′), DFS cho A=24′, B=36′, C=28′, D=36′, nên mọi bước demo pin đều vô nghiệm ngay ở Bước 1 (thiếu thời gian). Hộp cảnh báo chất lượng bảng chặng sẽ liệt kê từng task dài hơn tối ưu và số vi phạm bất đẳng thức tam giác.",
+    "source": "docs/ARCHITECTURE.md#111-all-five-algorithms-in-base--pin-ms16-checked-19122026-by-lifting-the-c12-guard-locally",
     "show": { "view": "energy", "step": "energy-2" }
   },
   {
@@ -962,5 +962,77 @@
     "answer": "Bước vào ô chậm (~) mất 5 phút; robot được tính là còn ở ô trước cho tới khi hoàn tất thời gian bước vào ô chậm đó.",
     "source": "docs/milestones/MS14-ui-route-panel-editing.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
     "show": { "view": "base", "step": "base-2" }
+  },
+  {
+    "id": "ms16-q1",
+    "member": "TV4",
+    "topic": "BFS trong Base và Base + pin (MS16)",
+    "question": "Vì sao BFS luôn tìm đường ít bước nhất nhưng không phải đường nhanh nhất trên lưới có ô chậm?",
+    "answer": "BFS mở rộng từng lớp theo hàng đợi FIFO nên mọi cạnh đều bị coi như chi phí bằng 1 bước, bỏ qua trọng số τ = 5 của ô chậm (~). Trên kho mẫu depot → A, BFS đi thẳng 4 bước xuyên hai ô chậm (12 phút), còn UCS/A* đi vòng 8 bước chỉ tốn 8 phút.",
+    "source": "docs/spec/SPEC-base-pin.md#6-tìm-đường-và-bảng-chặng",
+    "show": { "view": "search" }
+  },
+  {
+    "id": "ms16-q2",
+    "member": "TV4",
+    "topic": "BFS trong Base và Base + pin (MS16)",
+    "question": "Vì sao bảng chặng BFS làm bài toán Base + pin khó hơn nhiều so với A*?",
+    "answer": "Vì mô hình đặt tiêu hao năng lượng bằng thời gian đi (e = τ), mỗi phút đi xuyên ô chậm không chỉ làm chặng dài ra so với độ dài slot mà còn rút thêm pin. Trên kho mẫu, BFS cho A và D đi-về 24 phút (dư +16 phút so với A*), khiến cả 7 bước demo pin vô nghiệm ngay ở Bước 1; trên 60 kho ngẫu nhiên seed 0–59, BFS chỉ giải được 9 kho so với 30 kho của UCS/A*.",
+    "source": "docs/ARCHITECTURE.md#111-all-five-algorithms-in-base--pin-ms16-checked-19122026-by-lifting-the-c12-guard-locally",
+    "show": { "view": "energy", "step": "energy-1" }
+  },
+  {
+    "id": "ms16-q3",
+    "member": "TV4",
+    "topic": "BFS trong Base và Base + pin (MS16)",
+    "question": "Kết luận 'vô nghiệm với bảng chặng này' có nghĩa là gì?",
+    "answer": "Bộ giải CSP luôn tìm đúng mọi lịch hợp lệ tương ứng với bảng chặng đưa vào. Khi dùng BFS, DFS hay Greedy, nếu CSP báo vô nghiệm thì chỉ chứng minh không tồn tại lịch dùng các tuyến đường của thuật toán đó, chứ không chứng minh kho vô nghiệm; muốn kết luận chắc chắn cho kho phải dùng bảng chặng tối ưu của UCS hoặc A*.",
+    "source": "docs/spec/SPEC-base-pin.md#6-tìm-đường-và-bảng-chặng",
+    "show": { "view": "energy", "step": "energy-2" }
+  },
+  {
+    "id": "ms16-q4",
+    "member": "TV4",
+    "topic": "BFS trong Base và Base + pin (MS16)",
+    "question": "Trong tìm đường có pin (1b) từ depot tới A, vì sao ở b0 = 8 BFS lại ra đường 8 phút giống A*, còn ở b0 = 12 BFS lại ra 12 phút?",
+    "answer": "Trong không gian (ô, pin), BFS tối thiểu tổng số hành động (đi + sạc). Ở b0 = 8, đường thẳng 4 bước xuyên hai ô chậm cần 12 pin > 8 nên bị ràng buộc pin chặn, buộc BFS phải đi vòng 8 bước hết 8 phút (không sạc). Khi b0 = 12, đường thẳng 4 bước trở nên hợp lệ và ít hành động hơn nên BFS chọn nó (tốn 12 phút, tới đích còn 0 pin).",
+    "source": "docs/ARCHITECTURE.md#111-all-five-algorithms-in-base--pin-ms16-checked-19122026-by-lifting-the-c12-guard-locally",
+    "show": { "view": "energy", "step": "energy-2", "runEnergyPath": true }
+  },
+  {
+    "id": "ms16-q5",
+    "member": "TV5",
+    "topic": "DFS trong Base và Base + pin (MS16)",
+    "question": "Vì sao DFS thường cho bảng chặng dài nhất và nhiều kết quả vô nghiệm nhất?",
+    "answer": "DFS dùng ngăn xếp LIFO và đi sâu theo một nhánh duy nhất theo thứ tự láng giềng (lên, xuống, trái, phải) cho tới khi đụng đích thay vì tìm đường ngắn. Trên kho mẫu, DFS cho đi-về A=24′, B=36′, C=28′, D=36′ (dư +72′ so với A*), nên ngay cả khi nới lỏng mọi slot lên 36 phút và B_max = 40, DFS vẫn vô nghiệm do thiếu trạm sạc, và trên 60 kho ngẫu nhiên seed 0–59 DFS giải được 0 kho.",
+    "source": "docs/ARCHITECTURE.md#111-all-five-algorithms-in-base--pin-ms16-checked-19122026-by-lifting-the-c12-guard-locally",
+    "show": { "view": "energy", "step": "energy-1" }
+  },
+  {
+    "id": "ms16-q6",
+    "member": "TV5",
+    "topic": "DFS trong Base và Base + pin (MS16)",
+    "question": "Vi phạm bất đẳng thức tam giác là gì và vì sao chỉ xảy ra với BFS, DFS, Greedy mà không bao giờ xảy ra với UCS/A*?",
+    "answer": "Đó là khi tồn tại trạm k sao cho T(u, k) + T(k, v) < T(u, v), nghĩa là ghé qua trạm sạc lại nhanh hơn đi thẳng theo bảng chặng. Với UCS và A*, T(u, v) là đường nhanh nhất thật nên không đường ghép nào ngắn hơn được (0 vi phạm trên mọi kho). Với BFS/DFS/Greedy, đường u → v có thể đi vòng hoặc xuyên ô chậm trong khi hai chặng qua k lại tránh được; trên 40 kho ngẫu nhiên seed 0–39 (2 trạm), BFS vi phạm ở 15 kho, DFS 19 kho, Greedy 20 kho, UCS 0 kho.",
+    "source": "docs/ARCHITECTURE.md#111-all-five-algorithms-in-base--pin-ms16-checked-19122026-by-lifting-the-c12-guard-locally",
+    "show": { "view": "energy" }
+  },
+  {
+    "id": "ms16-q7",
+    "member": "TV5",
+    "topic": "DFS trong Base và Base + pin (MS16)",
+    "question": "Chọn Backtracking, +MRV hay +MRV+FC có làm thay đổi khả năng giải được của kho Base + pin không?",
+    "answer": "Không. Ba phương pháp CSP đều giải chính xác cùng một bài toán CSP (cùng biến, miền và ràng buộc) nên tập nghiệm khả thi hay phán quyết vô nghiệm hoàn toàn giống nhau. Chúng chỉ khác nhau ở công sức tìm kiếm (số lời gọi đệ quy, số lần quay lui) và do đó làm giảm nguy cơ hết thời gian (timeout).",
+    "source": "docs/spec/SPEC-base-pin.md#86-thuật-toán-giải-csp-và-kiểm-tra-pin-theo-chuỗi",
+    "show": { "view": "energy", "step": "energy-2" }
+  },
+  {
+    "id": "ms16-q8",
+    "member": "TV5",
+    "topic": "DFS trong Base và Base + pin (MS16)",
+    "question": "Trên bảng nới lỏng L × B của kho mẫu, vì sao DFS chuyển từ task_time_or_base sang task_battery rồi sang station_shortage?",
+    "answer": "Với bảng chặng DFS (A=24′, B=36′, C=28′, D=36′): khi mọi slot dài L = 24′, B, C và D vượt độ dài slot nên chẩn đoán dừng ở Bước 1 (task_time_or_base). Khi tăng L = 36′ nhưng B_max = 26, các task vừa slot nhưng vượt dung lượng pin nên dừng ở Bước 2 (task_battery). Khi tăng tiếp B_max = 40, từng task đơn lẻ đã hợp lệ nhưng hai robot cần dùng chung trạm K trong cùng slot nên dừng ở Bước 4 (station_shortage).",
+    "source": "docs/ARCHITECTURE.md#111-all-five-algorithms-in-base--pin-ms16-checked-19122026-by-lifting-the-c12-guard-locally",
+    "show": { "view": "energy", "step": "energy-2" }
   }
 ]

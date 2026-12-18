@@ -184,7 +184,9 @@ def test_plan_reproduces_all_base_demo_steps_and_invariants(method: str) -> None
         inst_json = json.dumps(step["instance"], ensure_ascii=False)
         res = json.loads(bridge.plan(inst_json, "base", "astar", method, 10.0))
         assert res["ok"] is True
-        assert res["algo_fallback"] is False
+        assert res["algo"] == "astar"
+        assert res["leg_quality"]["optimal"] is True
+        assert "algo_fallback" not in res
         assert res["status"] == step["expect_status"]
 
         if step["expect_code"] is not None:
@@ -206,7 +208,9 @@ def test_plan_reproduces_all_energy_demo_steps_and_invariants() -> None:
         inst_json = json.dumps(step["instance"], ensure_ascii=False)
         res = json.loads(bridge.plan(inst_json, "energy", "astar", "bt_mrv_fc", 10.0))
         assert res["ok"] is True
-        assert res["algo_fallback"] is False
+        assert res["algo"] == "astar"
+        assert res["leg_quality"]["optimal"] is True
+        assert "algo_fallback" not in res
         assert res["status"] == step["expect_status"]
         assert res["checks"] == []
 
@@ -221,21 +225,73 @@ def test_plan_reproduces_all_energy_demo_steps_and_invariants() -> None:
             _assert_events_invariants(inst, "energy", res)
 
 
-def test_plan_c12_algo_fallback_flag() -> None:
-    """Chế độ ``energy`` với thuật toán không tối ưu tự chuyển về ``astar`` (``algo_fallback``)."""
-    energy_json = instance_io.dumps(energy_default())
-    for non_opt in ("bfs", "dfs", "greedy"):
-        res = json.loads(bridge.plan(energy_json, "energy", non_opt, "bt_mrv_fc", 10.0))
-        assert res["ok"] is True
-        assert res["algo_fallback"] is True
-        assert res["algo"] == "astar"
-        assert res["status"] == "solved"
+def test_plan_energy_keeps_requested_algo() -> None:
+    """Chế độ ``energy`` luôn chạy đúng thuật toán người dùng chọn kèm ``leg_quality`` (C12/C17)."""
+    catalog = json.loads(bridge.demo_catalog())
+    step1_json = json.dumps(catalog["energy"]["steps"][0]["instance"], ensure_ascii=False)
+
+    bfs_res = json.loads(bridge.plan(step1_json, "energy", "bfs", "bt_mrv_fc", 10.0))
+    assert bfs_res["ok"] is True
+    assert "algo_fallback" not in bfs_res
+    assert bfs_res["algo"] == "bfs"
+    assert bfs_res["leg_quality"]["optimal"] is False
+    assert bfs_res["leg_quality"]["extra_minutes"] == 16
+    assert bfs_res["status"] == "infeasible"
+    assert bfs_res["diagnosis"]["code"] == "task_time_or_base"
+    assert bfs_res["diagnosis"]["tasks"] == ["A", "D"]
 
     for opt in ("ucs", "astar"):
-        res = json.loads(bridge.plan(energy_json, "energy", opt, "bt_mrv_fc", 10.0))
+        res = json.loads(bridge.plan(step1_json, "energy", opt, "bt_mrv_fc", 10.0))
         assert res["ok"] is True
-        assert res["algo_fallback"] is False
         assert res["algo"] == opt
+        assert res["leg_quality"]["optimal"] is True
+        assert res["status"] == "solved"
+
+
+def test_compare_plan_algorithms_on_energy_demo() -> None:
+    """compare_plan_algorithms trả về 5 dòng đúng thứ tự, đủ routes và an toàn JSON (MS16 §4.7)."""
+    energy_json = instance_io.dumps(energy_default())
+    raw = bridge.compare_plan_algorithms(energy_json, "energy", "bt_mrv_fc", 10.0)
+    res = json.loads(raw)
+    assert res["ok"] is True
+    assert res["mode"] == "energy"
+    assert res["method"] == "bt_mrv_fc"
+    assert [r["algo"] for r in res["rows"]] == ["bfs", "dfs", "ucs", "greedy", "astar"]
+    assert set(res["routes"].keys()) == {"bfs", "dfs", "ucs", "greedy", "astar"}
+    assert res["optimal_round_trips"] == {"A": 16, "B": 12, "C": 8, "D": 16}
+
+    by_algo = {r["algo"]: r for r in res["rows"]}
+    assert by_algo["ucs"]["status"] == "solved"
+    assert by_algo["astar"]["status"] == "solved"
+    assert by_algo["bfs"]["status"] == "infeasible"
+    assert by_algo["dfs"]["status"] == "infeasible"
+    assert by_algo["greedy"]["status"] == "infeasible"
+    assert json.loads(json.dumps(res, ensure_ascii=False)) == res
+
+
+def test_compare_energy_paths_reproduces_1b_table() -> None:
+    """compare_energy_paths tái lập bảng 1b (§11.1) tại b0 = 5 và b0 = 12."""
+    inst = energy_default()
+    energy_json = instance_io.dumps(inst)
+    sr, sc = inst.depot
+    gr, gc = inst.task("A").pickup
+
+    res5 = json.loads(bridge.compare_energy_paths(energy_json, sr, sc, 5, gr, gc, True, True, 26))
+    assert res5["ok"] is True
+    assert [r["algo"] for r in res5["rows"]] == ["bfs", "dfs", "ucs", "greedy", "astar"]
+    for row in res5["rows"]:
+        assert row["outcome"] == "with_charge"
+        assert row["cost"] == 19
+        assert row["charge_minutes"] == 7
+
+    res12 = json.loads(bridge.compare_energy_paths(energy_json, sr, sc, 12, gr, gc, True, True, 26))
+    assert res12["ok"] is True
+    by_algo = {r["algo"]: r for r in res12["rows"]}
+    assert (by_algo["bfs"]["outcome"], by_algo["bfs"]["cost"]) == ("no_charge", 12)
+    assert (by_algo["dfs"]["outcome"], by_algo["dfs"]["cost"]) == ("with_charge", 21)
+    assert (by_algo["greedy"]["outcome"], by_algo["greedy"]["cost"]) == ("no_charge", 12)
+    assert (by_algo["ucs"]["outcome"], by_algo["ucs"]["cost"]) == ("no_charge", 8)
+    assert (by_algo["astar"]["outcome"], by_algo["astar"]["cost"]) == ("no_charge", 8)
 
 
 def test_events_spot_values_and_base_timeline_agreement() -> None:

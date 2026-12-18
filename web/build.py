@@ -17,7 +17,7 @@ from typing import Any
 
 PYODIDE_VERSION = "314.0.8"
 _FIXED_ZIP_TIME: tuple[int, int, int, int, int, int] = (1980, 1, 1, 0, 0, 0)
-_UI_PURE_FILES: tuple[str, ...] = ("__init__.py", "validation.py", "timeline.py")
+_UI_PURE_FILES: tuple[str, ...] = ("__init__.py", "validation.py", "timeline.py", "leg_quality.py")
 
 
 def repo_root() -> Path:

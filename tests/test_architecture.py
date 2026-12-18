@@ -36,7 +36,7 @@ WAREHOUSE_FORBIDDEN_LAYERS = frozenset(
     }
 )
 
-WEB_ALLOWED_UI_MODULES = frozenset({"validation", "timeline"})
+WEB_ALLOWED_UI_MODULES = frozenset({"validation", "timeline", "leg_quality"})
 
 
 def _iter_python_files(root: Path) -> list[Path]:
@@ -150,7 +150,7 @@ def test_warehouse_does_not_import_upper_layers() -> None:
 
 
 def test_web_bridge_and_build_only_import_allowed_modules() -> None:
-    """web/bridge.py và web/build.py chỉ import stdlib, warehouse, ui.validation, ui.timeline."""
+    """web/bridge.py và web/build.py chỉ import stdlib, warehouse và 3 module ui thuần."""
     stdlib = sys.stdlib_module_names
     targets = (
         REPO_ROOT / "web" / "bridge.py",

@@ -67,6 +67,9 @@ REQUIRED_GLOSSARY_KEYS = frozenset(
         # pruning
         "prune_energy_map",
         "prune_dominance",
+        # leg quality (MS16)
+        "leg_quality",
+        "triangle_violation",
         # validation checks
         "check_1",
         "check_2",
@@ -258,7 +261,7 @@ def test_module_worker_loads_pyodide_mjs_without_import_scripts() -> None:
 
 
 def test_glossary_has_all_required_keys_and_matches_all_data_explain_attrs() -> None:
-    """``glossary.json`` có đủ 51 khóa §4.5 và mọi khóa ``data-explain`` trong HTML/JS tồn tại."""
+    """``glossary.json`` có đủ 53 khóa (MS15 + MS16) và mọi ``data-explain`` đều tồn tại."""
     glossary_path = CONTENT_DIR / "glossary.json"
     assert glossary_path.is_file()
     glossary = json.loads(glossary_path.read_text(encoding="utf-8"))
@@ -367,3 +370,28 @@ def test_search_replay_handles_skip_and_coarse_browser_timer() -> None:
     )
     assert "< 0,1 ms" in replay_text, "search_replay.js phải hiển thị '< 0,1 ms' khi < 0.1 ms."
     assert "< 0,1 ms" in results_text, "results.js phải hiển thị '< 0,1 ms' khi < 0.1 ms."
+
+
+def test_algo_matrix_json_schema() -> None:
+    """``algo_matrix.json`` hợp lệ: có đủ 5 dòng search, ≥ 3 dòng CSP và đủ mọi cột (MS16)."""
+    matrix_path = CONTENT_DIR / "algo_matrix.json"
+    assert matrix_path.is_file()
+    data = json.loads(matrix_path.read_text(encoding="utf-8"))
+    columns = data.get("columns")
+    rows = data.get("rows")
+    assert isinstance(columns, list) and len(columns) == 6
+    assert isinstance(rows, list)
+
+    search_rows = [r for r in rows if r.get("kind") == "search"]
+    csp_rows = [r for r in rows if r.get("kind") == "csp"]
+    assert [r["key"] for r in search_rows] == ["bfs", "dfs", "ucs", "greedy", "astar"]
+    assert len(csp_rows) >= 3
+
+    for row in rows:
+        assert isinstance(row.get("key"), str) and row["key"].strip()
+        assert isinstance(row.get("label"), str) and row["label"].strip()
+        assert isinstance(row.get("note"), str) and row["note"].strip()
+        cells = row.get("cells")
+        assert isinstance(cells, dict)
+        for col in columns:
+            assert col in cells and isinstance(cells[col], str) and cells[col].strip()

@@ -304,5 +304,17 @@
     "short": "Xác nhận tổng thời gian đi-về T(depot, task) + T(task, depot) không vượt quá độ dài L_j của slot được giao.",
     "long": "Tra trực tiếp thời gian chặng đi và chặng về trong bảng chặng của kế hoạch và so sánh với độ dài slot tương ứng.",
     "example": "Task A đi-về 16 phút ≤ Slot 1 (16 phút), B 12 phút ≤ Slot 2 (12 phút), C 8 phút ≤ Slot 2 (12 phút), D 16 phút ≤ Slot 1 (16 phút)."
+  },
+  "leg_quality": {
+    "title": "Chất lượng bảng chặng (leg_quality, C17)",
+    "short": "Đo độ chênh thời gian đi-về giữa thuật toán đã chọn với đường nhanh nhất (A*) và đếm vi phạm bất đẳng thức tam giác.",
+    "long": "Chỉ UCS và A* bảo đảm bảng chặng nhanh nhất (extra_minutes = 0). Với BFS, DFS hoặc Greedy, bảng chặng có thể dài hơn đường tối ưu; vì e = τ, chặng dài hơn vừa chiếm nhiều phút hơn vừa tốn nhiều pin hơn. Phán quyết 'vô nghiệm' khi đó chỉ đúng cho bảng chặng của thuật toán đang chọn, chưa chứng minh kho vô nghiệm.",
+    "example": "Trên kho mẫu: BFS dư +16′ (A và D đi-về 24′ thay vì 16′), DFS dư +72′ (A=24′, B=36′, C=28′, D=36′), còn UCS và A* dư 0′."
+  },
+  "triangle_violation": {
+    "title": "Vi phạm bất đẳng thức tam giác",
+    "short": "Bộ ba (u, k, v) trong đó đi vòng qua trạm sạc k nhanh hơn đi thẳng u → v theo bảng chặng của thuật toán đang chọn.",
+    "long": "Với đường ngắn nhất thật (UCS/A*), bất đẳng thức tam giác T(u, k) + T(k, v) ≥ T(u, v) luôn đúng nên số vi phạm luôn bằng 0. Với BFS, DFS hoặc Greedy, thuật toán có thể tìm chặng u → v đi xuyên ô chậm trong khi hai chặng qua trạm k né được ô chậm, làm T(u, k) + T(k, v) < T(u, v).",
+    "example": "Trên 40 kho ngẫu nhiên seed 0–39 (2 trạm sạc): BFS có 15 kho vi phạm, DFS 19 kho, Greedy 20 kho, còn UCS và A* luôn có 0 kho."
   }
 }

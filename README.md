@@ -49,7 +49,7 @@ uv run streamlit run app.py
 (Hoặc `streamlit run app.py` nếu đã kích hoạt môi trường ảo `.venv`.) Mặc định ứng dụng mở tại `http://localhost:8501`.
 
 **Thanh bên dùng chung (Sidebar):**
-- **Thuật toán tìm đường:** `BFS`, `DFS`, `UCS`, `Greedy Best-First`, `A*` (mặc định `A*`). Chọn thuật toán không tối ưu (`BFS`, `DFS`, `Greedy`) sẽ hiện cảnh báo ở Tab 1; tại Tab 2, hệ thống tự động dùng `A*` cho bảng chặng tối ưu theo quy ước C12 và hiển thị thông báo rõ ràng.
+- **Thuật toán tìm đường:** `BFS`, `DFS`, `UCS`, `Greedy Best-First`, `A*` (mặc định `A*`). Cả Tab 1 lẫn Tab 2 đều chạy trực tiếp đúng thuật toán người dùng chọn (quy ước C12 sửa đổi); khi chọn thuật toán không tối ưu (`BFS`, `DFS`, `Greedy`), giao diện hiện cảnh báo chất lượng bảng chặng (`leg_quality`, C17) liệt kê các task dài hơn tối ưu và số vi phạm bất đẳng thức tam giác.
 - **Phương pháp CSP:** `Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + FC` (mặc định `Backtracking + MRV + FC`).
 - **Giới hạn thời gian CSP:** thanh trượt `1–60` giây (mặc định `10` giây).
 
@@ -57,7 +57,7 @@ uv run streamlit run app.py
 
 ## Trang web tương tác
 
-Đây là **giao diện demo chính khi bảo vệ** (đặc tả §1, §15, cập nhật sau MS15); ứng dụng Streamlit ở trên là giao diện dự phòng. Thư mục `web/` cung cấp một trang web tĩnh HTML/JS chạy **chính mã Python của dự án** (`warehouse/`, `ui/validation.py`, `ui/timeline.py`) trực tiếp trên trình duyệt nhờ **Pyodide 314.0.8** (CPython 3.14 biên dịch sang WebAssembly) bên trong một Web Worker. JavaScript chỉ dựng giao diện, vẽ SVG và gọi cầu nối JSON `web/bridge.py`, tuyệt đối không cài đặt lại thuật toán tìm đường, CSP, pin hay chẩn đoán.
+Đây là **giao diện demo chính khi bảo vệ** (đặc tả §1, §15, cập nhật sau MS15–MS16); ứng dụng Streamlit ở trên là giao diện dự phòng. Thư mục `web/` cung cấp một trang web tĩnh HTML/JS chạy **chính mã Python của dự án** (`warehouse/`, `ui/validation.py`, `ui/timeline.py`, `ui/leg_quality.py`) trực tiếp trên trình duyệt nhờ **Pyodide 314.0.8** (CPython 3.14 biên dịch sang WebAssembly) bên trong một Web Worker. JavaScript chỉ dựng giao diện, vẽ SVG và gọi cầu nối JSON `web/bridge.py`, tuyệt đối không cài đặt lại thuật toán tìm đường, CSP, pin hay chẩn đoán.
 
 ### Đóng gói và chạy cục bộ
 
@@ -80,7 +80,7 @@ Sau đó mở trình duyệt tại **`http://localhost:8600`**.
   - Kiểm tra hợp lệ trực tiếp qua `instance_io` sau mỗi chỉnh sửa (hiển thị thông báo lỗi tiếng Việt dưới lưới và khoá nút **Lập lịch** khi chưa hợp lệ).
   - Đầy đủ 5 bước demo Base và 7 bước demo Base + pin kèm thanh đối chiếu `Kỳ vọng … • Thực tế … ✓/✗`, tô nhấn ô `(6, 6)` ở bước 4b, chế độ **🎙 Thuyết minh** hướng dẫn từng bước (`Tiếp` / `Lùi`), và nút **Dừng** để ngắt phép tính dài mà vẫn giữ nguyên kho đang sửa.
   - **Hoạt hình robot theo thời gian:** chạy/tạm dừng, bước `±1′`, tốc độ `×0.5–×8`, thanh kéo `0…horizon`; robot di chuyển mượt kèm nhãn task, thanh pin (đổi màu vàng khi sạc, đỏ khi `≤ μ + 2` ở Tab 2), dấu `✓` trên task đã lấy, thanh playhead đồng bộ trên biểu đồ Gantt/pin và tô sáng slot hiện tại trên thời gian biểu.
-  - Bản đồ SVG phủ lộ trình đồng bộ màu `ROUTE_COLORS`, lớp nhiệt `energy map` (Tab 2), biểu đồ Gantt SVG có đoạn sạc gạch chéo, biểu đồ pin SVG (Tab 2), bảng kiểm tra 6 tiêu chí độc lập (Tab 1), hộp **Vì sao?** kèm liên kết từ điển thuật ngữ (rê chuột xem tóm tắt, bấm mở ngăn kéo chi tiết), bảng chặng / bảng chế độ hoạt động và truy vấn độc lập **Tìm đường có pin (M2)**.
+  - Bản đồ SVG phủ lộ trình đồng bộ màu `ROUTE_COLORS`, lớp nhiệt `energy map` (Tab 2), biểu đồ Gantt SVG có đoạn sạc gạch chéo, biểu đồ pin SVG (Tab 2), bảng kiểm tra 6 tiêu chí độc lập (Tab 1), hộp **Vì sao?** kèm liên kết từ điển thuật ngữ (rê chuột xem tóm tắt, bấm mở ngăn kéo chi tiết), hộp cảnh báo chất lượng bảng chặng (`leg_quality`), bảng đối chiếu **"Thuật toán nào dùng được với pin?"** (Tab 2), khung **So sánh 5 thuật toán trên kho này** (bấm từng dòng để xem lộ trình ngay trên lưới), bảng chặng / bảng chế độ hoạt động và truy vấn độc lập **Tìm đường có pin (M2)** (có nút **Chạy cả 5**).
 - **Tab 3 — `Tìm đường từng bước`:** phát lại từng bước quá trình mở rộng của 1 hoặc 2 thuật toán song song (mặc định `BFS` vs `A*`) trên kho hiện tại của Tab 1 hoặc kho ngẫu nhiên Exp 1 (`10×10 / 20×20 / 50×50`, ví dụ seed `100100`, `105000`), hiển thị frontier / closed / ô vừa mở / đường đi cuối, bộ đếm trực tiếp và bảng so sánh đủ 5 thuật toán.
 - **Tab 4 — `Thí nghiệm`:** xem 6 bảng tổng hợp CSV có sắp xếp cột và 17 biểu đồ PNG phóng to của `Exp 1, 2, 1+, 2+, 3+, 4+` được đóng gói từ `results/` vào `web/bundle/results/` (không chạy lại thí nghiệm trong trình duyệt).
 - **Tab 5 — `Hỏi đáp bảo vệ`:** ngân hàng câu hỏi trích từ mục §9.2 của toàn bộ nhật ký cột mốc (`MS00`–`MS14`), hỗ trợ tìm kiếm nhanh, lọc theo thành viên `TV1–TV5`, mở/thu gọn tất cả và nút **Xem trên trang** để chuyển thẳng sang minh họa tương ứng.
@@ -137,7 +137,8 @@ Mặc định nạp [`data/assignment_energy.json`](data/assignment_energy.json)
 > **Các tính năng tương tác bổ sung ở Tab 2:**
 > - **Chỉnh trạm và dữ liệu:** cho phép **dời vị trí từng trạm sạc** trên lưới (`with_station_cell`, tự động từ chối nếu trùng depot hoặc kệ hàng) và **nhập / xuất instance JSON** (từ chối tệp không bật khối `energy` và giữ nguyên instance cũ).
 > - Tích **`Lớp energy map`** ngay trên bản đồ để hiện nhiệt đồ năng lượng tối thiểu từ từng ô tới trạm sạc đang bật gần nhất (Dijkstra ngược).
-> - Kéo xuống mục **`Tìm đường có pin (truy vấn độc lập M2)`** và bấm **`Tìm đường có pin`** với giá trị mặc định (`depot`, `b_start = 5` → `A`, `A*`): khi `K` bật sẽ trả về **`Tới được nhờ sạc`** (`19` phút, `7` phút sạc); khi tắt `K` (ví dụ sau khi bấm Bước 4) sẽ trả về **`Có đường nhưng không đủ pin`**.
+> - Kéo xuống mục **`Tìm đường có pin (truy vấn độc lập M2)`** và bấm **`Tìm đường có pin`** với giá trị mặc định (`depot`, `b_start = 5` → `A`, `A*`): khi `K` bật sẽ trả về **`Tới được nhờ sạc`** (`19` phút, `7` phút sạc); khi tắt `K` (ví dụ sau khi bấm Bước 4) sẽ trả về **`Có đường nhưng không đủ pin`**. Trên trang web, bấm **`Chạy cả 5`** (ví dụ với `b_start = 12`) để so sánh trực tiếp cả 5 thuật toán và bấm từng dòng để vẽ đường đi tương ứng.
+> - **Mẹo kiểm chứng 5 thuật toán ở Tab 2 (trang web):** chọn **`BFS`** ở thanh đỉnh khi đang ở Tab 2 → xem nhãn `không tối ưu thời gian` và hộp cảnh báo liệt kê `A` (`24′` vs `16′`), `D` (`24′` vs `16′`) → bấm **`Chạy cả 5 thuật toán`** → bấm dòng **`DFS`** để xem lộ trình vòng dài của DFS ngay trên lưới (sau đó bấm **`Quay về kế hoạch hiện tại`**).
 
 ---
 
