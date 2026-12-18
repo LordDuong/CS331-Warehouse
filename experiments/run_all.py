@@ -1,12 +1,13 @@
-"""Trình điều khiển chạy toàn bộ 6 thí nghiệm (Exp 1, 2, 1+, 2+, 3+, 4+) và xuất README (§4.6).
+"""Trình điều khiển chạy toàn bộ 7 thí nghiệm (Exp 1, 2, 1+, 2+, 3+, 4+, 5+) và xuất README (§4.6).
 
 Chạy toàn bộ thí nghiệm ở chế độ đầy đủ (lưu vào ``results/``) hoặc chế độ nhanh (``--quick``,
 lưu vào ``results/quick/``) và ghi tệp ``README.md`` tóm tắt các file sinh ra, chỉ số chính và
 thời gian chạy của từng thí nghiệm. Tùy chọn ``--reuse-base`` cho phép tái sử dụng kết quả Exp 1
-và Exp 2 đã có trong ``results/`` mà không ghi đè hai bộ kết quả đã đóng băng ở MS05.
+và Exp 2 đã có trong ``results/``; ``--only NAME[,NAME…]`` tổng quát hóa cơ chế này bằng cách
+chỉ chạy các module được liệt kê và tái sử dụng CSV hiện có của các module còn lại cho README.
 
 Chạy dòng lệnh:
-    uv run python -m experiments.run_all [--quick] [--seed 0] [--reuse-base]
+    uv run python -m experiments.run_all [--quick] [--seed 0] [--reuse-base] [--only NAME,...]
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from experiments import (
     exp2p_energy_csp,
     exp3p_threshold,
     exp4p_ablation,
+    exp5p_fleet,
 )
 from experiments.common import results_dir, save_fig, write_csv
 
@@ -40,6 +42,7 @@ _ENERGY_MODULES: tuple[tuple[str, ModuleType], ...] = (
     ("Exp 2+ — Xếp lịch CSP Base + pin", exp2p_energy_csp),
     ("Exp 3+ — Ngưỡng dung lượng pin B_max", exp3p_threshold),
     ("Exp 4+ — Bật/tắt ràng buộc (ablation)", exp4p_ablation),
+    ("Exp 5+ — Quy mô đội robot, trạm sạc, dung lượng pin", exp5p_fleet),
 )
 
 ALL_MODULES: tuple[tuple[str, ModuleType], ...] = _BASE_MODULES + _ENERGY_MODULES
@@ -59,14 +62,14 @@ class ExperimentRecord:
 
 
 def _parse_run_all_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Phân tích đối số dòng lệnh ``--quick``, ``--seed`` và ``--reuse-base``."""
+    """Phân tích đối số dòng lệnh ``--quick``, ``--seed``, ``--reuse-base`` và ``--only``."""
     parser = argparse.ArgumentParser(
-        description="Chạy toàn bộ 6 thí nghiệm (Exp 1, 2, 1+, 2+, 3+, 4+) và ghi README.md."
+        description="Chạy toàn bộ 7 thí nghiệm (Exp 1, 2, 1+, 2+, 3+, 4+, 5+) và ghi README.md."
     )
     parser.add_argument(
         "--quick",
         action="store_true",
-        help="Chạy cấu hình nhanh cho cả 6 thí nghiệm và lưu vào results/quick/.",
+        help="Chạy cấu hình nhanh cho các thí nghiệm và lưu vào results/quick/.",
     )
     parser.add_argument(
         "--seed",
@@ -79,8 +82,23 @@ def _parse_run_all_args(argv: Sequence[str] | None = None) -> argparse.Namespace
         action="store_true",
         help=(
             "Chỉ áp dụng khi chạy đầy đủ: tái sử dụng kết quả Exp 1 và Exp 2 hiện có trong "
-            "results/ mà không ghi đè, chỉ chạy lại Exp 1+ … 4+."
+            "results/ mà không ghi đè, chỉ chạy lại Exp 1+ … 5+."
         ),
+    )
+    parser.add_argument(
+        "--only",
+        type=str,
+        default=None,
+        help=(
+            "Chỉ chạy các module được liệt kê (phân tách bằng dấu phẩy, ví dụ "
+            "`exp5p_fleet` hoặc `exp3p_threshold,exp5p_fleet`) và tái sử dụng CSV hiện có "
+            "của các module còn lại khi sinh README.md."
+        ),
+    )
+    parser.add_argument(
+        "--readme-only",
+        action="store_true",
+        help="Chỉ đọc lại các CSV hiện có để tái tạo README.md, không chạy lại thí nghiệm nào.",
     )
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -228,6 +246,120 @@ def _extract_highlights(
             lines.append("Biến thể mô hình / bộ giải: " + "; ".join(eff_parts) + ".")
         return tuple(lines)
 
+    if name == exp5p_fleet.NAME:
+        lines_5p: list[str] = []
+        skipped = summary_df.attrs.get("skipped_base_infeasible", {})
+        if skipped:
+            skip_desc = ", ".join(f"{p}={skipped.get(p, 0)}" for p in ("A", "B", "C", "D"))
+            lines_5p.append(f"Lọc Base-feasible — số lượt bỏ qua theo phần: `{skip_desc}`.")
+
+        def _fmt_min_alpha(row: pd.Series) -> str:
+            if pd.isna(row["median_min_alpha"]):
+                return "—"
+            val = float(row["median_min_alpha"])
+            ub = int(row["n_upper_bound"]) if pd.notna(row.get("n_upper_bound", 0)) else 0
+            return f"≤{val:.2f}×" if ub > 0 else f"{val:.2f}×"
+
+        part_a = summary_df.attrs.get("part_a", pd.DataFrame())
+        if not part_a.empty:
+            raw_a = raw_df[raw_df["part"] == "A"]
+            a_tasks = (
+                int(pd.to_numeric(raw_a["n_tasks"], errors="coerce").dropna().iloc[0])
+                if not raw_a.empty
+                and not pd.to_numeric(raw_a["n_tasks"], errors="coerce").dropna().empty
+                else 0
+            )
+            a_slots = (
+                int(pd.to_numeric(raw_a["n_slots"], errors="coerce").dropna().iloc[0])
+                if not raw_a.empty
+                and not pd.to_numeric(raw_a["n_slots"], errors="coerce").dropna().empty
+                else 0
+            )
+            a_fragments: list[str] = []
+            r1 = part_a[part_a["robots"] == 1]
+            if not r1.empty:
+                bi_pct = float(r1["share_base_infeasible"].mean()) * 100.0
+                a_fragments.append(f"1 robot vô nghiệm Base `{bi_pct:.0f}%`")
+            r2 = part_a[part_a["robots"] == 2].sort_values("stations")
+            if not r2.empty:
+                s0 = r2[r2["stations"] == 0]
+                s_max = r2.iloc[-1]
+                s_max_n = int(s_max["stations"])
+                s0_val = _fmt_min_alpha(s0.iloc[0]) if not s0.empty else "—"
+                smax_val = _fmt_min_alpha(s_max)
+                a_fragments.append(
+                    f"2 robot cần pin trung vị `{s0_val}` (0 trạm) và `{smax_val}` ({s_max_n} trạm)"
+                )
+            r3 = part_a[part_a["robots"] == 3].sort_values("stations")
+            if not r3.empty:
+                r3_0 = r3.iloc[0]
+                r3_val = _fmt_min_alpha(r3_0)
+                a_fragments.append(f"3 robot cần `{r3_val}` ({int(r3_0['stations'])} trạm)")
+            if a_fragments:
+                lines_5p.append(
+                    f"Với {a_tasks} task / {a_slots} slot: " + "; ".join(a_fragments) + "."
+                )
+
+        part_b = summary_df.attrs.get("part_b", pd.DataFrame())
+        if not part_b.empty:
+            raw_b = raw_df[raw_df["part"] == "B"]
+            b_robots = (
+                int(pd.to_numeric(raw_b["robots"], errors="coerce").dropna().iloc[0])
+                if not raw_b.empty
+                and not pd.to_numeric(raw_b["robots"], errors="coerce").dropna().empty
+                else 2
+            )
+            ref_alpha = float(part_b["alpha"].min())
+            sub_b = part_b[part_b["alpha"] == ref_alpha]
+            n_min = int(sub_b["n_tasks"].min())
+            n_max = int(sub_b["n_tasks"].max())
+            s11 = sub_b[(sub_b["stations"] == 1) & (sub_b["rho"] == 1)].set_index("n_tasks")
+            s21 = sub_b[(sub_b["stations"] == 2) & (sub_b["rho"] == 1)].set_index("n_tasks")
+            s12 = sub_b[(sub_b["stations"] == 1) & (sub_b["rho"] == 2)].set_index("n_tasks")
+            if n_min in s11.index and n_max in s11.index:
+                p_lo = float(s11.loc[n_min, "share_solved"]) * 100.0
+                p_hi = float(s11.loc[n_max, "share_solved"]) * 100.0
+                mean_11 = float(s11["share_solved"].mean()) * 100.0
+                mean_21 = float(s21["share_solved"].mean()) * 100.0 if not s21.empty else 0.0
+                mean_12 = float(s12["share_solved"].mean()) * 100.0 if not s12.empty else 0.0
+                lines_5p.append(
+                    f"1 trạm cho {b_robots} robot (`α={ref_alpha:g}`): tỷ lệ khả thi từ "
+                    f"`{p_lo:.1f}%` (`N={n_min}`) đến `{p_hi:.1f}%` (`N={n_max}`); "
+                    f"TB qua các mức `N`: 1 trạm `{mean_11:.1f}%`, thêm trạm thứ 2 "
+                    f"`{mean_21:.1f}%`, sạc nhanh `ρ=2` `{mean_12:.1f}%`."
+                )
+
+        part_c_det = summary_df.attrs.get("part_c_detour", pd.DataFrame())
+        if not part_c_det.empty:
+            raw_c = raw_df[raw_df["part"] == "C"]
+            c_alphas = pd.to_numeric(raw_c["alpha"], errors="coerce").dropna()
+            c_alpha_str = f"`α={float(c_alphas.iloc[0]):g}`" if not c_alphas.empty else ""
+            c_alpha_hdr = f" ({c_alpha_str})" if c_alpha_str else ""
+            first_b = part_c_det.iloc[0]
+            last_b = part_c_det.iloc[-1]
+            hi_first = float(first_b["_hi"]) if "_hi" in first_b else 0.0
+            p_first = float(first_b["share_solved"]) * 100.0
+            p_last = float(last_b["share_solved"]) * 100.0
+            lines_5p.append(
+                f"Đặt trạm{c_alpha_hdr}: các ô có độ vòng TB `≤ {hi_first:.2f}` phút khả thi "
+                f"`{p_first:.1f}%`, nhóm xa nhất khả thi `{p_last:.1f}%`."
+            )
+
+        part_d = summary_df.attrs.get("part_d", pd.DataFrame())
+        if not part_d.empty:
+            dfs_rows = part_d[part_d["algo_or_method"] == "dfs"]
+            ast_rows = part_d[part_d["algo_or_method"] == "astar"]
+            if not dfs_rows.empty and not ast_rows.empty:
+                dfs_extra = float(dfs_rows["mean_extra_minutes"].mean())
+                dfs_solved = float(dfs_rows["share_solved"].mean()) * 100.0
+                ast_solved = float(ast_rows["share_solved"].mean()) * 100.0
+                lines_5p.append(
+                    f"Thuật toán tìm chặng: DFS làm chặng dài thêm TB `{dfs_extra:.1f}` phút "
+                    f"và giảm tỷ lệ khả thi từ `{ast_solved:.1f}%` (A*) xuống `{dfs_solved:.1f}%`."
+                )
+
+        return tuple(lines_5p)
+
     return ()
 
 
@@ -254,6 +386,8 @@ def _run_module(
     files = (raw_path.name, sum_path.name, *(p.name for p in fig_paths))
     highlights = _extract_highlights(mod.NAME, raw_df, summary_df)
     print(f"[{mod.NAME}] Xong sau {elapsed_s:.2f}s ({len(raw_df)} dòng).")
+    if "part_elapsed_s" in raw_df.attrs:
+        print(f"[{mod.NAME}] Thời gian theo phần (s): {raw_df.attrs['part_elapsed_s']}")
     return ExperimentRecord(
         title=title,
         name=mod.NAME,
@@ -331,7 +465,7 @@ def write_results_readme(
         lines.append("")
         if rec.reused or rec.elapsed_s is None:
             lines.append(
-                f"- **Thời gian chạy:** tái sử dụng kết quả từ MS05 (`{rec.n_rows}` dòng)."
+                f"- **Thời gian chạy:** tái sử dụng kết quả hiện có (`{rec.n_rows}` dòng)."
             )
         else:
             lines.append(f"- **Thời gian chạy:** `{rec.elapsed_s:.2f} s` (`{rec.n_rows}` dòng).")
@@ -345,9 +479,27 @@ def write_results_readme(
     return readme_path
 
 
+def _parse_only_names(only_arg: str | None) -> set[str] | None:
+    """Phân tích và kiểm tra danh sách tên module truyền qua ``--only``."""
+    if only_arg is None:
+        return None
+    valid_names = {mod.NAME for _, mod in ALL_MODULES}
+    selected = {item.strip() for item in only_arg.split(",") if item.strip()}
+    if not selected:
+        raise ValueError("Tham số --only không được rỗng.")
+    unknown = sorted(selected - valid_names)
+    if unknown:
+        raise ValueError(
+            f"Tên module không hợp lệ trong --only: {unknown}. "
+            f"Giá trị hợp lệ: {sorted(valid_names)}."
+        )
+    return selected
+
+
 def main(argv: Sequence[str] | None = None) -> list[ExperimentRecord]:
-    """Điểm vào dòng lệnh: chạy toàn bộ 6 thí nghiệm và ghi tệp ``README.md`` (§4.6)."""
+    """Điểm vào dòng lệnh: chạy toàn bộ 7 thí nghiệm (hoặc tập con ``--only``) và ghi README."""
     args = _parse_run_all_args(argv)
+    only_names = _parse_only_names(args.only)
     target_dir = results_dir(quick=args.quick)
     t_all0 = time.perf_counter()
 
@@ -355,6 +507,21 @@ def main(argv: Sequence[str] | None = None) -> list[ExperimentRecord]:
     base_names = {mod.NAME for _, mod in _BASE_MODULES}
 
     for title, mod in ALL_MODULES:
+        if args.readme_only:
+            reused = _reuse_existing_module(title, mod, target_dir)
+            if reused is not None:
+                records.append(reused)
+            continue
+
+        if only_names is not None:
+            if mod.NAME in only_names:
+                records.append(_run_module(title, mod, quick=args.quick, seed=args.seed))
+            else:
+                reused = _reuse_existing_module(title, mod, target_dir)
+                if reused is not None:
+                    records.append(reused)
+            continue
+
         if args.reuse_base and not args.quick and mod.NAME in base_names:
             reused = _reuse_existing_module(title, mod, target_dir)
             if reused is not None:

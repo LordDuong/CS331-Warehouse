@@ -1,7 +1,7 @@
-"""Chuyển các file CSV tóm tắt thí nghiệm thành bảng Markdown cho báo cáo (MS12 §4.3).
+"""Chuyển các file CSV tóm tắt thí nghiệm thành bảng Markdown cho báo cáo (MS12 §4.3, MS17).
 
-Đọc 6 file ``results/exp*_summary.csv`` (cùng ``raw.csv`` nếu có để trích số liệu kiểm tra
-chéo và các mốc kiểm chứng demo của Exp 3+) rồi xuất 6 tệp Markdown tương ứng vào
+Đọc 7 file ``results/exp*_summary.csv`` (cùng ``raw.csv`` nếu có để trích số liệu kiểm tra
+chéo và các mốc kiểm chứng demo của Exp 3+) rồi xuất 7 tệp Markdown tương ứng vào
 ``docs/report/tables/``. Chỉ tạo bảng số liệu và ghi chú nguồn/cấu hình, không viết văn bản
 phân tích (phần phân tích do nhóm thực hiện theo đặc tả §16.3 và §19).
 
@@ -25,6 +25,7 @@ from experiments import (
     exp2p_energy_csp,
     exp3p_threshold,
     exp4p_ablation,
+    exp5p_fleet,
 )
 from experiments.common import REPO_ROOT
 
@@ -791,6 +792,82 @@ def format_exp4p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
     return "\n".join(lines).rstrip() + "\n"
 
 
+def format_exp5p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
+    """Tạo nội dung Markdown cho bảng kết quả Exp 5+ — Quy mô đội robot (Phần A) (MS17 §4.7)."""
+    lines: list[str] = [
+        "# Bảng kết quả Exp 5+ — Quy mô đội robot, trạm sạc và dung lượng pin",
+        "",
+        "- **Nguồn dữ liệu:** `results/exp5p_fleet_summary.csv` (lệnh tái lập: "
+        "`uv run python -m experiments.exp5p_fleet --seed 0`).",
+        "- **Biểu đồ kèm theo:** "
+        "[`exp5p_fleet_fleet.png`](../../../results/exp5p_fleet_fleet.png), "
+        "[`exp5p_fleet_sharing.png`](../../../results/exp5p_fleet_sharing.png), "
+        "[`exp5p_fleet_placement.png`](../../../results/exp5p_fleet_placement.png), "
+        "[`exp5p_fleet_algorithms.png`](../../../results/exp5p_fleet_algorithms.png).",
+    ]
+    if raw_df is not None and not raw_df.empty:
+        recomputed = exp5p_fleet.summarize(raw_df)
+        skipped = recomputed.attrs.get("skipped_base_infeasible", {})
+        lines.append(
+            f"- **Kiểm tra chéo ({len(raw_df):,} dòng thô):** bỏ qua Base-infeasible = `{skipped}`."
+        )
+    lines.append("")
+
+    part_a = summary_df[summary_df["part"] == "A"].copy()
+    if not part_a.empty:
+        part_a["robots"] = pd.to_numeric(part_a["robots"]).astype(int)
+        part_a["stations"] = pd.to_numeric(part_a["stations"]).astype(int)
+        part_a = part_a.sort_values(["robots", "stations"])
+
+        headers = (
+            "Số robot (k)",
+            "Số trạm (s)",
+            "Số kho",
+            "Vô nghiệm Base",
+            "Khả thi (α ≤ 4.0)",
+            "Trung vị min α",
+            "P90 min α",
+            "Trung vị min B_max",
+            "Số cận trên",
+            "Chẩn đoán chính",
+        )
+        align = (
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "right",
+            "left",
+        )
+        rows: list[list[str]] = []
+        for _, r in part_a.iterrows():
+            diag = "" if pd.isna(r["top_diagnosis"]) else str(r["top_diagnosis"]).strip()
+            rows.append(
+                [
+                    _fmt_int(r["robots"]),
+                    _fmt_int(r["stations"]),
+                    _fmt_int(r["n_instances"]),
+                    _fmt_pct(r["share_base_infeasible"]),
+                    _fmt_pct(r["share_solved_by_4"]),
+                    _fmt_float(r["median_min_alpha"], 2),
+                    _fmt_float(r["p90_min_alpha"], 2),
+                    _fmt_float(r["median_min_B_max"], 1),
+                    _fmt_int(r["n_upper_bound"]),
+                    f"`{diag}`" if diag else "—",
+                ]
+            )
+        lines.append("## Bảng 5+a — Dung lượng pin tối thiểu (min α) theo số robot và số trạm")
+        lines.append("")
+        lines.append(_md_table(headers, rows, align))
+        lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
 _TABLE_SPECS = (
     (exp1_search.NAME, format_exp1_table),
     (exp2_csp.NAME, format_exp2_table),
@@ -798,6 +875,7 @@ _TABLE_SPECS = (
     (exp2p_energy_csp.NAME, format_exp2p_table),
     (exp3p_threshold.NAME, format_exp3p_table),
     (exp4p_ablation.NAME, format_exp4p_table),
+    (exp5p_fleet.NAME, format_exp5p_table),
 )
 
 
@@ -805,7 +883,7 @@ def build_all_tables(
     results_path: Path = DEFAULT_RESULTS_DIR,
     out_dir: Path = DEFAULT_OUT_DIR,
 ) -> list[Path]:
-    """Đọc 6 file ``*_summary.csv`` trong ``results_path`` và ghi 6 bảng Markdown."""
+    """Đọc 7 file ``*_summary.csv`` trong ``results_path`` và ghi 7 bảng Markdown."""
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 
@@ -829,7 +907,7 @@ def build_all_tables(
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Phân tích đối số ``--results-dir`` và ``--out-dir`` cho trình tạo bảng báo cáo."""
     parser = argparse.ArgumentParser(
-        description="Chuyển các file summary CSV của 6 thí nghiệm thành bảng Markdown cho báo cáo."
+        description="Chuyển các file summary CSV của 7 thí nghiệm thành bảng Markdown cho báo cáo."
     )
     parser.add_argument(
         "--results-dir",
@@ -847,7 +925,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: Sequence[str] | None = None) -> list[Path]:
-    """Điểm vào dòng lệnh: tạo toàn bộ 6 bảng Markdown vào ``docs/report/tables/``."""
+    """Điểm vào dòng lệnh: tạo toàn bộ 7 bảng Markdown vào ``docs/report/tables/``."""
     args = _parse_args(argv)
     written = build_all_tables(args.results_dir, args.out_dir)
     for path in written:

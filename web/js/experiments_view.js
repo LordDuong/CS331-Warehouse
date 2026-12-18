@@ -1,7 +1,7 @@
 /**
- * View 4: "Thí nghiệm" (Part F) — hiển thị 6 bảng tổng hợp CSV có sắp xếp cột và 17 biểu đồ PNG
- * đã sao chép vào ``web/bundle/results/`` bởi ``web/build.py`` (MS15 §4.6). Trang không chạy lại
- * thí nghiệm trên trình duyệt.
+ * View 4: "Thí nghiệm" (Part F) — hiển thị 7 bảng tổng hợp CSV có sắp xếp cột và 21 biểu đồ PNG
+ * đã sao chép vào ``web/bundle/results/`` bởi ``web/build.py`` (MS15 §4.6, MS17). Trang không chạy
+ * lại thí nghiệm trên trình duyệt.
  */
 
 const EXPERIMENTS = [
@@ -74,6 +74,19 @@ const EXPERIMENTS = [
     charts: [
       { file: "bundle/results/exp4p_ablation_solved.png", caption: "Tỷ lệ khả thi theo từng biến thể" },
       { file: "bundle/results/exp4p_ablation_cost.png", caption: "Chi phí giải (quay lui & thời gian) theo biến thể" },
+    ],
+  },
+  {
+    id: "exp5p_fleet",
+    title: "Exp 5+ — Quy mô đội robot, trạm sạc, vị trí trạm & thuật toán chặng",
+    highlight:
+      "Chủ kho nhìn nhanh 4 câu hỏi: (A) 6 task/4 slot cần ≥ 2 robot, pin TB giảm từ 3,25× (2R/0K) xuống 2,75× (2R/1–2K) và 2,00× (3R/2K); (B) 1 trạm cho 2 robot đủ khi tải nhẹ (85% ở N=2, α=1,5) nhưng sụt mạnh khi đầy tải — ở α=1,5 thêm trạm thứ 2 tốt hơn sạc nhanh ρ=2 (43% vs 36% TB); (C) chỉ các ô gần hành lang depot–pickup (độ vòng ≤ 4,5 phút) mới khả thi 31,1%, xa hơn gần như 0%; (D) dùng BFS/Greedy/DFS làm mất 21–71 điểm % khả thi so với UCS/A*.",
+    csv: "bundle/results/exp5p_fleet_summary.csv",
+    charts: [
+      { file: "bundle/results/exp5p_fleet_fleet.png", caption: "Phần A — Pin tối thiểu (× chuyến đi-về TB) và tỷ lệ khả thi theo số robot × số trạm" },
+      { file: "bundle/results/exp5p_fleet_sharing.png", caption: "Phần B — Dùng chung trạm sạc cho 2 robot khi khối lượng N tăng (α = 1,5 và 2,5)" },
+      { file: "bundle/results/exp5p_fleet_placement.png", caption: "Phần C — Bản đồ vị trí đặt 1 trạm sạc và tỷ lệ khả thi theo độ vòng TB" },
+      { file: "bundle/results/exp5p_fleet_algorithms.png", caption: "Phần D — Ảnh hưởng của 5 thuật toán tìm chặng tới tỷ lệ khả thi theo α" },
     ],
   },
 ];
@@ -216,9 +229,9 @@ export class ExperimentsView {
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Thí nghiệm (Exp 1, 2, 1+, 2+, 3+, 4+)</h2>
+            <h2 class="card-title">Thí nghiệm (Exp 1, 2, 1+, 2+, 3+, 4+, 5+)</h2>
             <p class="card-subtitle">
-              Kết quả bản đầy đủ (<code>seed = 0</code>, tổng thời gian chạy <code>454,75 s</code>) sao chép từ <code>results/</code>.
+              Kết quả bản đầy đủ (<code>seed = 0</code>) sao chép từ <code>results/</code>.
               Bấm tiêu đề cột bất kỳ để sắp xếp; bấm vào hình để phóng to. Trang không chạy lại thí nghiệm.
             </p>
           </div>

@@ -1034,5 +1034,41 @@
     "answer": "Với bảng chặng DFS (A=24′, B=36′, C=28′, D=36′): khi mọi slot dài L = 24′, B, C và D vượt độ dài slot nên chẩn đoán dừng ở Bước 1 (task_time_or_base). Khi tăng L = 36′ nhưng B_max = 26, các task vừa slot nhưng vượt dung lượng pin nên dừng ở Bước 2 (task_battery). Khi tăng tiếp B_max = 40, từng task đơn lẻ đã hợp lệ nhưng hai robot cần dùng chung trạm K trong cùng slot nên dừng ở Bước 4 (station_shortage).",
     "source": "docs/ARCHITECTURE.md#111-all-five-algorithms-in-base--pin-ms16-checked-19122026-by-lifting-the-c12-guard-locally",
     "show": { "view": "energy", "step": "energy-2" }
+  },
+  {
+    "id": "ms17-q1",
+    "member": "TV4",
+    "topic": "Exp 5+ — Quy mô đội robot & thực tiễn (MS17)",
+    "question": "Exp 5+ trả lời những câu hỏi thực tiễn nào mà các thí nghiệm Exp 1+ … 4+ chưa trả lời?",
+    "answer": "Exp 1+ … 4+ đo hiệu năng thuật toán, còn Exp 5+ trả lời 4 câu hỏi đầu tư của chủ kho trên cùng bộ mã nguồn: (A) cần bao nhiêu robot, trạm sạc và dung lượng pin cho khối lượng cố định (6 task/4 slot: 2R/0K cần pin trung vị 3,25× chuyến đi-về TB, thêm 1 trạm giảm còn ≤ 2,75× với 11/20 lần quét là cận trên do timeout 3 s, thêm 2 trạm còn ≤ 2,75× với 18/20 cận trên, lên 3R/2K còn ≤ 2,00× với 15/20 cận trên; mức pin tối thiểu thật khi có trạm chỉ có thể thấp hơn nên lợi ích của trạm thực tế chỉ có thể bị đánh giá thấp chứ không bị thổi phồng); (B) 1 trạm có đủ cho 2 robot không và thêm trạm thứ 2 hay tăng tốc sạc ρ=2 tốt hơn; (C) nên đặt 1 trạm ở đâu (nhóm độ vòng TB ≤ 4,5 phút khả thi 31,1%, xa hơn gần như 0%); và (D) thuật toán tìm chặng không tối ưu làm mất bao nhiêu % khả thi (A* đạt 71,2% TB, BFS 27,5%, Greedy 16,2%, DFS 0%).",
+    "source": "README.md#ý-nghĩa-thực-tiễn-của-phần-pin",
+    "show": { "view": "experiments" }
+  },
+  {
+    "id": "ms17-q2",
+    "member": "TV4",
+    "topic": "Exp 5+ — Quy mô đội robot & thực tiễn (MS17)",
+    "question": "Trong Exp 5+ Phần A, cơ chế quét α tăng dần hoạt động thế nào và dựa trên tính chất toán học nào?",
+    "answer": "Với mỗi bộ (kho, k robot, s trạm), hệ thống giải Base CSP trước (nếu vô nghiệm thì ghi base_infeasible và bỏ qua quét). Nếu Base khả thi, hệ thống quét α tăng dần trên lưới 1,0; 1,25; …; 4,0 với B_max = b0 = max(1, round(α × mean_rt)) và dừng ngay ở α đầu tiên đạt solved. Việc dừng sớm hợp lệ nhờ Tính chất 1 (đặc tả §8.2): khi b0 = B_max, tính khả thi đơn điệu tăng theo B_max nên mọi α lớn hơn đều chắc chắn khả thi.",
+    "source": "results/README.md#exp-5--quy-mô-đội-robot-trạm-sạc-dung-lượng-pin",
+    "show": { "view": "experiments" }
+  },
+  {
+    "id": "ms17-q3",
+    "member": "TV4",
+    "topic": "Exp 5+ — Quy mô đội robot & thực tiễn (MS17)",
+    "question": "Vì sao khi có timeout trước lần solved đầu tiên trong Phần A, kết quả min α chỉ là cận trên (scan_upper_bound)?",
+    "answer": "Khi một mức α nhỏ hơn bị hết thời gian (timeout ở giới hạn 3 giây), bộ giải chưa chứng minh được mức α đó vô nghiệm — nó vẫn có thể có nghiệm nếu cho thêm thời gian. Do đó mức α đầu tiên giải được sau đó chỉ bảo đảm là cận trên của ngưỡng tối thiểu thật, nên dòng đó được đánh dấu scan_upper_bound = True và được thống kê riêng (n_upper_bound) để không làm sai lệch diễn giải.",
+    "source": "results/README.md#exp-5--quy-mô-đội-robot-trạm-sạc-dung-lượng-pin",
+    "show": { "view": "experiments" }
+  },
+  {
+    "id": "ms17-q4",
+    "member": "TV3",
+    "topic": "Exp 5+ — Dùng chung trạm sạc (MS17)",
+    "question": "Một trạm sạc có đủ cho 2 robot không, và khi tải tăng thì thêm trạm thứ 2 hay tăng tốc sạc ρ=2 hiệu quả hơn?",
+    "answer": "Ở tải nhẹ (N = 2, mức sử dụng 33%), 1 trạm đủ cho 2 robot (khả thi 85% ở α=1,5 và 100% ở α=2,5). Khi khối lượng tăng lên N = 4–6 (67–100%), tỷ lệ khả thi giảm mạnh và nguyên nhân chính là chuỗi pin (chain_battery) và pin đơn task (task_battery) chứ không chỉ tranh trạm: khi mọi slot đều bận, robot thiếu quỹ thời gian để sạc trong slot. Ở pin chặt (α=1,5), thêm trạm thứ 2 tốt hơn tăng tốc sạc ρ=2 (khả thi TB 43,0% vs 36,0%, và ở N=3 đạt 70% vs 55%); ở pin rộng hơn (α=2,5), hai phương án gần tương đương (TB 83% vs 82%, ở N=6 là 45% vs 40%).",
+    "source": "README.md#ý-nghĩa-thực-tiễn-của-phần-pin",
+    "show": { "view": "experiments" }
   }
 ]

@@ -238,10 +238,14 @@ for a diagnosis.
 |---|---|---|
 | Instances per data point | 20 (part C: 10) | 2 (part C: 1) |
 | Part A k × s | {1,2,3,4} × {0,1,2} | {2,3} × {0,1} |
-| Part A α grid | 1.0 … 4.0 step 0.25 | 1.0, 2.0, 3.0, 4.0 |
-| Part B N | 2 … 6 | 2, 4, 6 |
+| Part A α grid | 1.0 … 4.0 step 0.25 | 1.0, 1.25, 3.0, 4.0 ¹ |
+| Part B N | 2 … 6 | 2, 4 ¹ |
 | Part D α | 1.5, 2.0, 2.5, 3.0 | 1.5, 3.0 |
 | CSP time limit | 3 s | 1 s |
+
+¹ Revised during MS17: with α = 2.0 and N = 6, the 1 s quick limit timed out near the hard region
+(α ≈ 1.75–2.0). Quick mode skips that region; full mode is unchanged and still scans it. The instance
+draws are the same in both modes.
 
 - **Quick mode:** at most ~20 s, with **zero timeouts**. A test asserts this. With zero timeouts, two
   quick runs give identical non-time columns.

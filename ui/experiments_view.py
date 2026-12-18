@@ -17,6 +17,7 @@ from experiments import (
     exp2p_energy_csp,
     exp3p_threshold,
     exp4p_ablation,
+    exp5p_fleet,
 )
 from experiments.common import REPO_ROOT, results_dir, save_fig, write_csv
 
@@ -56,6 +57,16 @@ _EXP3P_CHARTS: tuple[tuple[str, str], ...] = (
 _EXP4P_CHARTS: tuple[tuple[str, str], ...] = (
     ("solved", "Ảnh hưởng của từng ràng buộc tới tỷ lệ khả thi (% solved)"),
     ("cost", "So sánh backtrack và thời gian giải khi bật/tắt ràng buộc"),
+)
+
+_EXP5P_CHARTS: tuple[tuple[str, str], ...] = (
+    (
+        "fleet",
+        "Phần A — Pin tối thiểu (× chuyến đi-về TB) và tỷ lệ khả thi theo số robot & số trạm",
+    ),
+    ("sharing", "Phần B — Dùng chung 1 trạm cho 2 robot khi khối lượng N tăng (α = 1.5 và 2.5)"),
+    ("placement", "Phần C — Bản đồ vị trí đặt 1 trạm sạc (instance 0) và khả thi theo độ vòng TB"),
+    ("algorithms", "Phần D — Tỷ lệ khả thi theo 5 thuật toán tìm chặng và hệ số pin α"),
 )
 
 
@@ -178,6 +189,37 @@ def _exp4p_check_summary(raw_df: pd.DataFrame) -> str:
     )
 
 
+def _exp5p_check_summary(raw_df: pd.DataFrame) -> str:
+    """Tạo chuỗi tóm tắt Phần A (min α theo số robot × số trạm) của Exp 5+ từ CSV thô."""
+    summary = exp5p_fleet.summarize(raw_df)
+    part_a = summary.attrs.get("part_a", pd.DataFrame())
+    skipped = summary.attrs.get("skipped_base_infeasible", {})
+    n_timeout = int((raw_df["status"] == "timeout").sum())
+    if not part_a.empty:
+        cells: list[str] = []
+        for _, r in part_a.sort_values(["robots", "stations"]).iterrows():
+            k = int(r["robots"])
+            s = int(r["stations"])
+            if float(r["share_base_infeasible"]) >= 1.0:
+                cells.append(f"{k}R/{s}K: Base-infeas")
+            elif pd.notna(r["median_min_alpha"]):
+                cells.append(
+                    f"{k}R/{s}K: α={float(r['median_min_alpha']):.2f} "
+                    f"({float(r['share_solved_by_4']) * 100:.0f}%)"
+                )
+            else:
+                cells.append(f"{k}R/{s}K: 0%")
+        part_a_str = " | ".join(cells)
+    else:
+        part_a_str = "—"
+    return (
+        f"Phần A (trung vị min α & % khả thi ≤ 4.0): **{part_a_str}** · "
+        f"Bỏ qua Base-infeasible: `{skipped}` · "
+        f"Hết thời gian: **{n_timeout}** · "
+        f"Tổng lượt giải: **{len(raw_df)}**"
+    )
+
+
 _CHECK_FUNCTIONS: dict[str, Callable[[pd.DataFrame], str]] = {
     exp1_search.NAME: _exp1_check_summary,
     exp2_csp.NAME: _exp2_check_summary,
@@ -185,6 +227,7 @@ _CHECK_FUNCTIONS: dict[str, Callable[[pd.DataFrame], str]] = {
     exp2p_energy_csp.NAME: _exp2p_check_summary,
     exp3p_threshold.NAME: _exp3p_check_summary,
     exp4p_ablation.NAME: _exp4p_check_summary,
+    exp5p_fleet.NAME: _exp5p_check_summary,
 }
 
 
@@ -262,8 +305,10 @@ def _run_quick_base_experiments() -> None:
 
 
 def _run_quick_energy_experiments() -> None:
-    """Chạy Exp 1+ … 4+ ở chế độ nhanh (``quick=True``) và lưu vào ``results/quick/``."""
-    _run_quick_modules((exp1p_energy_search, exp2p_energy_csp, exp3p_threshold, exp4p_ablation))
+    """Chạy Exp 1+ … 5+ ở chế độ nhanh (``quick=True``) và lưu vào ``results/quick/``."""
+    _run_quick_modules(
+        (exp1p_energy_search, exp2p_energy_csp, exp3p_threshold, exp4p_ablation, exp5p_fleet)
+    )
 
 
 def render_base_experiments() -> None:
@@ -317,7 +362,7 @@ def render_base_experiments() -> None:
 
 
 def _render_energy_blocks(target_dir: Path, *, quick: bool) -> None:
-    """Hiển thị đủ 4 khối kết quả Exp 1+ … 4+ từ ``target_dir``."""
+    """Hiển thị đủ 5 khối kết quả Exp 1+ … 5+ từ ``target_dir``."""
     suffix = " (bản nhanh)" if quick else ""
     flag = " --quick" if quick else ""
     _render_experiment_block(
@@ -348,20 +393,27 @@ def _render_energy_blocks(target_dir: Path, *, quick: bool) -> None:
         chart_specs=_EXP4P_CHARTS,
         target_dir=target_dir,
     )
+    _render_experiment_block(
+        title=f"Exp 5+{suffix} — Quy mô đội robot, dùng chung trạm, vị trí trạm & thuật toán chặng",
+        module_name=f"experiments.exp5p_fleet{flag}",
+        exp_name=exp5p_fleet.NAME,
+        chart_specs=_EXP5P_CHARTS,
+        target_dir=target_dir,
+    )
 
 
 def render_energy_experiments() -> None:
-    """Hiển thị kết quả Exp 1+ … 4+ từ ``results/`` và nút chạy bản nhanh (đặc tả §15, MS11)."""
+    """Hiển thị kết quả Exp 1+ … 5+ từ ``results/`` và nút chạy bản nhanh (đặc tả §15, MS17)."""
     st.markdown(
-        "Đọc bảng tổng hợp và biểu đồ Base + pin (Exp 1+ … 4+) từ thư mục `results/`. "
+        "Đọc bảng tổng hợp và biểu đồ Base + pin (Exp 1+ … 5+) từ thư mục `results/`. "
         "Bấm **Chạy bản nhanh** để tái chạy cấu hình gọn (lưu tại `results/quick/`)."
     )
 
     if st.button("Chạy bản nhanh", key="exp_energy_quick"):
-        with st.spinner("Đang chạy bản nhanh Exp 1+ … 4+ (lưu vào results/quick/)..."):
+        with st.spinner("Đang chạy bản nhanh Exp 1+ … 5+ (lưu vào results/quick/)..."):
             _run_quick_energy_experiments()
         st.session_state[_ENERGY_QUICK_READY_KEY] = True
-        st.success("Đã chạy xong bản nhanh Exp 1+ … 4+ (kết quả lưu trong `results/quick/`).")
+        st.success("Đã chạy xong bản nhanh Exp 1+ … 5+ (kết quả lưu trong `results/quick/`).")
 
     if st.session_state.get(_ENERGY_QUICK_READY_KEY):
         quick_dir = results_dir(quick=True)

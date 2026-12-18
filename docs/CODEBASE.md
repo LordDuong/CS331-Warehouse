@@ -28,7 +28,7 @@
 | MS14 | Giao diện: so sánh 5 thuật toán tìm đường, kho ngẫu nhiên, sửa task, Kiểm tra lịch | ✅ đã duyệt | [MS14-ui-route-panel-editing.md](milestones/MS14-ui-route-panel-editing.md) | `ms14` |
 | MS15 | Trang web tương tác (HTML/JS + Pyodide), animation, giải thích, hỏi đáp bảo vệ | ✅ đã duyệt | [MS15-web-interactive-demo.md](milestones/MS15-web-interactive-demo.md) | `ms15` |
 | MS16 | Cả 5 thuật toán tìm đường chạy thật ở Base + pin (bỏ tự chuyển A*, C12 sửa đổi), nhãn chặng không tối ưu, so sánh 5 thuật toán vẽ trên lưới, test riêng BFS (TV4) và DFS (TV5) | ✅ đã duyệt | [MS16-energy-all-algorithms-web.md](milestones/MS16-energy-all-algorithms-web.md) | `ms16` |
-| MS17 | Exp 5+: cần bao nhiêu robot, trạm sạc, dung lượng pin; 1 trạm có đủ cho 2 robot không; đặt trạm ở đâu; ảnh hưởng của thuật toán tìm đường; ý nghĩa thực tiễn của Exp 3+/4+/5+ | ⏳ chưa làm | — | — |
+| MS17 | Exp 5+: cần bao nhiêu robot, trạm sạc, dung lượng pin; 1 trạm có đủ cho 2 robot không; đặt trạm ở đâu; ảnh hưởng của thuật toán tìm đường; ý nghĩa thực tiễn của Exp 3+/4+/5+ | ✅ đã duyệt | [MS17-exp5p-fleet-sizing.md](milestones/MS17-exp5p-fleet-sizing.md) | `ms17` |
 
 Trạng thái: ⏳ chưa làm · 🔨 đang làm · 🔍 đang review · ✅ đã duyệt.
 
@@ -81,7 +81,7 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `web/bridge.py` | cầu nối JSON chạy trong Pyodide: demo, kiểm instance, lập lịch (kèm `events` cho animation và câu `explain`), so sánh 5 thuật toán có trace, kho ngẫu nhiên, tìm đường có pin, energy map; MS16: `plan` trả `leg_quality` (bỏ `algo_fallback`), so sánh 5 thuật toán ở lập lịch và ở 1b | `demo_catalog`, `check_instance`, `plan`, `compare_plan_algorithms`, `compare_search`, `random_search_case`, `random_instance`, `energy_path`, `compare_energy_paths`, `energy_layer` | [MS15](milestones/MS15-web-interactive-demo.md), [MS16](milestones/MS16-energy-all-algorithms-web.md) |
 | `web/build.py` | đóng gói tất định `web/bundle/py.zip` + `manifest.json` + `results/` (thư mục `web/bundle/` không đưa vào git) | `build_bundle`, `main` | [MS15](milestones/MS15-web-interactive-demo.md) |
 | `web/index.html`, `web/js/*.js`, `web/css/style.css` | trang 5 màn hình: sửa kho bằng chuột, lập lịch, animation robot, phát lại tìm đường, thí nghiệm, hỏi đáp; Pyodide chạy trong module worker; MS16: hộp cảnh báo chặng, bảng so sánh 5 thuật toán xem trên lưới, nhãn "không tối ưu thời gian" | `WarehouseWorkspace`, `RobotAnimator`, `SearchReplayView`, `PyodideClient`, `buildLegQualityAlert`, `renderAlgoCompareTable`, `renderEnergyPathCompareTable` | [MS15](milestones/MS15-web-interactive-demo.md), [MS16](milestones/MS16-energy-all-algorithms-web.md) |
-| `web/content/*.json` | 53 thuật ngữ, 12 bước thuyết minh, 122 câu hỏi đáp (lấy từ mục 9.2 các bản mô tả), bảng "thuật toán nào dùng được với pin" (`algo_matrix.json`, MS16) | — | [MS15](milestones/MS15-web-interactive-demo.md), [MS16](milestones/MS16-energy-all-algorithms-web.md) |
+| `web/content/*.json` | 53 thuật ngữ, 12 bước thuyết minh, 126 câu hỏi đáp (lấy từ mục 9.2 các bản mô tả; MS17 thêm `ms17-q1`–`q4`), bảng "thuật toán nào dùng được với pin" (`algo_matrix.json`, MS16) | — | [MS15](milestones/MS15-web-interactive-demo.md), [MS16](milestones/MS16-energy-all-algorithms-web.md) |
 | `ui/experiments_view.py` | mục thí nghiệm: bảng tổng hợp và PNG từ `results/`, nút "Chạy bản nhanh" ghi vào `results/quick/` | `render_base_experiments` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
 | `warehouse/generator.py` | sinh lưới, ca tìm đường và instance Base theo seed; slot dài bằng chuyến đi-về dài nhất + 0..4 phút; instance có pin cỡ nhỏ để đối chiếu vét cạn (MS08); ca tìm đường có pin và instance có pin cho thí nghiệm (MS11) | `random_grid`, `largest_component`, `search_case`, `walled_case`, `base_instance`, `small_energy_instance`, `energy_search_case`, `energy_instance` | [MS05](milestones/MS05-generator-exp1-exp2.md), [MS08](milestones/MS08-energy-csp.md), [MS11](milestones/MS11-energy-experiments.md) |
 | `experiments/common.py` | khung thí nghiệm: 12 cột CSV chung, thư mục kết quả, ghi CSV/PNG, `--quick`/`--seed`, kiểu vẽ | `COMMON_COLUMNS`, `REPO_ROOT`, `results_dir`, `ordered`, `write_csv`, `save_fig`, `parse_args`, `new_figure`, `style_axes`, `PALETTE`, `STATUS_COLORS` | [MS05](milestones/MS05-generator-exp1-exp2.md) |
@@ -95,13 +95,14 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `experiments/exp2p_energy_csp.py` | Exp 2+: 3 phương pháp CSP có pin, 4 họ (task, robot, slot, trạm), kèm mã chẩn đoán | `NAME`, `run`, `summarize`, `plot`, `main`, `status_disagreements` | [MS11](milestones/MS11-energy-experiments.md) |
 | `experiments/exp3p_threshold.py` | Exp 3+: quét α của B_max trên 30 instance Base-khả thi, cùng các mốc demo | `NAME`, `run`, `summarize`, `plot`, `main`, `status_disagreements` | [MS11](milestones/MS11-energy-experiments.md) |
 | `experiments/exp4p_ablation.py` | Exp 4+: bật tắt refill, C4, chế độ sạc, kiểm tra dở dang trên 30 instance Base-khả thi (hệ số pin 0,7) | `NAME`, `run`, `summarize`, `plot`, `main` | [MS11](milestones/MS11-energy-experiments.md) |
-| `experiments/run_all.py` | chạy cả 6 thí nghiệm, viết `results/README.md`; `--quick`, `--seed`, `--reuse-base` | `main`, `write_results_readme` | [MS11](milestones/MS11-energy-experiments.md) |
-| `experiments/make_report_tables.py` | biến 6 file `results/exp*_summary.csv` thành 6 bảng Markdown cho báo cáo | `build_all_tables`, `format_exp…_table`, `main` | [MS12](milestones/MS12-packaging-delivery.md) |
+| `experiments/exp5p_fleet.py` | Exp 5+ (TV4; Phần D: cột BFS TV4, cột DFS TV5): A quy mô đội `k × s × α` tối thiểu (quét α, cận trên khi timeout), B dùng chung trạm cho 2 robot theo N, C vị trí đặt 1 trạm, D 5 thuật toán tìm chặng | `NAME`, `EXTRA_COLUMNS`, `CHART_NAMES`, `PART_OFFSETS`, `run`, `summarize`, `plot`, `main` | [MS17](milestones/MS17-exp5p-fleet-sizing.md) |
+| `experiments/run_all.py` | chạy cả 7 thí nghiệm, viết `results/README.md`; `--quick`, `--seed`, `--reuse-base`, `--only NAME[,…]` và `--readme-only` (MS17) | `main`, `write_results_readme` | [MS11](milestones/MS11-energy-experiments.md), [MS17](milestones/MS17-exp5p-fleet-sizing.md) |
+| `experiments/make_report_tables.py` | biến 7 file `results/exp*_summary.csv` thành 7 bảng Markdown cho báo cáo (MS17: bảng Phần A của Exp 5+) | `build_all_tables`, `format_exp…_table`, `main` | [MS12](milestones/MS12-packaging-delivery.md), [MS17](milestones/MS17-exp5p-fleet-sizing.md) |
 | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | image Python 3.12 + uv chạy app ở cổng 8501; đã build và chạy thử bằng podman | — | [MS12](milestones/MS12-packaging-delivery.md) |
 | `docs/CHECKLIST.md` | đối chiếu 27 yêu cầu (§21 và đề) với bằng chứng: 22 ✅, 5 ⚠️ (việc của nhóm) | — | [MS12](milestones/MS12-packaging-delivery.md) |
 | `docs/report/` | khung báo cáo theo §16.3, mã giả khớp code, 6 bảng số liệu | — | [MS12](milestones/MS12-packaging-delivery.md) |
-| `ui/experiments_view.py` (MS11) | cache đọc CSV và ảnh; mục thí nghiệm của tab 2 | `render_energy_experiments` | [MS11](milestones/MS11-energy-experiments.md) |
-| `results/` | CSV và PNG bản đầy đủ của Exp 1, 2 (MS05) và Exp 1+ … 4+ (MS11), `README.md` tóm tắt (`results/quick/` không đưa vào git) | — | [MS05](milestones/MS05-generator-exp1-exp2.md), [MS11](milestones/MS11-energy-experiments.md) |
+| `ui/experiments_view.py` (MS11) | cache đọc CSV và ảnh; mục thí nghiệm của tab 2 (MS17: thêm Exp 5+) | `render_energy_experiments` | [MS11](milestones/MS11-energy-experiments.md), [MS17](milestones/MS17-exp5p-fleet-sizing.md) |
+| `results/` | CSV và PNG bản đầy đủ của Exp 1, 2 (MS05), Exp 1+ … 4+ (MS11) và Exp 5+ (MS17, 3.003 dòng, 4 hình), `README.md` tóm tắt (`results/quick/` không đưa vào git) | — | [MS05](milestones/MS05-generator-exp1-exp2.md), [MS11](milestones/MS11-energy-experiments.md), [MS17](milestones/MS17-exp5p-fleet-sizing.md) |
 | `data/*.json` | 4 instance: demo có pin, demo Base, Figure 2, bản đồ 10×10 cũ | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
 | `tests/conftest.py` | fixture `energy_instance`, `base_instance`, `figure2_instance`, `legacy_instance` (MS00), `demo_grid` (MS01), `base_legs` (MS03), `energy_legs`, `v1_regression_instance` (MS06), `v1_regression_legs` (MS08) | — | [MS00](milestones/MS00-bootstrap-models-io.md), [MS01](milestones/MS01-grid-search-legs.md), [MS03](milestones/MS03-base-scheduling-planner.md), [MS06](milestones/MS06-energy-battery-model.md), [MS08](milestones/MS08-energy-csp.md) |
 | `tests/test_models.py`, `test_instance_io.py`, `test_architecture.py` | 50 test: mô hình dữ liệu, loader, luật import | — | [MS00](milestones/MS00-bootstrap-models-io.md) |
@@ -111,14 +112,14 @@ Nhánh riêng: energy + search_energy (tìm đường có pin, lớp energy map,
 | `tests/schedule_validator.py` | bộ kiểm lịch độc lập cho lịch Base và lịch có pin: đi lại từng ô, kiểm thời gian, pin ≥ μ, sạc đúng trạm, độc quyền trạm (không import `battery`, `scheduling_energy`, `planner`) | `validate_plan` | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `tests/test_schedule_validator.py`, `test_planner_energy.py`, `test_demo_energy.py` | 63 test: validator bắt từng kiểu lỗi, thời gian biểu bước 2, Base là trường hợp riêng, 5 bước chẩn đoán, hàm sửa, 7 bước demo × 3 phương pháp, 5 mốc | — | [MS09](milestones/MS09-plan-energy-diagnosis.md) |
 | `tests/test_draw.py`, `test_ui_smoke.py` | 20 test: hàm vẽ (backend Agg) và chạy app bằng `AppTest`; MS10 thêm 4 test vẽ, 3 test tab 2 và tìm bảng theo cột; MS14 thêm 2 test vẽ, 2 test `AppTest` | — | [MS04](milestones/MS04-ui-tab-base.md), [MS10](milestones/MS10-ui-tab-energy.md), [MS14](milestones/MS14-ui-route-panel-editing.md) |
-| `tests/test_search_trace.py`, `test_web_bridge.py`, `test_web_bundle.py`, `test_web_static.py` | 48 test: số sự kiện trace, khớp 2.000 lượt có/không trace; 12 bước demo qua bridge, bất biến events; bundle tất định và chạy cô lập; luật URL, module worker, thuật ngữ, hỏi đáp | — | [MS15](milestones/MS15-web-interactive-demo.md) |
+| `tests/test_search_trace.py`, `test_web_bridge.py`, `test_web_bundle.py`, `test_web_static.py` | 52 test: số sự kiện trace, khớp 2.000 lượt có/không trace; 12 bước demo qua bridge, bất biến events; bundle tất định và chạy cô lập; luật URL, module worker, thuật ngữ, hỏi đáp (MS17: `ms17-q1` ghi cận trên, bundle 7 CSV / 21 PNG) | — | [MS15](milestones/MS15-web-interactive-demo.md), [MS17](milestones/MS17-exp5p-fleet-sizing.md) |
 | `tests/test_leg_quality.py` (TV1), `test_bfs.py` (TV4), `test_dfs.py` (TV5) | 16 test: số kho có vi phạm tam giác (BFS 15, DFS 19, Greedy 20, UCS 0); mỗi thuật toán: tìm đường Base, kế hoạch Base, 6 bước có pin, bảng L×B nới lỏng, R9, seed 0–19 qua validator, bảng 1b, `leg_quality` trên demo | — | [MS16](milestones/MS16-energy-all-algorithms-web.md) |
 | `tests/test_route_panel.py`, `test_ui_helpers.py` | 27 test: số liệu 5 thuật toán trên kho demo, 3 ca Exp 1 dựng lại từ seed, ca vây kín; sửa task; 6 kiểm tra lịch với lịch cố ý làm sai; vị trí robot theo phút | — | [MS14](milestones/MS14-ui-route-panel-editing.md) |
 | `tests/test_energy_map.py`, `test_battery.py` | 17 test: energy map so với UCS, số demo của hàm chuyển pin, instance hồi quy v1, ba tính chất; `conftest.py` thêm `energy_legs`, `v1_regression_instance` | — | [MS06](milestones/MS06-energy-battery-model.md) |
 | `tests/test_search_energy.py` | 60 test: số demo (19/7, 17/5, 8), 5 thuật toán × 4 tổ hợp cắt tỉa, ca biên, 40 ca ngẫu nhiên | — | [MS07](milestones/MS07-energy-search.md) |
 | `tests/brute_force.py` | bộ vét cạn và bộ kiểm lịch có pin độc lập (không import `battery`, `scheduling_energy`, `planner`; `test_architecture.py` kiểm) | `brute_force`, `check_schedule` | [MS08](milestones/MS08-energy-csp.md) |
 | `tests/test_scheduling_energy.py`, `test_brute_force_agreement.py` | 22 test nhanh: miền demo, lỗi v1, Base là trường hợp riêng, 7 tình huống, các tham số; 3 test chậm: khớp vét cạn trên 320 seed × 3 phương pháp | — | [MS08](milestones/MS08-energy-csp.md) |
-| `tests/test_generator.py`, `test_experiments.py` | 24 hàm test: bộ sinh (tất định, hợp lệ, quy tắc slot, phần Base trùng `base_instance`), 6 thí nghiệm bản nhanh (cột, tất định, kiểm tra chéo), instance Base-khả thi và tính đơn điệu của Exp 4+, `run_all`, nút trong app | — | [MS05](milestones/MS05-generator-exp1-exp2.md), [MS11](milestones/MS11-energy-experiments.md) |
+| `tests/test_generator.py`, `test_experiments.py` | 33 test: bộ sinh (tất định, hợp lệ, quy tắc slot, phần Base trùng `base_instance`), 7 thí nghiệm bản nhanh (cột, tất định, kiểm tra chéo), instance Base-khả thi và tính đơn điệu của Exp 4+, `run_all`, nút trong app; MS17: bất biến 4 phần Exp 5+, `--only` không ghi đè CSV khác, câu tóm tắt có `≤` và không viết cứng số | — | [MS05](milestones/MS05-generator-exp1-exp2.md), [MS11](milestones/MS11-energy-experiments.md), [MS17](milestones/MS17-exp5p-fleet-sizing.md) |
 
 ## 5. Lệnh thường dùng
 
@@ -133,7 +134,8 @@ uv run python -m experiments.exp2_csp --quick
 ```
 
 Chạy mọi thí nghiệm một lần: `uv run python -m experiments.run_all --quick` (bản nhanh, khoảng 4 giây)
-hoặc không có `--quick` (bản đầy đủ, khoảng 7,5 phút, ghi đè `results/`).
+hoặc không có `--quick` (bản đầy đủ, khoảng 20 phút, trong đó Exp 5+ khoảng 12,6 phút; ghi đè `results/`).
+Chỉ chạy lại một thí nghiệm: `--only exp5p_fleet`; chỉ viết lại `results/README.md` từ CSV có sẵn: `--readme-only`.
 
 ## 6. Nhật ký kiến trúc
 
@@ -246,3 +248,13 @@ hoặc không có `--quick` (bản đầy đủ, khoảng 7,5 phút, ghi đè `r
     cho UCS/A* khả thi, xem được lộ trình DFS trên lưới; 1b b0 = 12 ra BFS 12′, DFS 21′ có sạc, A* 8′.
   - Hai lỗi trong prompt (agent xử lý đúng): thiếu `web/build.py` trong danh sách file được sửa;
     `plan_base(demo, "bfs")` có mã `task_domain_empty`, không phải `task_time_or_base`. Đã sửa prompt MS16.
+- 19/12/2026 — Duyệt MS17 sau 1 vòng sửa. 517 test nhanh xanh (MS16 là 513).
+  - Trong lúc làm, kiến trúc sư đổi bảng bản nhanh (prompt §4.6): Phần A α ∈ {1,0; 1,25; 3,0; 4,0}, Phần B
+    N ∈ {2, 4}. Lý do: với giới hạn 1 s, vùng khó α ≈ 1,75–2,0 bị timeout. Bản đầy đủ giữ nguyên.
+  - Vòng sửa 1: README, `ms17-q1`, hình `fleet` và câu tóm tắt của `run_all` ghi `≤` cho 80 lần quét là
+    cận trên (timeout 3 s); bỏ "6 task / 4 slot" và "α=1.5" viết cứng; thêm `--readme-only`.
+  - Kiến trúc sư kiểm tra lại CSV bản đầy đủ: Phần D UCS = A\* trên mọi (kho, α). Phần A không có ca nào
+    cấu hình nhiều robot/trạm hơn bị chứng minh vô nghiệm ở α mà cấu hình ít hơn giải được; 12 ca trông
+    như ngược đều là cận trên.
+  - Việc nhỏ để lại: vài nhãn của hình `fleet` đè lên điểm; cây thư mục trong `README.md` còn ghi
+    "6 script Exp 1..4+".

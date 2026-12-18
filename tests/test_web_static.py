@@ -346,11 +346,19 @@ def test_qa_json_schema_sources_and_members() -> None:
     assert seen_members == VALID_MEMBERS
 
 
+def test_ms17_q1_marks_part_a_upper_bounds() -> None:
+    """Kiểm thử hồi quy MS17-fix-1 (#1): mục Q&A ms17-q1 ghi rõ dấu cận trên ≤."""
+    entries = json.loads((CONTENT_DIR / "qa.json").read_text(encoding="utf-8"))
+    by_id = {item["id"]: item for item in entries}
+    assert "ms17-q1" in by_id
+    assert "≤" in by_id["ms17-q1"]["answer"]
+
+
 def test_experiments_view_references_existing_result_files() -> None:
     """Mọi đường dẫn ``bundle/results/...`` trong ``experiments_view.js`` đều tồn tại ở results/."""
     text = (WEB_DIR / "js" / "experiments_view.js").read_text(encoding="utf-8")
     refs = re.findall(r"""bundle/results/([A-Za-z0-9_.-]+)""", text)
-    assert len(refs) == 23  # 6 summary CSV + 17 PNG
+    assert len(refs) == 28  # 7 summary CSV + 21 PNG
     for name in refs:
         assert (REPO_ROOT / "results" / name).is_file(), (
             f"experiments_view.js tham chiếu tệp không tồn tại trong results/: {name}"
