@@ -5,7 +5,7 @@
 > Hướng dẫn điều phối: [`antigravity/README.md`](antigravity/README.md).
 > Tài liệu học và họp nhóm: bài giảng lý thuyết [`BAI-GIANG-BASE-VA-BASE-PIN.md`](BAI-GIANG-BASE-VA-BASE-PIN.md),
 > câu hỏi kiểm tra từng người [`CAU-HOI-HOP-NHOM.md`](CAU-HOI-HOP-NHOM.md), ôn tập bảo vệ
-> [`ON-TAP-BAO-VE.md`](ON-TAP-BAO-VE.md).
+> [`ON-TAP-BAO-VE.md`](ON-TAP-BAO-VE.md), ôn thuyết trình TV3 (M5, Exp 3+, Exp 5+) [`ON-TAP-TV3-EXP3P-EXP5P.md`](ON-TAP-TV3-EXP3P-EXP5P.md).
 
 ## 1. Trạng thái milestone
 
