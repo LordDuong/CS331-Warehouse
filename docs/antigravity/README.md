@@ -127,8 +127,7 @@ remote.
 Cắt theo thứ tự sau, cắt mục trên trước:
 1. MS13 (MAC/AC-3).
 2. Phần F của MS15 (xem thí nghiệm trên web), rồi phần E (giải thích, hỏi đáp), rồi phần D (animation).
-3. Exp 1+ chỉ giữ UCS và A*.
-4. Exp 4+ chỉ giữ 2 cặp bật/tắt (refill, kiểm tra trên phép gán dở dang).
-5. Lớp energy map trên bản đồ tab 2.
+3. Exp 3+ chỉ còn phần A và B.
+4. Lớp energy map trên bản đồ tab 2.
 
 **Không cắt:** toàn bộ Base, M5, demo 6 bước, Exp 2+, Exp 3+.

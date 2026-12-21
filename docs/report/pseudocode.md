@@ -291,7 +291,7 @@ function BACKTRACK(assignment, domains, depth):
 
 - **Mã nguồn:** `warehouse/energy.py`, `warehouse/search_energy.py`
 - **Đặc tả:** §7, §10, §14.2–§14.4 (`ARCHITECTURE.md` §5.9, §5.11, C1, C5).
-- **Vị trí:** truy vấn độc lập cho Tab 2 và Exp 1+; **không** được `planner.py` gọi.
+- **Vị trí:** truy vấn độc lập cho Tab 2; **không** được `planner.py` gọi.
 
 ### 3.1 Dijkstra ngược dựng Energy Map (`e_g`, `e_K`)
 

@@ -707,9 +707,8 @@
     "member": "TV3",
     "topic": "CSP Base + pin (MS08)",
     "question": "drop_station, modes, partial_check dùng để làm gì?",
-    "answer": "Để bật/tắt từng phần của mô hình nhằm đo ảnh hưởng: bỏ C4, chỉ cho một số chế độ hoạt động, hay chỉ kiểm pin khi gán đủ. MS09 dùng drop_station cho chẩn đoán bước 4 (thiếu trạm), còn Exp 4+ (MS11) dùng cả ba.",
-    "source": "docs/milestones/MS08-energy-csp.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
-    "show": { "view": "experiments", "exp": "exp4p_ablation" }
+    "answer": "Để bật/tắt từng phần của mô hình nhằm đo ảnh hưởng: bỏ C4, chỉ cho một số chế độ hoạt động, hay chỉ kiểm pin khi gán đủ. MS09 dùng drop_station cho chẩn đoán bước 4 (thiếu trạm); modes và partial_check được giữ để kiểm thử từng phần của mô hình.",
+    "source": "docs/milestones/MS08-energy-csp.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời"
   },
   {
     "id": "ms09-q1",
@@ -818,54 +817,36 @@
   {
     "id": "ms11-q1",
     "member": "TV3",
-    "topic": "Thí nghiệm pin Exp 1+..4+ (MS11)",
-    "question": "Vì sao Exp 3+ và Exp 4+ bỏ các instance mà Base vô nghiệm?",
-    "answer": "Instance Base-infeasible vô nghiệm ở mọi mức pin và mọi phép bật/tắt; giữ lại sẽ khiến đường cong ngưỡng không đạt 100% và làm pha loãng tác dụng của refill hay C4. Exp 2+ thì giữ lại tất cả vì mục tiêu là so công sức giải trên mọi tải.",
+    "topic": "Thí nghiệm pin Exp 2+, 3+ (MS11)",
+    "question": "Vì sao Exp 3+ bỏ các instance mà Base vô nghiệm?",
+    "answer": "Instance Base-infeasible vô nghiệm ở mọi mức pin, mọi số trạm và mọi vị trí trạm; giữ lại sẽ khiến đường cong ngưỡng không đạt 100% và làm pha loãng tác dụng của trạm sạc. Exp 2+ thì giữ lại tất cả vì mục tiêu là so công sức giải trên mọi tải.",
     "source": "docs/milestones/MS11-energy-experiments.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
-    "show": { "view": "experiments", "exp": "exp3p_threshold" }
+    "show": { "view": "experiments", "exp": "exp3p_battery" }
   },
   {
     "id": "ms11-q2",
     "member": "TV3",
-    "topic": "Thí nghiệm pin Exp 1+..4+ (MS11)",
-    "question": "Hiện tượng 'dễ – khó – dễ' ở Exp 3+ là gì?",
+    "topic": "Thí nghiệm pin Exp 2+, 3+ (MS11)",
+    "question": "Hiện tượng 'dễ – khó – dễ' ở Exp 3+ (Phần A) là gì?",
     "answer": "Ít pin thì lọc miền đã thấy vô nghiệm (0 lời gọi). Nhiều pin thì lời giải có khắp nơi. Ở vùng chuyển pha giữa, quanh α = 1,75, bộ giải phải tìm kiếm lâu nhất.",
     "source": "docs/milestones/MS11-energy-experiments.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
-    "show": { "view": "experiments", "exp": "exp3p_threshold" }
-  },
-  {
-    "id": "ms11-q3",
-    "member": "TV3",
-    "topic": "Thí nghiệm pin Exp 1+..4+ (MS11)",
-    "question": "Ràng buộc nào làm bài toán có pin khó nhất?",
-    "answer": "Pin mang qua các slot. Khi bỏ ràng buộc này (bật refill), 30/30 instance đều khả thi so với 10/30 khi giữ nguyên, trong khi bỏ ràng buộc tranh trạm C4 chỉ tăng thêm 2/30 instance.",
-    "source": "docs/milestones/MS11-energy-experiments.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
-    "show": { "view": "experiments", "exp": "exp4p_ablation" }
-  },
-  {
-    "id": "ms11-q4",
-    "member": "TV1",
-    "topic": "Thí nghiệm pin Exp 1+..4+ (MS11)",
-    "question": "Vì sao cần cả cắt tỉa energy map lẫn cắt tỉa trội?",
-    "answer": "Mỗi quy tắc loại một lớp trạng thái khác nhau: energy map loại trạng thái chắc chắn không tới được đích hay trạm; cắt tỉa trội loại trạng thái tệ hơn trạng thái đã gặp ở cùng ô. Dùng cả hai, A* ở lưới 50×50 mở rộng ít hơn 4,7 lần.",
-    "source": "docs/milestones/MS11-energy-experiments.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
-    "show": { "view": "experiments", "exp": "exp1p_energy_search" }
+    "show": { "view": "experiments", "exp": "exp3p_battery" }
   },
   {
     "id": "ms11-q5",
     "member": "TV2",
-    "topic": "Thí nghiệm pin Exp 1+..4+ (MS11)",
+    "topic": "Thí nghiệm pin Exp 2+, 3+ (MS11)",
     "question": "Làm sao chắc kết quả các thí nghiệm là đúng?",
-    "answer": "Mỗi thí nghiệm đều có kiểm tra chéo: UCS = A* (Exp 1+); 3 phương pháp cùng kết luận (Exp 2+, 3+); mốc demo khớp số kiểm tay (Exp 3+); và trên từng instance, bỏ ràng buộc không bao giờ làm mất nghiệm (Exp 4+). Chạy lại cùng seed luôn ra cùng con số.",
+    "answer": "Mỗi thí nghiệm đều có kiểm tra chéo: UCS = A* (Exp 1, và Exp 3+ Phần E với 0 phút đi vòng); 3 phương pháp cùng kết luận (Exp 2+, Exp 3+ Phần A); mốc demo khớp số kiểm tay (Exp 3+ Phần A); và thêm trạm không bao giờ làm tăng mức pin tối thiểu (Exp 3+ Phần B). Chạy lại cùng seed luôn ra cùng con số.",
     "source": "docs/milestones/MS11-energy-experiments.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
     "show": { "view": "experiments", "exp": "exp2p_energy_csp" }
   },
   {
     "id": "ms11-q6",
     "member": "TV4",
-    "topic": "Thí nghiệm pin Exp 1+..4+ (MS11)",
+    "topic": "Thí nghiệm pin Exp 2+, 3+ (MS11)",
     "question": "Chạy lại toàn bộ thí nghiệm thế nào?",
-    "answer": "Chạy `uv run python -m experiments.run_all` cho bản đầy đủ (khoảng 7,5 phút: 6,6 phút cho phần pin và gần 1 phút cho Exp 1, Exp 2), thêm `--quick` cho bản nhanh. Seed từng instance ghi trong cột seed với công thức ở đầu mỗi module.",
+    "answer": "Chạy `uv run python -m experiments.run_all` cho bản đầy đủ (Exp 1 và Exp 2 gần 1 phút, Exp 3+ khoảng 12,6 phút, chủ yếu ở phần B), thêm `--only exp3p_battery` để chạy lại một thí nghiệm, thêm `--quick` cho bản nhanh. Seed từng instance ghi trong cột seed với công thức ở đầu mỗi module.",
     "source": "docs/milestones/MS11-energy-experiments.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời"
   },
   {
@@ -1038,34 +1019,34 @@
   {
     "id": "ms17-q1",
     "member": "TV4",
-    "topic": "Exp 5+ — Quy mô đội robot & thực tiễn (MS17)",
-    "question": "Exp 5+ trả lời những câu hỏi thực tiễn nào mà các thí nghiệm Exp 1+ … 4+ chưa trả lời?",
-    "answer": "Exp 1+ … 4+ đo hiệu năng thuật toán, còn Exp 5+ trả lời 4 câu hỏi đầu tư của chủ kho trên cùng bộ mã nguồn: (A) cần bao nhiêu robot, trạm sạc và dung lượng pin cho khối lượng cố định (6 task/4 slot: 2R/0K cần pin trung vị 3,25× chuyến đi-về TB, thêm 1 trạm giảm còn ≤ 2,75× với 11/20 lần quét là cận trên do timeout 3 s, thêm 2 trạm còn ≤ 2,75× với 18/20 cận trên, lên 3R/2K còn ≤ 2,00× với 15/20 cận trên; mức pin tối thiểu thật khi có trạm chỉ có thể thấp hơn nên lợi ích của trạm thực tế chỉ có thể bị đánh giá thấp chứ không bị thổi phồng); (B) 1 trạm có đủ cho 2 robot không và thêm trạm thứ 2 hay tăng tốc sạc ρ=2 tốt hơn; (C) nên đặt 1 trạm ở đâu (nhóm độ vòng TB ≤ 4,5 phút khả thi 31,1%, xa hơn gần như 0%); và (D) thuật toán tìm chặng không tối ưu làm mất bao nhiêu % khả thi (A* đạt 71,2% TB, BFS 27,5%, Greedy 16,2%, DFS 0%).",
+    "topic": "Exp 3+ — Quy mô đội robot & thực tiễn (MS17)",
+    "question": "Exp 3+ Phần B–E trả lời những câu hỏi thực tiễn nào mà Exp 2+ và Phần A chưa trả lời?",
+    "answer": "Exp 2+ và Phần A đo hiệu năng bộ giải và ngưỡng pin, còn Phần B–E trả lời 4 câu hỏi đầu tư của chủ kho trên cùng bộ mã nguồn: (B) cần bao nhiêu robot, trạm sạc và dung lượng pin cho khối lượng cố định (6 task/4 slot: 2R/0K cần pin trung vị 3,25× chuyến đi-về TB, thêm 1 trạm giảm còn ≤ 2,75× với 11/20 lần quét là cận trên do timeout 3 s, thêm 2 trạm còn ≤ 2,75× với 18/20 cận trên, lên 3R/2K còn ≤ 2,00× với 15/20 cận trên; mức pin tối thiểu thật khi có trạm chỉ có thể thấp hơn nên lợi ích của trạm thực tế chỉ có thể bị đánh giá thấp chứ không bị thổi phồng); (C) 1 trạm có đủ cho 2 robot không và thêm trạm thứ 2 hay tăng tốc sạc ρ=2 tốt hơn; (D) nên đặt 1 trạm ở đâu (nhóm độ vòng TB ≤ 4,5 phút khả thi 31,1%, xa hơn gần như 0%); và (E) thuật toán tìm chặng không tối ưu làm mất bao nhiêu % khả thi (A* đạt 71,2% TB, BFS 27,5%, Greedy 16,2%, DFS 0%).",
     "source": "README.md#ý-nghĩa-thực-tiễn-của-phần-pin",
     "show": { "view": "experiments" }
   },
   {
     "id": "ms17-q2",
     "member": "TV4",
-    "topic": "Exp 5+ — Quy mô đội robot & thực tiễn (MS17)",
-    "question": "Trong Exp 5+ Phần A, cơ chế quét α tăng dần hoạt động thế nào và dựa trên tính chất toán học nào?",
+    "topic": "Exp 3+ — Quy mô đội robot & thực tiễn (MS17)",
+    "question": "Trong Exp 3+ Phần B, cơ chế quét α tăng dần hoạt động thế nào và dựa trên tính chất toán học nào?",
     "answer": "Với mỗi bộ (kho, k robot, s trạm), hệ thống giải Base CSP trước (nếu vô nghiệm thì ghi base_infeasible và bỏ qua quét). Nếu Base khả thi, hệ thống quét α tăng dần trên lưới 1,0; 1,25; …; 4,0 với B_max = b0 = max(1, round(α × mean_rt)) và dừng ngay ở α đầu tiên đạt solved. Việc dừng sớm hợp lệ nhờ Tính chất 1 (đặc tả §8.2): khi b0 = B_max, tính khả thi đơn điệu tăng theo B_max nên mọi α lớn hơn đều chắc chắn khả thi.",
-    "source": "results/README.md#exp-5--quy-mô-đội-robot-trạm-sạc-dung-lượng-pin",
+    "source": "results/README.md#exp-3--ngưỡng-pin-đội-robot-trạm-sạc-và-thuật-toán-chặng",
     "show": { "view": "experiments" }
   },
   {
     "id": "ms17-q3",
     "member": "TV4",
-    "topic": "Exp 5+ — Quy mô đội robot & thực tiễn (MS17)",
-    "question": "Vì sao khi có timeout trước lần solved đầu tiên trong Phần A, kết quả min α chỉ là cận trên (scan_upper_bound)?",
+    "topic": "Exp 3+ — Quy mô đội robot & thực tiễn (MS17)",
+    "question": "Vì sao khi có timeout trước lần solved đầu tiên trong Phần B, kết quả min α chỉ là cận trên (scan_upper_bound)?",
     "answer": "Khi một mức α nhỏ hơn bị hết thời gian (timeout ở giới hạn 3 giây), bộ giải chưa chứng minh được mức α đó vô nghiệm — nó vẫn có thể có nghiệm nếu cho thêm thời gian. Do đó mức α đầu tiên giải được sau đó chỉ bảo đảm là cận trên của ngưỡng tối thiểu thật, nên dòng đó được đánh dấu scan_upper_bound = True và được thống kê riêng (n_upper_bound) để không làm sai lệch diễn giải.",
-    "source": "results/README.md#exp-5--quy-mô-đội-robot-trạm-sạc-dung-lượng-pin",
+    "source": "results/README.md#exp-3--ngưỡng-pin-đội-robot-trạm-sạc-và-thuật-toán-chặng",
     "show": { "view": "experiments" }
   },
   {
     "id": "ms17-q4",
     "member": "TV3",
-    "topic": "Exp 5+ — Dùng chung trạm sạc (MS17)",
+    "topic": "Exp 3+ — Dùng chung trạm sạc (MS17)",
     "question": "Một trạm sạc có đủ cho 2 robot không, và khi tải tăng thì thêm trạm thứ 2 hay tăng tốc sạc ρ=2 hiệu quả hơn?",
     "answer": "Ở tải nhẹ (N = 2, mức sử dụng 33%), 1 trạm đủ cho 2 robot (khả thi 85% ở α=1,5 và 100% ở α=2,5). Khi khối lượng tăng lên N = 4–6 (67–100%), tỷ lệ khả thi giảm mạnh và nguyên nhân chính là chuỗi pin (chain_battery) và pin đơn task (task_battery) chứ không chỉ tranh trạm: khi mọi slot đều bận, robot thiếu quỹ thời gian để sạc trong slot. Ở pin chặt (α=1,5), thêm trạm thứ 2 tốt hơn tăng tốc sạc ρ=2 (khả thi TB 43,0% vs 36,0%, và ở N=3 đạt 70% vs 55%); ở pin rộng hơn (α=2,5), hai phương án gần tương đương (TB 83% vs 82%, ở N=6 là 45% vs 40%).",
     "source": "README.md#ý-nghĩa-thực-tiễn-của-phần-pin",

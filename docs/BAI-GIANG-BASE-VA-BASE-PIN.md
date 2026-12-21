@@ -517,7 +517,7 @@ Lọc miền ban đầu (U3) chỉ nhìn **từng giá trị riêng lẻ**. Như
 
 ### 7.8 Cờ refill: công cụ để hiểu độ khó
 
-Bật refill = giả định robot được đầy pin đầu mỗi slot. Khi đó C5 mất tính chuỗi, chỉ còn là ràng buộc đơn (U3 với b̄ = B_max). Mục đích duy nhất: **so sánh** để thấy "độ khó đến từ việc pin mang qua slot". Dùng ở demo bước 5 và Exp 4+.
+Bật refill = giả định robot được đầy pin đầu mỗi slot. Khi đó C5 mất tính chuỗi, chỉ còn là ràng buộc đơn (U3 với b̄ = B_max). Mục đích duy nhất: **so sánh** để thấy "độ khó đến từ việc pin mang qua slot". Dùng ở demo bước 5.
 
 **Tự kiểm 6.** Không trạm, B_max = 26 vô nghiệm. Bật refill thì khả thi. Vì sao hai kết quả này cùng đúng?
 *Đáp án:* Không refill, robot làm B phải gánh 16 + 12 = 28 pin liên tiếp > 26. Có refill, mỗi slot xét riêng, chuyến nặng nhất chỉ 16 ≤ 26.
@@ -530,7 +530,7 @@ Bật refill = giả định robot được đầy pin đầu mỗi slot. Khi đ
 
 Câu hỏi: *robot ở ô s với pin b_s có tới được ô g với pin ≥ μ không, được phép ghé trạm sạc dọc đường (không giới hạn số trạm, không giới hạn slot), và nếu được thì mất ít phút nhất là bao nhiêu?*
 
-Đây là **truy vấn độc lập** (Exp 1+ và ô "Tìm đường có pin" ở tab 2). Nó **không** dùng trong CSP và **không** là bước của chẩn đoán.
+Đây là **truy vấn độc lập** (ô "Tìm đường có pin" ở tab 2). Nó **không** dùng trong CSP và **không** là bước của chẩn đoán.
 
 Mô hình tìm kiếm:
 

@@ -32,7 +32,7 @@ data/*.json ──instance_io──▶ Instance ──grid/search (M1)──▶ 
                                  ui/ + app.py (M8)          experiments/ (M7) ─▶ results/*.csv, *.png
 
 Side branch (NOT on the scheduling path):
-   energy.py (energy maps e_g, e_K)  +  search_energy.py (search on (cell, battery))  ─▶ UI query box, Exp 1+
+   energy.py (energy maps e_g, e_K)  +  search_energy.py (search on (cell, battery))  ─▶ UI query box (tab 2)
 ```
 
 Layer rules (enforced by `tests/test_architecture.py`):
@@ -60,7 +60,7 @@ Layer rules (enforced by `tests/test_architecture.py`):
 | `warehouse/scheduling_energy.py` | M5 | MS08 | `build_energy_csp`, `battery_ok` (BATTERY_OK/ACTIVITY) |
 | `ui/` | M8 | MS04, MS10 | `state.py`, `draw.py`, `tab_base.py`, `tab_energy.py`, `experiments_view.py` |
 | `app.py` | M8 | MS04 | Streamlit entry: sidebar + 2 tabs |
-| `experiments/` | M7 | MS05, MS11 | `common.py`, `exp1_search.py`, `exp2_csp.py`, `exp1p_energy_search.py`, `exp2p_energy_csp.py`, `exp3p_threshold.py`, `exp4p_ablation.py`, `exp5p_fleet.py` (MS17), `run_all.py` |
+| `experiments/` | M7 | MS05, MS11 | `common.py`, `exp1_search.py`, `exp2_csp.py`, `exp2p_energy_csp.py`, `exp3p_battery.py` (old Exp 3+ and Exp 5+ merged), `run_all.py` |
 | `data/` | M7 | MS00 | `assignment_instance.json`, `assignment_energy.json`, `figure2_instance.json`, `legacy_10x10.json` |
 | `results/` | M7 | MS05+ | full-run CSV/PNG (committed); `results/quick/` is git-ignored |
 | `tests/` | all | every MS | see §7; `tests/brute_force.py` and `tests/schedule_validator.py` are independent oracles |
@@ -452,7 +452,7 @@ def base_default() -> Instance      # data/assignment_instance.json
 def energy_default() -> Instance    # data/assignment_energy.json
 BASE_STEPS: tuple[DemoStep, ...]    # MS03
 ENERGY_STEPS: tuple[DemoStep, ...]  # MS09
-ENERGY_CHECKPOINTS: tuple[DemoStep, ...]  # MS09: no-station-27/28, station-x1/x2/x3 (tests, Exp 3+)
+ENERGY_CHECKPOINTS: tuple[DemoStep, ...]  # MS09: no-station-27/28, station-x1/x2/x3 (tests, Exp 3+ Part A)
 ```
 
 ### 5.8 `generator` (M7)
@@ -617,7 +617,7 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
     have heavy tails;
   - every data point of a full run must contain solved instances (brief: "use enough slots to permit
     some feasible instances").
-- Battery-effect experiments (Exp 3+, Exp 4+; MS11 fix round 1): keep only instances whose Base
+- Battery-effect experiments (Exp 3+, all parts; MS11 fix round 1): keep only instances whose Base
   CSP is solvable, so every infeasible result is caused by battery or stations. Draw
   `idx = 0, 1, 2, …`, skip Base-infeasible draws (checked with `bt_mrv_fc` outside timing) until
   the target count is reached, and report how many draws were skipped. Exp 2+ keeps all instances,
@@ -630,25 +630,35 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
   charge_minutes, states_generated, diagnosis, toggle`). Not-applicable cells are empty.
   Search `status` ∈ `{"found", "no_path"}`; energy search `status` = outcome; CSP `status` = solve status.
 - Default 30 instances per data point (§16.2); quick mode uses small sizes/counts (≤ ~20 s per module).
-- **Exp 5+ (`exp5p_fleet`, MS17): practical sizing.** Four parts, one CSV (column `part` ∈ `A|B|C|D`):
-  - A *fleet sizing*: for each (robots k, stations s) the smallest `α` on a fixed grid such that
+- **Experiment set (revised 21/12/2026):** Exp 1, Exp 2, Exp 2+, Exp 3+. Exp 1+ (energy search) and
+  Exp 4+ (toggles) were dropped; energy search stays a stand-alone tab-2 query and is covered by tests.
+- **Exp 3+ (`exp3p_battery`): battery, fleet and stations.** Five parts, one CSV (column `part` ∈
+  `A|B|C|D|E`, charts `threshold, hardness, fleet, sharing, placement, algorithms`). Seeds
+  `base*1_000_000 + offset + idx` with offsets A 300_000, B 500_000, C 510_000, D 520_000, E 530_000
+  (the offsets of the old `exp3p_threshold` and `exp5p_fleet`, so numbers are unchanged).
+  `summary.attrs["skipped_base_infeasible"]` is a dict per part.
+  - A *threshold* (old Exp 3+): sweep `α` (B_max as a multiple of the mean round trip) with every CSP
+    method, plus the demo checkpoints (no-station 24–30, station-x1..x3, empty `seed`); reports
+    `status_disagreements`, `hardest_alpha`, `hardest_alpha_by_method`, `demo_checkpoints`.
+  - B *fleet sizing*: for each (robots k, stations s) the smallest `α` on a fixed grid such that
     `B_max = b0 = max(1, round(α × mean_rt))` is solved. Feasibility is monotone in `B_max` when
     `b0 = B_max` (Property 1 of spec §8.2), so the scan goes upward and stops at the first `solved`;
     a `timeout` is recorded and the scan continues (the answer is then an upper bound, flagged).
-  - B *station sharing*: 2 robots, fixed α, workload N grows (first N tasks of one draw); status and
+  - C *station sharing*: 2 robots, fixed α, workload N grows (first N tasks of one draw); status and
     diagnosis shares per charging set-up (0 stations; 1 station; 2 stations; 1 station with ρ = 2, a
     faster charger) and utilisation `N / (k × m)`.
-  - C *station placement*: one station tried on every normal cell that is not the depot or a pickup;
+  - D *station placement*: one station tried on every normal cell that is not the depot or a pickup;
     status, diagnosis and the cell's features (fastest time from the depot, mean time to the pickups,
     mean detour `T(d,k) + T(k,p) − T(d,p)`).
-  - D *leg algorithm*: the same instances planned with each of the 5 algorithms (C12); status,
+  - E *leg algorithm*: the same instances planned with each of the 5 algorithms (C12); status,
     diagnosis, total travel minutes (= energy, e = τ) of solved plans, extra minutes vs A*,
     triangle violations.
   - Instances keep `eligibility_p = window_p = precedence_p = unavailable_p = 0`, so only robots,
     stations and battery decide feasibility. Variants are built with `instance_io.to_dict`/`from_dict`
     (keep the first k robots and s stations of one draw), so all configurations share one map and task
-    set. Parts A, B, D keep only draws whose Base CSP with the largest fleet is solvable (as Exp 3+).
-  - 20 instances per data point (not 30: Part A is a scan per instance); Part C uses 10 instances.
+    set. Parts B, C, E keep only draws whose Base CSP with the largest fleet is solvable (as Part A).
+  - Part A uses 30 instances per data point; Parts B, C, E use 20 (Part B is a scan per instance);
+    Part D uses 10 instances.
 - Timing excludes instance generation, CSP construction and plotting.
 
 ## 9. UI architecture (`app.py`, `ui/`)
@@ -819,15 +829,15 @@ Energy search (1b) on the demo, depot → A, K active, B_max 26 (outcome, minute
 With b0 8–11 the battery forbids BFS's slow 12-minute route, so BFS returns the 8-minute one. Expanded
 states at b0 5: BFS 102, DFS 34, Greedy 36, UCS 98, A* 58.
 
-### 11.2 Exp 5+ prototype numbers (architect's scratch runs, indicative; MS17 recomputes them)
+### 11.2 Exp 3+ Parts B–E prototype numbers (old Exp 5+; architect's scratch runs, indicative)
 
-- Part A (N 6 tasks, m 4 slots, seeds 0–4, time limit 1.5 s, binary search on B): 1 robot is always
+- Part B (N 6 tasks, m 4 slots, seeds 0–4, time limit 1.5 s, binary search on B): 1 robot is always
   `base_infeasible`; 2 robots need α ≈ 3.0 × mean round trip with 0–1 station and 1.7–3.0 with 2;
   3 robots need α ≈ 2.0–2.25. Some non-monotone cells came from timeouts, hence the upward scan in §8.
-- Part B (2 robots, m 3, α 1.5, 10 seeds, time limit 2 s): solved out of 10 with 0/1/2 stations —
+- Part C (2 robots, m 3, α 1.5, 10 seeds, time limit 2 s): solved out of 10 with 0/1/2 stations —
   N 2: 9/9/9; N 3: 0/1/4; N 4: 0/3/5; N 5: 0/0/0 (one `station_shortage` with 1 and 2 stations);
   N 6: 0/0/0. With every slot busy, charging time inside the slots, not the number of stations, is
   the bottleneck.
-- Part C (`energy_instance` seed 1, N 4, m 3, 2 robots, α 1.5, time limit 2 s): 21 cells solved; they
+- Part D (`energy_instance` seed 1, N 4, m 3, 2 robots, α 1.5, time limit 2 s): 21 cells solved; they
   form a corridor from the depot `(1, 1)` towards the pickups; cells right next to the pickups give
   `station_shortage`, far corners `chain_battery`. Without a station: `chain_battery`. 4.3 s in total.

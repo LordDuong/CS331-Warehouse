@@ -1,5 +1,5 @@
 /**
- * View 4: "Thí nghiệm" (Part F) — hiển thị 7 bảng tổng hợp CSV có sắp xếp cột và 21 biểu đồ PNG
+ * View 4: "Thí nghiệm" (Part F) — hiển thị 4 bảng tổng hợp CSV có sắp xếp cột và 16 biểu đồ PNG
  * đã sao chép vào ``web/bundle/results/`` bởi ``web/build.py`` (MS15 §4.6, MS17). Trang không chạy
  * lại thí nghiệm trên trình duyệt.
  */
@@ -30,18 +30,6 @@ const EXPERIMENTS = [
     ],
   },
   {
-    id: "exp1p_energy_search",
-    title: "Exp 1+ — Tìm đường trên trạng thái (ô, pin)",
-    highlight:
-      "UCS = A* trên (ô, pin) có 0 sai lệch trên 21.600 lượt; bật cả hai cắt tỉa giảm node mở rộng TB của A* từ 1.870,94 xuống 407,79 (giảm 4,59×, tỷ số trạng thái chỉ 1,78× M1).",
-    csv: "bundle/results/exp1p_energy_search_summary.csv",
-    charts: [
-      { file: "bundle/results/exp1p_energy_search_expanded.png", caption: "Node mở rộng theo chế độ cắt tỉa" },
-      { file: "bundle/results/exp1p_energy_search_state_ratio.png", caption: "Tỷ số trạng thái (ô, pin) so với lưới thường" },
-      { file: "bundle/results/exp1p_energy_search_outcomes.png", caption: "Phân bố 4 kết cục theo mức pin" },
-    ],
-  },
-  {
     id: "exp2p_energy_csp",
     title: "Exp 2+ — Xếp lịch CSP Base + pin",
     highlight:
@@ -55,38 +43,18 @@ const EXPERIMENTS = [
     ],
   },
   {
-    id: "exp3p_threshold",
-    title: "Exp 3+ — Ngưỡng dung lượng pin B_max",
+    id: "exp3p_battery",
+    title: "Exp 3+ — Ngưỡng pin, quy mô đội robot, trạm sạc & thuật toán chặng",
     highlight:
-      "Trên 30 instance Base-feasible, vùng chuyển pha khó nhất nằm quanh α = 1,75 (dễ – khó – dễ) và cả 5 mốc kiểm chứng demo (27/28, x = 1/2/3) đều khớp số tính tay.",
-    csv: "bundle/results/exp3p_threshold_summary.csv",
+      "Năm câu hỏi về pin trên cùng bộ mã: (A) trên 30 instance Base-feasible, vùng khó nhất nằm quanh α = 1,75 (dễ – khó – dễ) và cả 5 mốc demo (27/28, x = 1/2/3) khớp số tính tay; (B) 6 task/4 slot cần ≥ 2 robot, pin TB giảm từ 3,25× (2R/0K) xuống 2,75× (2R/1–2K) và 2,00× (3R/2K); (C) 1 trạm cho 2 robot đủ khi tải nhẹ (85% ở N=2, α=1,5) nhưng sụt mạnh khi đầy tải — ở α=1,5 thêm trạm thứ 2 tốt hơn sạc nhanh ρ=2 (43% vs 36% TB); (D) chỉ các ô gần hành lang depot–pickup (độ vòng ≤ 4,5 phút) mới khả thi 31,1%, xa hơn gần như 0%; (E) dùng BFS/Greedy/DFS làm mất 21–71 điểm % khả thi so với UCS/A*.",
+    csv: "bundle/results/exp3p_battery_summary.csv",
     charts: [
-      { file: "bundle/results/exp3p_threshold_feasible.png", caption: "Tỷ lệ khả thi theo hệ số pin α" },
-      { file: "bundle/results/exp3p_threshold_calls.png", caption: "Số lời gọi CSP (đỉnh khó tại α = 1,75)" },
-    ],
-  },
-  {
-    id: "exp4p_ablation",
-    title: "Exp 4+ — Bật/tắt ràng buộc (ablation)",
-    highlight:
-      "Pin mang qua slot là ràng buộc khó nhất: bật refill đưa tỷ lệ khả thi từ 33,3% lên 100,0% (+66,7 điểm %, trung vị quay lui về 0), trong khi tắt partial_check làm tăng mạnh quay lui (trung vị 99,5 vs 31,5).",
-    csv: "bundle/results/exp4p_ablation_summary.csv",
-    charts: [
-      { file: "bundle/results/exp4p_ablation_solved.png", caption: "Tỷ lệ khả thi theo từng biến thể" },
-      { file: "bundle/results/exp4p_ablation_cost.png", caption: "Chi phí giải (quay lui & thời gian) theo biến thể" },
-    ],
-  },
-  {
-    id: "exp5p_fleet",
-    title: "Exp 5+ — Quy mô đội robot, trạm sạc, vị trí trạm & thuật toán chặng",
-    highlight:
-      "Chủ kho nhìn nhanh 4 câu hỏi: (A) 6 task/4 slot cần ≥ 2 robot, pin TB giảm từ 3,25× (2R/0K) xuống 2,75× (2R/1–2K) và 2,00× (3R/2K); (B) 1 trạm cho 2 robot đủ khi tải nhẹ (85% ở N=2, α=1,5) nhưng sụt mạnh khi đầy tải — ở α=1,5 thêm trạm thứ 2 tốt hơn sạc nhanh ρ=2 (43% vs 36% TB); (C) chỉ các ô gần hành lang depot–pickup (độ vòng ≤ 4,5 phút) mới khả thi 31,1%, xa hơn gần như 0%; (D) dùng BFS/Greedy/DFS làm mất 21–71 điểm % khả thi so với UCS/A*.",
-    csv: "bundle/results/exp5p_fleet_summary.csv",
-    charts: [
-      { file: "bundle/results/exp5p_fleet_fleet.png", caption: "Phần A — Pin tối thiểu (× chuyến đi-về TB) và tỷ lệ khả thi theo số robot × số trạm" },
-      { file: "bundle/results/exp5p_fleet_sharing.png", caption: "Phần B — Dùng chung trạm sạc cho 2 robot khi khối lượng N tăng (α = 1,5 và 2,5)" },
-      { file: "bundle/results/exp5p_fleet_placement.png", caption: "Phần C — Bản đồ vị trí đặt 1 trạm sạc và tỷ lệ khả thi theo độ vòng TB" },
-      { file: "bundle/results/exp5p_fleet_algorithms.png", caption: "Phần D — Ảnh hưởng của 5 thuật toán tìm chặng tới tỷ lệ khả thi theo α" },
+      { file: "bundle/results/exp3p_battery_threshold.png", caption: "Phần A — Tỷ lệ khả thi theo hệ số pin α và các mốc demo" },
+      { file: "bundle/results/exp3p_battery_hardness.png", caption: "Phần A — Số lời gọi và thời gian CSP theo α (đỉnh khó tại α = 1,75)" },
+      { file: "bundle/results/exp3p_battery_fleet.png", caption: "Phần B — Pin tối thiểu (× chuyến đi-về TB) và tỷ lệ khả thi theo số robot × số trạm" },
+      { file: "bundle/results/exp3p_battery_sharing.png", caption: "Phần C — Dùng chung trạm sạc cho 2 robot khi khối lượng N tăng (α = 1,5 và 2,5)" },
+      { file: "bundle/results/exp3p_battery_placement.png", caption: "Phần D — Bản đồ vị trí đặt 1 trạm sạc và tỷ lệ khả thi theo độ vòng TB" },
+      { file: "bundle/results/exp3p_battery_algorithms.png", caption: "Phần E — Ảnh hưởng của 5 thuật toán tìm chặng tới tỷ lệ khả thi theo α" },
     ],
   },
 ];
@@ -229,7 +197,7 @@ export class ExperimentsView {
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Thí nghiệm (Exp 1, 2, 1+, 2+, 3+, 4+, 5+)</h2>
+            <h2 class="card-title">Thí nghiệm (Exp 1, 2, 2+, 3+)</h2>
             <p class="card-subtitle">
               Kết quả bản đầy đủ (<code>seed = 0</code>) sao chép từ <code>results/</code>.
               Bấm tiêu đề cột bất kỳ để sắp xếp; bấm vào hình để phóng to. Trang không chạy lại thí nghiệm.

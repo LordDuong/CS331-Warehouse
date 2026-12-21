@@ -1192,6 +1192,6 @@ def render(ctx: Context) -> None:
     st.divider()
     _render_energy_path_query(instance, instance_json)
 
-    # 8. Mục Thí nghiệm Exp 1+ … 4+ (đặc tả §15, §16.2; MS11)
-    with st.expander("Thí nghiệm (Exp 1+ … 4+)", expanded=False):
+    # 9. Mục Thí nghiệm Exp 2+, Exp 3+ (đặc tả §15, §16.2)
+    with st.expander("Thí nghiệm (Exp 2+, Exp 3+)", expanded=False):
         render_energy_experiments()

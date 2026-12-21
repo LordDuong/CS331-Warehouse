@@ -203,7 +203,7 @@ Câu cần thuộc: *bộ tìm đường tính thời gian và pin của mọi c
 | 6. Ghép kết quả | [`warehouse/planner.py`](../warehouse/planner.py) | từ phép gán ra thời gian biểu và lộ trình; vô nghiệm thì chẩn đoán | Slot 1: R1 làm A, R2 làm D | TV4 |
 | 7. Hiển thị, thí nghiệm | `app.py`, [`ui/`](../ui/), [`experiments/`](../experiments/) | vẽ bản đồ, Gantt, biểu đồ pin; chạy 6 thí nghiệm ra [`results/`](../results/) | trang demo | TV5 (giao diện), TV4 (thí nghiệm) |
 
-Có một nhánh riêng nằm ngoài đường ống trên: [`warehouse/energy.py`](../warehouse/energy.py) và [`warehouse/search_energy.py`](../warehouse/search_energy.py), tức tìm đường có pin (TV1). Nhánh này dùng cho form "Tìm đường có pin" ở tab 2, cho lớp energy map và cho Exp 1+. Planner **không** gọi nhánh này; lý do nằm ở tab TV1.
+Có một nhánh riêng nằm ngoài đường ống trên: [`warehouse/energy.py`](../warehouse/energy.py) và [`warehouse/search_energy.py`](../warehouse/search_energy.py), tức tìm đường có pin (TV1). Nhánh này dùng cho form "Tìm đường có pin" ở tab 2, và cho lớp energy map. Planner **không** gọi nhánh này; lý do nằm ở tab TV1.
 
 Ba điều rút ra từ bảng:
 
@@ -287,8 +287,8 @@ Ngay dưới thanh tiêu đề có năm nút, mỗi nút mở một màn hình:
 | 1. Kho & lịch Base | bản đồ vẽ được bằng chuột, 5 nút bước demo Base, bảng slot / robot / task, nút "Lập lịch", kết quả, Gantt, kiểm tra lịch, robot chạy theo phút | TV2 (kết quả, số lời gọi), TV4 (chẩn đoán, sửa dữ liệu), TV1 (bảng chuyến đi-về) |
 | 2. Base + pin | như màn hình 1, thêm 7 nút bước pin, thông số pin và trạm, biểu đồ pin, bảng chế độ hoạt động, ma trận chặng, lớp energy map, form "Tìm đường có pin" | TV3 (pin từng bước), TV4 (chẩn đoán), TV1 (energy map, tìm đường có pin) |
 | 3. Tìm đường từng bước | phát lại thuật toán từng ô một, hai thuật toán đặt cạnh nhau, bảng so sánh 5 thuật toán | TV1 |
-| 4. Thí nghiệm | 6 thẻ thí nghiệm, mỗi thẻ có câu "nên nhìn gì", bảng tóm tắt và biểu đồ | người phụ trách: Exp 1, 1+ là TV1; Exp 2, 2+ là TV2; Exp 3+ là TV3; Exp 4+ là TV4 |
-| 5. Hỏi đáp bảo vệ | 114 câu hỏi kèm gợi ý trả lời, lọc theo người, ô tìm kiếm | ai bị hỏi thì mở |
+| 4. Thí nghiệm | 4 thẻ thí nghiệm, mỗi thẻ có câu "nên nhìn gì", bảng tóm tắt và biểu đồ | người phụ trách: Exp 1 là TV1; Exp 2, 2+ là TV2; Exp 3+ phần A, C là TV3; phần B, D, E là TV4 (cột DFS của phần E: TV5) |
+| 5. Hỏi đáp bảo vệ | 124 câu hỏi kèm gợi ý trả lời, lọc theo người, ô tìm kiếm | ai bị hỏi thì mở |
 
 #### Những thứ dùng chung ở mọi màn hình
 
@@ -384,7 +384,7 @@ Mở app: chạy `uv run streamlit run app.py` trong thư mục repo, rồi mở
 | Biểu đồ Gantt (có đoạn sạc), Biểu đồ pin theo robot | đoạn sạc trên Gantt, pin theo thời gian | TV3 |  |
 | Bảng chặng: Ma trận chặng, Bảng chế độ hoạt động | thời gian/pin giữa mọi điểm; chế độ nào khả thi cho mỗi task | TV1 (ma trận), TV3 (chế độ) |  |
 | Tìm đường có pin (truy vấn độc lập M2) | chọn điểm đầu, điểm cuối, pin, thuật toán, hai cắt tỉa | TV1 |  |
-| Thí nghiệm (Exp 1+ … 4+) | bảng và hình đọc từ [`results/`](../results/) | TV1 (1+), TV2 (2+), TV3 (3+), TV4 (4+) |  |
+| Thí nghiệm (Exp 2+, Exp 3+) | bảng và hình đọc từ [`results/`](../results/) | TV2 (2+), TV3 (3+ phần A, C), TV4 (3+ phần B, D, E) |  |
 
 ### Câu hỏi chéo giữa các thành viên
 
@@ -419,7 +419,7 @@ Mỗi cặp tập hỏi nhau các câu này (§19.1). Người trả lời là n
 
 ## TV1 — Đường đi (M1 Tìm đường, M2 Tìm đường có pin)
 
-TV1 giải thích robot tìm đường thế nào: 5 thuật toán trên lưới có ô chậm, bảng chặng mà cả hệ thống dùng, và tìm đường khi robot có pin. Thí nghiệm của TV1 là Exp 1 và Exp 1+. Đọc tab Phần chung trước tab này.
+TV1 giải thích robot tìm đường thế nào: 5 thuật toán trên lưới có ô chậm, bảng chặng mà cả hệ thống dùng, và tìm đường khi robot có pin. Thí nghiệm của TV1 là Exp 1. Đọc tab Phần chung trước tab này.
 
 ### Bạn phụ trách gì
 
@@ -429,7 +429,7 @@ TV1 giải thích robot tìm đường thế nào: 5 thuật toán trên lưới
 | File code | [`warehouse/grid.py`](../warehouse/grid.py), [`warehouse/search.py`](../warehouse/search.py), [`warehouse/energy.py`](../warehouse/energy.py), [`warehouse/search_energy.py`](../warehouse/search_energy.py); phần so sánh 5 thuật toán ở [`ui/route_panel.py`](../ui/route_panel.py) |
 | Đặc tả | §6 (tìm đường), §7 (tìm đường có pin) |
 | Trên trang demo | thanh bên "Thuật toán tìm đường"; bản đồ; "Bảng chặng đi-về"; "Tìm đường — so sánh 5 thuật toán"; tab 2: "Ma trận chặng", "Lớp energy map", form "Tìm đường có pin" |
-| Thí nghiệm | Exp 1 (5 thuật toán trên kho ngẫu nhiên), Exp 1+ (tìm đường có pin) |
+| Thí nghiệm | Exp 1 (5 thuật toán trên kho ngẫu nhiên) |
 | Học chung với | TV3 (bảng chặng có trường pin), TV2 (chọn BFS thì lịch đổi) |
 
 Khi bị hỏi, bạn phải làm được ba việc: chạy tay 5 thuật toán trên kho demo; giải thích vì sao UCS và A\* cho đường tốt nhất; giải thích hai cách cắt tỉa không làm mất lời giải.
@@ -768,7 +768,7 @@ Với B_max = 26, ρ = 1, μ = 0. Bật/tắt K ở "Thông số pin".
 
 Bỏ tick từng cắt tỉa: số ô mở rộng tăng (58, 69, 81, 111), còn kết luận và 19 phút không đổi. Ảnh: [`docs/milestones/img/MS10-path-query.jpg`](milestones/img/MS10-path-query.jpg).
 
-### Thí nghiệm Exp 1 và Exp 1+
+### Thí nghiệm Exp 1
 
 #### Exp 1 — so sánh 5 thuật toán ([`experiments/exp1_search.py:82`](../experiments/exp1_search.py#L82))
 
@@ -784,19 +784,6 @@ Bỏ tick từng cắt tỉa: số ô mở rộng tăng (58, 69, 81, 111), còn 
 | BFS đắt hơn bao nhiêu? | BFS 45,4 bước / 72,1 phút; UCS 48,4 bước / 53,2 phút | BFS ít bước hơn nhưng tốn thời gian gấp 1,38 lần |
 | Greedy thì sao? | mở 68,9 ô nhưng đắt gấp 1,52 lần | nhanh mà không tối ưu |
 | DFS thì sao? | đắt gấp 17,3 lần | chỉ bảo đảm tìm thấy |
-
-#### Exp 1+ — tìm đường có pin ([`experiments/exp1p_energy_search.py:119`](../experiments/exp1p_energy_search.py#L119))
-
-**Làm gì:** 5 thuật toán × 4 kiểu cắt tỉa (không, energy map, trội, cả hai) × kho 10, 20, 50 × 1, 2, 4 trạm × 4 mức pin. Mức pin là 0,5; 0,75; 1; 1,5 lần E\*, với E\* là pin của đường UCS thường từ điểm đầu tới đích. Tổng 21.600 lượt chạy.
-
-**Đọc kết quả:**
-
-- UCS và A\* lệch 0 lần.
-- A\* mở trung bình 1870,9 ô khi không cắt tỉa, còn 407,8 khi bật cả hai: giảm 4,59 lần.
-- Bật cả hai cắt tỉa, số trạng thái chỉ gấp 1,78 lần bài không pin. Lý thuyết cho phép gấp tới (B_max − μ + 1) lần.
-- Mức pin 0,75 × E\*: 38,9% ca tới được nhờ sạc, 61,1% thiếu pin.
-
-**Câu chốt:** "Thêm pin làm không gian trạng thái lớn lên nhiều lần về lý thuyết. Hai cách cắt tỉa giữ nó gần bằng bài không pin mà không đổi kết quả."
 
 ### Câu hỏi có thể bị hỏi
 
@@ -1409,7 +1396,7 @@ Số trong ví dụ §8.6 của đặc tả chỉ để minh họa; số cần n
 
 #### Cờ refill
 
-Refill nghĩa là đầu mỗi slot pin đầy lại, nên pin không mang từ slot này sang slot sau. C5 mất tính chuỗi, chỉ còn là điều kiện riêng từng slot (U3 với b̄ = B_max). Bài toán dễ hẳn: Exp 4+ cho thấy tỉ lệ khả thi từ 33,3% lên 100%.
+Refill nghĩa là đầu mỗi slot pin đầy lại, nên pin không mang từ slot này sang slot sau. C5 mất tính chuỗi, chỉ còn là điều kiện riêng từng slot (U3 với b̄ = B_max). Bài toán dễ hẳn: demo bước 5 (tắt K, bật refill) khả thi ngay mà không cần sạc.
 
 #### Bộ duyệt vét cạn ([`tests/brute_force.py`](../tests/brute_force.py))
 
@@ -1548,9 +1535,9 @@ A có cửa sổ [1, 1]. D có cửa sổ [1, 2] nhưng đi-về 16 > Slot 2 (12
 - **Bảng chế độ hoạt động:** chế độ nào vừa slot nào (bảng ở Kiến thức 1).
 - **Biểu đồ Gantt (có đoạn sạc)** và **Biểu đồ pin theo robot:** đoạn sạc vẽ riêng; pin không bao giờ dưới μ.
 
-### Thí nghiệm Exp 3+: ngưỡng pin
+### Thí nghiệm Exp 3+ phần A: ngưỡng pin
 
-**File:** [`experiments/exp3p_threshold.py:136`](../experiments/exp3p_threshold.py#L136).
+**File:** [`experiments/exp3p_battery.py:372`](../experiments/exp3p_battery.py#L372). Exp 3+ có 5 phần chung một CSV; TV3 trình bày phần A (ở đây) và phần C (1 trạm cho 2 robot, xem [`ON-TAP-TV3-EXP3P-EXP5P.md`](ON-TAP-TV3-EXP3P-EXP5P.md)).
 
 **Làm gì:** đặt B_max = b0 = round(α × đi-về trung bình), cho α chạy từ 0,5 tới 4,0, bước 0,25. Kho 10×10, 4 task, 2 robot, 3 slot, 1 trạm. Chỉ giữ instance mà bản Base giải được: lấy đủ 30, bỏ 6 lượt rút ra instance Base vô nghiệm. Nhờ vậy mọi vô nghiệm đều do pin hoặc trạm.
 
@@ -1577,7 +1564,7 @@ Sau Slot 1 robot còn 10. B làm thẳng cần 12; ghé K thì chuyến dài 16 
 
 **Vì sao pin đầy lại mỗi slot thì bài toán dễ?**
 
-Pin không mang qua slot, nên C5 không còn là chuỗi: mỗi slot xét riêng. Exp 4+ cho thấy tỉ lệ khả thi từ 33,3% lên 100%.
+Pin không mang qua slot, nên C5 không còn là chuỗi: mỗi slot xét riêng. Demo bước 5: tắt K mà bật refill thì khả thi ngay, không cần sạc.
 
 **Vì sao b0 của R2 = 22 thì cần hai trạm?**
 
@@ -1642,7 +1629,7 @@ uv run pytest -m slow tests/test_brute_force_agreement.py
 
 ## TV4 — Tích hợp và thí nghiệm (M0 Kiểu dữ liệu, M6 Tích hợp, M7 Thí nghiệm)
 
-TV4 giải thích dữ liệu đi vào thế nào, planner ghép các module ra sao, chẩn đoán vô nghiệm 5 bước và khung thí nghiệm. Thí nghiệm của TV4 là Exp 4+, cộng phần Results của báo cáo. TV4 cũng phải trả lời được các câu về cơ chế giao diện mà TV5 hay bị hỏi.
+TV4 giải thích dữ liệu đi vào thế nào, planner ghép các module ra sao, chẩn đoán vô nghiệm 5 bước và khung thí nghiệm. Thí nghiệm của TV4 là Exp 3+ phần B, D, E, cộng phần Results của báo cáo. TV4 cũng phải trả lời được các câu về cơ chế giao diện mà TV5 hay bị hỏi.
 
 ### Bạn phụ trách gì
 
@@ -1652,7 +1639,7 @@ TV4 giải thích dữ liệu đi vào thế nào, planner ghép các module ra 
 | File code | [`warehouse/models.py`](../warehouse/models.py), [`warehouse/instance_io.py`](../warehouse/instance_io.py), [`warehouse/planner.py`](../warehouse/planner.py), [`warehouse/demo.py`](../warehouse/demo.py), [`warehouse/generator.py`](../warehouse/generator.py), [`experiments/`](../experiments/), [`tests/schedule_validator.py`](../tests/schedule_validator.py) |
 | Đặc tả | §9 (chẩn đoán), §13 (luồng), §14 (hợp đồng dữ liệu), §16 (thí nghiệm) |
 | Trên trang demo | banner "Đang chạy"; "Chỉnh dữ liệu"; thông điệp chẩn đoán; "Chỉnh trạm và dữ liệu"; mục Thí nghiệm ở cả hai tab |
-| Thí nghiệm | Exp 4+ (bật/tắt từng ràng buộc), phần Results của báo cáo |
+| Thí nghiệm | Exp 3+ phần B (số robot, trạm, pin), D (vị trí trạm), E (cột BFS), phần Results của báo cáo |
 | Học chung với | cả nhóm, vì planner gọi module của TV1, TV2, TV3; TV5, vì giao diện gọi planner |
 
 Khi bị hỏi, bạn phải: kể đường đi của dữ liệu từ file JSON tới màn hình; giải thích 5 bước chẩn đoán bằng ví dụ demo; giải thích vì sao chạy lại thí nghiệm ra đúng số cũ.
@@ -1831,8 +1818,8 @@ uv run python -m experiments.make_report_tables
 | 7 | [`warehouse/planner.py:629`](../warehouse/planner.py#L629) `plan_energy` | đường ống có pin, C12, phát lại pin |
 | 8 | [`warehouse/demo.py:25`](../warehouse/demo.py#L25) `DemoStep`, [`warehouse/demo.py:63`](../warehouse/demo.py#L63) `BASE_STEPS`, [`warehouse/demo.py:161`](../warehouse/demo.py#L161) `ENERGY_STEPS` | kịch bản và kỳ vọng |
 | 9 | [`warehouse/generator.py:43`](../warehouse/generator.py#L43), [`warehouse/generator.py:157`](../warehouse/generator.py#L157), [`warehouse/generator.py:199`](../warehouse/generator.py#L199), [`warehouse/generator.py:537`](../warehouse/generator.py#L537) | sinh lưới, ca tìm đường, instance Base, instance có pin |
-| 10 | [`experiments/common.py`](../experiments/common.py); [`experiments/exp4p_ablation.py:68`](../experiments/exp4p_ablation.py#L68) (5 biến thể), [`experiments/exp4p_ablation.py:123`](../experiments/exp4p_ablation.py#L123) (dựng CSP theo biến thể) | khung thí nghiệm, Exp 4+ |
-| 11 | [`experiments/run_all.py`](../experiments/run_all.py), [`experiments/make_report_tables.py`](../experiments/make_report_tables.py) | chạy cả 6 thí nghiệm, sinh bảng cho báo cáo |
+| 10 | [`experiments/common.py`](../experiments/common.py); [`experiments/exp3p_battery.py:472`](../experiments/exp3p_battery.py#L472) (phần B), [`experiments/exp3p_battery.py:688`](../experiments/exp3p_battery.py#L688) (phần D), [`experiments/exp3p_battery.py:828`](../experiments/exp3p_battery.py#L828) (phần E) | khung thí nghiệm, Exp 3+ phần B, D, E |
+| 11 | [`experiments/run_all.py`](../experiments/run_all.py), [`experiments/make_report_tables.py`](../experiments/make_report_tables.py) | chạy cả 4 thí nghiệm, sinh bảng cho báo cáo |
 | 12 | [`tests/schedule_validator.py:24`](../tests/schedule_validator.py#L24) `validate_plan` | kiểm lịch độc lập |
 | 13 | [`ui/state.py:112`](../ui/state.py#L112) `cached_plan_base`, [`ui/state.py:135`](../ui/state.py#L135) `cached_plan_energy` | giao diện gọi planner qua cache theo `dumps` (chỗ nối với TV5) |
 
@@ -1909,7 +1896,7 @@ Tab 1 "Chỉnh dữ liệu": bảng sửa task, thêm task E hoặc xóa D, rồ
 
 #### Cảnh 5 — Mục Thí nghiệm ở hai tab
 
-Mở "Thí nghiệm (Exp 1, Exp 2)" và "Thí nghiệm (Exp 1+ … 4+)". Bảng và hình đọc từ [`results/`](../results/). Nút "Chạy bản nhanh" ghi vào [`results/quick/`](../results/quick/), không đè kết quả đầy đủ.
+Mở "Thí nghiệm (Exp 1, Exp 2)" và "Thí nghiệm (Exp 2+, Exp 3+)". Bảng và hình đọc từ [`results/`](../results/). Nút "Chạy bản nhanh" ghi vào [`results/quick/`](../results/quick/), không đè kết quả đầy đủ.
 
 #### Câu hay hỏi TV5 mà TV4 cũng phải trả lời: "Đổi B_max thì phía sau chạy gì?"
 
@@ -1919,39 +1906,38 @@ Mở "Thí nghiệm (Exp 1, Exp 2)" và "Thí nghiệm (Exp 1+ … 4+)". Bảng 
 4. `build_leg_table` → `build_energy_csp` → `solve` → vô nghiệm thì `diagnose_detail` → `Plan`.
 5. Vẽ bản đồ, Gantt, biểu đồ pin từ `Plan`.
 
-### Thí nghiệm Exp 4+ và phần Results
+### Thí nghiệm Exp 3+ phần B, D, E và phần Results
 
-#### Exp 4+ — bật/tắt từng ràng buộc ([`experiments/exp4p_ablation.py:143`](../experiments/exp4p_ablation.py#L143))
+Exp 3+ ([`experiments/exp3p_battery.py`](../experiments/exp3p_battery.py)) có 5 phần, chung một file CSV (cột `part`). Phần A (ngưỡng pin) và phần C (1 trạm cho 2 robot) là của TV3, xem tab TV3. TV4 trình bày phần B, D, E. Phần E chia đôi: cột BFS của TV4, cột DFS của TV5. Exp 1+ và Exp 4+ đã bỏ ngày 21/12/2026 (đặc tả Phụ lục D).
 
-**Làm gì:** lấy 30 instance mà Base giải được (bỏ 10 lượt rút ra instance Base vô nghiệm), hệ số pin 0,7, phương pháp `bt_mrv_fc`. Mỗi instance giải với 5 biến thể:
+#### Phần B — cần bao nhiêu robot, trạm và pin ([`experiments/exp3p_battery.py:472`](../experiments/exp3p_battery.py#L472))
 
-| Biến thể | Công tắc trong code | % khả thi | So với mặc định |
-| --- | --- | --- | --- |
-| mặc định | — | 33,3% |  |
-| bật refill | `with_refill` | 100% | +66,7 điểm |
-| bỏ C4 | `drop_station=True` | 40,0% | +6,7 điểm |
-| chỉ sạc riêng (bỏ `pre`, `post`) | `modes=("direct",)` | 3,3% | −30,0 điểm |
-| tắt kiểm tra trên phép gán chưa đầy đủ | `partial_check=False` | 33,3% | không đổi; backtrack trung bình thêm 639,1, thời gian gấp 1,65 lần |
+**Làm gì:** kho 6 task / 4 slot; thử 1, 2, 3 robot × 0, 1, 2 trạm. Với mỗi cấu hình, quét α từ thấp lên và ghi α nhỏ nhất giải được (`min α`). Nếu một mức α bị timeout thì `min α` chỉ là cận trên, ghi `≤`.
 
-**Đọc:**
+**Đọc:** 1 robot vô nghiệm Base 100%; 2 robot cần pin trung vị 3,25× (0 trạm) và ≤ 2,75× (2 trạm); 3 robot cần 2,25× (0 trạm). Thêm robot giảm pin cần thiết nhiều hơn thêm trạm.
 
-- Refill thay đổi nhiều nhất: ràng buộc khó nhất là pin mang qua các slot.
-- Tranh trạm có ảnh hưởng nhưng nhỏ.
-- Chế độ sạc trước/sau rất quan trọng: bỏ đi thì gần như mọi bài vô nghiệm.
-- Kiểm tra trên phép gán chưa đầy đủ không đổi kết luận, đúng như lý thuyết (nó chỉ cắt nhánh sớm), nhưng tiết kiệm rất nhiều backtrack.
+**Vì sao quét từ thấp lên mà không chia đôi:** khả thi tăng đơn điệu theo B_max khi b0 = B_max, nhưng một lần timeout làm hỏng tìm nhị phân. Quét lên và gặp timeout thì đánh dấu cận trên.
 
-**Vì sao chỉ dùng instance Base giải được:** để mọi vô nghiệm đều do pin hoặc trạm. Trước khi sửa, Exp 4+ dùng hệ số pin 1,0 nên không bao giờ thiếu pin, và refill cũng như C4 không đổi được gì.
+#### Phần D — đặt trạm ở đâu ([`experiments/exp3p_battery.py:688`](../experiments/exp3p_battery.py#L688))
 
-#### Tóm tắt 6 thí nghiệm cho Results
+**Làm gì:** 10 kho, α = 1,5; đặt 1 trạm lần lượt ở mọi ô thường còn đi được, giải lại, rồi nhóm các ô theo độ vòng trung bình (phút phải đi thêm để ghé trạm).
+
+**Đọc:** nhóm ô có độ vòng ≤ 4,5 phút khả thi 31,1%; nhóm xa nhất 0%. Trạm nên đặt gần đường đi của các task.
+
+#### Phần E — thuật toán tìm chặng ảnh hưởng thế nào ([`experiments/exp3p_battery.py:828`](../experiments/exp3p_battery.py#L828))
+
+**Làm gì:** cùng instance, dựng bảng chặng bằng từng thuật toán trong 5 thuật toán rồi giải CSP có pin.
+
+**Đọc:** UCS = A\* trên mọi (kho, α). DFS làm chặng dài thêm trung bình 237,6 phút và kéo tỷ lệ khả thi từ 71,2% (A\*) xuống 0%. Vì e = τ, chặng dài vừa tốn thời gian vừa tốn pin.
+
+#### Tóm tắt 4 thí nghiệm cho Results
 
 | Thí nghiệm | Kết luận một câu |
 | --- | --- |
 | Exp 1 | UCS và A\* lệch 0 lần; A\* mở ít hơn UCS 3,7 lần (50×50 có ô chậm); BFS tốn thời gian gấp 1,38 lần |
 | Exp 2 | 3 phương pháp mâu thuẫn 0 lần; 12 task mức `high`: trung vị lời gọi `bt` 1671,5 so với `bt_mrv_fc` 4,5 |
-| Exp 1+ | cắt tỉa giảm số ô A\* mở 4,59 lần; số trạng thái chỉ gấp 1,78 lần bài không pin |
 | Exp 2+ | mâu thuẫn 0; trung bình lời gọi `bt` 10.223,4 so với `bt_mrv_fc` 105,7 |
-| Exp 3+ | khó nhất ở α = 1,75, sát ngưỡng; từ α = 2,5 khả thi 100% |
-| Exp 4+ | refill +66,7 điểm khả thi; bỏ C4 +6,7; bỏ sạc trước/sau −30,0 |
+| Exp 3+ | A: khó nhất ở α = 1,75, sát ngưỡng; từ α = 2,5 khả thi 100%. B: 2 robot cần pin 3,25× (0 trạm), 3 robot 2,25×. C: 1 trạm cho 2 robot từ 85% (N = 2) xuống 0% (N = 6). D: trạm gần đường đi khả thi 31,1%, xa nhất 0%. E: DFS kéo khả thi từ 71,2% (A\*) xuống 0% |
 
 Chi tiết: [`results/README.md`](../results/README.md); bảng cho báo cáo nằm trong [`docs/report/tables/`](report/tables/).
 
@@ -1963,15 +1949,15 @@ Dùng chẩn đoán 5 bước. Bước 1 lọc miền mà chưa xét pin: task r
 
 **Ràng buộc nào làm bài toán khó nhất? Số liệu nào chứng minh?**
 
-Pin mang qua slot, tức C5 theo chuỗi. Exp 4+: bật refill thì tỉ lệ khả thi từ 33,3% lên 100%; bỏ C4 chỉ thêm 6,7 điểm.
+Pin mang qua slot, tức C5 theo chuỗi. Demo bước 4 và 5: cùng B_max = 26, tắt K thì vô nghiệm, bật thêm refill thì khả thi ngay. Exp 3+ phần A: mọi instance đều Base giải được, vậy mà dưới ngưỡng α vẫn vô nghiệm, chỉ vì pin.
 
 **Chạy lại thí nghiệm có ra đúng số không?**
 
 Có. Seed được tính từ cấu hình và ghi vào cột `seed`. Không dùng `random` toàn cục. [`tests/test_experiments.py`](../tests/test_experiments.py) kiểm tính tất định. Lần chạy lại ở MS12 trùng MS11 ở mọi cột trừ cột thời gian.
 
-**Vì sao Exp 3+ và 4+ chỉ dùng instance Base giải được?**
+**Vì sao Exp 3+ chỉ dùng instance Base giải được?**
 
-Để mọi vô nghiệm đều do pin hoặc trạm, không lẫn lỗi thời gian. Trước đây Exp 4+ với hệ số pin 1,0 không bao giờ thiếu pin, nên refill và C4 không đổi được gì.
+Để mọi vô nghiệm đều do pin hoặc trạm, không lẫn lỗi thời gian.
 
 **Kết quả thí nghiệm trên trang lấy từ đâu?**
 
@@ -1993,7 +1979,7 @@ Báo "chưa kết luận được nguyên nhân" (mã `inconclusive`), không đ
 
 Tự làm ra giấy trước, rồi mới đọc đáp án.
 
-**Bài 1.** Chạy `uv run python -m experiments.exp4p_ablation --quick` hai lần, rồi so hai file kết quả, bỏ cột `time_ms`. Kỳ vọng gì?
+**Bài 1.** Chạy `uv run python -m experiments.exp3p_battery --quick` hai lần, rồi so hai file kết quả, bỏ cột `time_ms`. Kỳ vọng gì?
 
 Đáp án: mọi cột khác giống hệt, vì mọi ngẫu nhiên đi qua `random.Random(seed)`.
 

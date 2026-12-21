@@ -165,7 +165,7 @@
     "title": "Chế độ nạp đầy mỗi slot (refill)",
     "short": "Cờ tùy chọn đặt lại pin của mọi robot về B_max ở đầu mỗi slot, ngắt sự phụ thuộc pin giữa các slot.",
     "long": "Bật refill giúp kiểm chứng xem bài toán khó do từng chuyến đơn lẻ hay do pin phải mang xuyên suốt nhiều slot. Trong biểu đồ pin, bật refill sẽ tạo bước nhảy thẳng đứng lên B_max ở ranh giới các slot.",
-    "example": "Bước Pin 4 (B_max = 26, tắt trạm K) vô nghiệm, nhưng chỉ cần bật refill ở bước Pin 5 thì lập tức khả thi (Exp 4+: từ 33,3% lên 100%)."
+    "example": "Bước Pin 4 (B_max = 26, tắt trạm K) vô nghiệm, nhưng chỉ cần bật refill ở bước Pin 5 thì lập tức khả thi."
   },
   "station": {
     "title": "Trạm sạc (station)",
@@ -261,13 +261,13 @@
     "title": "Cắt tỉa theo energy map",
     "short": "Loại ngay trạng thái (c, b) nếu pin dư b − μ nhỏ hơn cả năng lượng tới đích e_g(c) lẫn tới trạm gần nhất e_K(c).",
     "long": "Vì pin chỉ có thể tăng khi robot đứng tại một trạm đang bật, một trạng thái không đủ pin tới đích và cũng không đủ pin về bất kỳ trạm nào chắc chắn là ngõ cụt. Phép cắt tỉa này an toàn tuyệt đối và không bao giờ làm mất lời giải tối ưu.",
-    "example": "Kết hợp cùng cắt tỉa trội trong Exp 1+, A* giảm số node mở rộng trung bình từ 1.870,9 xuống 407,8 (giảm 4,59×)."
+    "example": "Kết hợp cùng cắt tỉa trội, A* có pin chỉ mở rộng các trạng thái (ô, pin) còn đủ pin để về đích, nên số node mở rộng giảm mạnh so với tìm mù."
   },
   "prune_dominance": {
     "title": "Cắt tỉa trội (dominance pruning)",
     "short": "Bỏ qua trạng thái (c, b, g) nếu cùng ô c đã có trạng thái trội hơn (pin ≥ b và chi phí ≤ g).",
     "long": "Ở cùng một ô, trạng thái có nhiều pin hơn và tốn ít thời gian hơn (với UCS/A*) luôn làm được mọi việc trạng thái kia làm được mà không đắt hơn. Với BFS, DFS, Greedy không tối ưu chi phí, quy tắc chỉ so pin (b' ≥ b).",
-    "example": "Nhờ cắt tỉa trội và energy map, tỷ số trạng thái mở rộng của A* có pin trong Exp 1+ chỉ gấp trung bình 1,78× tìm đường thường (M1)."
+    "example": "Nhờ cắt tỉa trội và energy map, A* có pin chỉ mở rộng thêm một phần nhỏ trạng thái so với tìm đường thường (M1)."
   },
   "check_1": {
     "title": "Kiểm tra 1 — Mọi task được giao đúng một lần",

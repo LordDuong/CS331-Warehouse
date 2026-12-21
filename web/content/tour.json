@@ -50,7 +50,7 @@
     {
       "step_id": "energy-5",
       "title": "Bước 5 — Giữ trạm K tắt nhưng bật refill",
-      "point_at": "Chỉ vào ô tích 'Refill' và các bước nhảy thẳng đứng lên 26 trên biểu đồ pin ở đầu Slot 2 và Slot 3. Dù không có trạm sạc nào bật, lịch lập tức trở lại Khả thi — minh họa trực quan kết quả Exp 4+ rằng pin mang qua slot mới là ràng buộc làm bài toán khó nhất."
+      "point_at": "Chỉ vào ô tích 'Refill' và các bước nhảy thẳng đứng lên 26 trên biểu đồ pin ở đầu Slot 2 và Slot 3. Dù không có trạm sạc nào bật, lịch lập tức trở lại Khả thi — minh họa trực quan rằng pin mang qua slot mới là ràng buộc làm bài toán khó nhất."
     },
     {
       "step_id": "energy-6a",

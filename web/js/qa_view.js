@@ -9,7 +9,7 @@ const MEMBERS = ["ALL", "TV1", "TV2", "TV3", "TV4", "TV5"];
 const MEMBER_ROLES = {
   TV1: "TV1 — Tìm đường & M2",
   TV2: "TV2 — Bộ giải CSP & Exp 2/2+",
-  TV3: "TV3 — Mô hình pin, CSP pin & Exp 3+/4+",
+  TV3: "TV3 — Mô hình pin, CSP pin & Exp 3+",
   TV4: "TV4 — Dữ liệu, Planner, Bộ sinh & Tái lập",
   TV5: "TV5 — Giao diện, Kiểm tra lịch & Đóng gói",
 };

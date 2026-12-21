@@ -358,7 +358,7 @@ def test_experiments_view_references_existing_result_files() -> None:
     """Mọi đường dẫn ``bundle/results/...`` trong ``experiments_view.js`` đều tồn tại ở results/."""
     text = (WEB_DIR / "js" / "experiments_view.js").read_text(encoding="utf-8")
     refs = re.findall(r"""bundle/results/([A-Za-z0-9_.-]+)""", text)
-    assert len(refs) == 28  # 7 summary CSV + 21 PNG
+    assert len(refs) == 20  # 4 summary CSV + 16 PNG
     for name in refs:
         assert (REPO_ROOT / "results" / name).is_file(), (
             f"experiments_view.js tham chiếu tệp không tồn tại trong results/: {name}"

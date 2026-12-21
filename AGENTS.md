@@ -118,7 +118,7 @@ warehouse/battery.py        activities, F_a, feasibility, bounds                
 warehouse/search_energy.py  search on (cell, battery)                                  M2
 warehouse/scheduling_energy.py  battery CSP, BATTERY_OK                                M5
 ui/                         Streamlit components; ui/draw.py is pure matplotlib        M8
-experiments/                Exp 1, 2, 1+, 2+, 3+, 4+ → results/                        M7
+experiments/                Exp 1, 2, 2+, 3+ → results/                               M7
 web/                        HTML/JS demo page; bridge.py = JSON API run by Pyodide; build.py  M8 (MS15)
 tests/                      pytest; brute_force.py and schedule_validator.py are independent oracles
 data/                       instance JSON files

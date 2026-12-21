@@ -1,7 +1,7 @@
 """Chuyển các file CSV tóm tắt thí nghiệm thành bảng Markdown cho báo cáo (MS12 §4.3, MS17).
 
-Đọc 7 file ``results/exp*_summary.csv`` (cùng ``raw.csv`` nếu có để trích số liệu kiểm tra
-chéo và các mốc kiểm chứng demo của Exp 3+) rồi xuất 7 tệp Markdown tương ứng vào
+Đọc 4 file ``results/exp*_summary.csv`` (cùng ``raw.csv`` nếu có để trích số liệu kiểm tra
+chéo và các mốc kiểm chứng demo của Exp 3+) rồi xuất 4 tệp Markdown tương ứng vào
 ``docs/report/tables/``. Chỉ tạo bảng số liệu và ghi chú nguồn/cấu hình, không viết văn bản
 phân tích (phần phân tích do nhóm thực hiện theo đặc tả §16.3 và §19).
 
@@ -20,12 +20,9 @@ import pandas as pd
 
 from experiments import (
     exp1_search,
-    exp1p_energy_search,
     exp2_csp,
     exp2p_energy_csp,
-    exp3p_threshold,
-    exp4p_ablation,
-    exp5p_fleet,
+    exp3p_battery,
 )
 from experiments.common import REPO_ROOT
 
@@ -290,168 +287,6 @@ def format_exp2_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = No
     return "\n".join(lines).rstrip() + "\n"
 
 
-def format_exp1p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
-    """Tạo nội dung Markdown cho bảng kết quả Exp 1+ — Tìm đường trên `(ô, pin)` (§16.2)."""
-    lines: list[str] = [
-        "# Bảng kết quả Exp 1+ — Tìm đường trên trạng thái `(ô, pin)`",
-        "",
-        "- **Nguồn dữ liệu:** `results/exp1p_energy_search_summary.csv` (lệnh tái lập: "
-        "`uv run python -m experiments.exp1p_energy_search --seed 0`).",
-        "- **Biểu đồ kèm theo:** "
-        "[`exp1p_energy_search_expanded.png`]"
-        "(../../../results/exp1p_energy_search_expanded.png), "
-        "[`exp1p_energy_search_state_ratio.png`]"
-        "(../../../results/exp1p_energy_search_state_ratio.png), "
-        "[`exp1p_energy_search_outcomes.png`]"
-        "(../../../results/exp1p_energy_search_outcomes.png).",
-    ]
-    if raw_df is not None and not raw_df.empty:
-        mismatches = exp1p_energy_search.ucs_astar_mismatches(raw_df)
-        lines.append(
-            f"- **Kiểm tra chéo ({len(raw_df):,} lượt chạy):** "
-            f"sai lệch chi phí tối ưu UCS vs A* trên `(ô, pin)` = `{mismatches}`."
-        )
-    lines.append("")
-
-    algo_rank = {a: idx for idx, a in enumerate(exp1p_energy_search.ALGO_ORDER)}
-    prun_rank = {p: idx for idx, p in enumerate(exp1p_energy_search.PRUNING_ORDER)}
-
-    # Bảng 1: Tổng hợp theo kích thước × thuật toán × cắt tỉa (trung bình có trọng số n_runs).
-    agg_headers = (
-        "Thuật toán",
-        "Cắt tỉa",
-        "Số lượt",
-        "Node mở rộng TB",
-        "Trạng thái sinh TB",
-        "Tỷ lệ / M1",
-        "Phút sạc TB",
-        "Thời gian TB (ms)",
-        "Không sạc / Nhờ sạc / Thiếu pin",
-    )
-    agg_align = (
-        "left",
-        "left",
-        "right",
-        "right",
-        "right",
-        "right",
-        "right",
-        "right",
-        "right",
-    )
-
-    sizes = sorted(int(s) for s in summary_df["size"].unique())
-    lines.append(
-        "## Bảng 1+a — Tổng hợp theo kích thước lưới, thuật toán và chế độ cắt tỉa "
-        "(trung bình qua 4 mức pin và 1/2/4 trạm)"
-    )
-    lines.append("")
-
-    for sz in sizes:
-        sub = summary_df[summary_df["size"] == sz]
-        rows: list[list[str]] = []
-        grouped = sub.groupby(["algo_or_method", "pruning"], as_index=False)
-        records: list[tuple[int, int, list[str]]] = []
-        for (algo, prun), grp in grouped:
-            weights = grp["n_runs"].astype(float)
-            total_n = float(weights.sum())
-
-            def wmean(
-                col: str,
-                _grp: pd.DataFrame = grp,
-                _w: pd.Series = weights,
-                _total: float = total_n,
-            ) -> float:
-                return float((_grp[col].astype(float) * _w).sum() / _total)
-
-            outcomes_str = (
-                f"{wmean('share_no_charge') * 100:.1f}% / "
-                f"{wmean('share_with_charge') * 100:.1f}% / "
-                f"{wmean('share_insufficient_battery') * 100:.1f}%"
-            )
-            records.append(
-                (
-                    algo_rank.get(str(algo), 99),
-                    prun_rank.get(str(prun), 99),
-                    [
-                        _ALGO_LABELS.get(str(algo), str(algo)),
-                        _PRUNING_LABELS.get(str(prun), str(prun)),
-                        _fmt_int(total_n),
-                        _fmt_float(wmean("mean_expanded"), 2),
-                        _fmt_float(wmean("mean_states_generated"), 2),
-                        f"{wmean('mean_state_ratio'):.2f}×",
-                        _fmt_float(wmean("mean_charge_minutes"), 2),
-                        _fmt_float(wmean("mean_time_ms"), 3),
-                        outcomes_str,
-                    ],
-                )
-            )
-        records.sort(key=lambda item: (item[0], item[1]))
-        rows = [item[2] for item in records]
-        lines.append(f"### Lưới {sz}×{sz}")
-        lines.append("")
-        lines.append(_md_table(agg_headers, rows, agg_align))
-        lines.append("")
-
-    # Bảng 2: Chi tiết theo mức pin cho A* và UCS với cả hai cắt tỉa (both).
-    lvl_headers = (
-        "Kích thước",
-        "Mức pin",
-        "Thuật toán",
-        "Node mở rộng TB",
-        "Tỷ lệ / M1",
-        "Phút sạc TB",
-        "Thời gian TB (ms)",
-        "Không sạc",
-        "Nhờ sạc",
-        "Thiếu pin",
-    )
-    lvl_align = (
-        "left",
-        "right",
-        "left",
-        "right",
-        "right",
-        "right",
-        "right",
-        "right",
-        "right",
-        "right",
-    )
-
-    opt_sub = summary_df[
-        (summary_df["pruning"] == "both") & (summary_df["algo_or_method"].isin(["ucs", "astar"]))
-    ].copy()
-    opt_sub["_rank"] = opt_sub["algo_or_method"].map(lambda a: algo_rank.get(str(a), 99))
-    opt_sub = opt_sub.sort_values(["size", "level", "_rank"])
-
-    lvl_rows: list[list[str]] = []
-    for _, r in opt_sub.iterrows():
-        sz = int(r["size"])
-        lv = float(r["level"])
-        lvl_rows.append(
-            [
-                f"{sz}×{sz}",
-                f"{lv:g}×E*",
-                _ALGO_LABELS.get(str(r["algo_or_method"]), str(r["algo_or_method"])),
-                _fmt_float(r["mean_expanded"], 2),
-                f"{float(r['mean_state_ratio']):.2f}×",
-                _fmt_float(r["mean_charge_minutes"], 2),
-                _fmt_float(r["mean_time_ms"], 3),
-                _fmt_pct(r["share_no_charge"]),
-                _fmt_pct(r["share_with_charge"]),
-                _fmt_pct(r["share_insufficient_battery"]),
-            ]
-        )
-
-    lines.append("## Bảng 1+b — Chi tiết theo mức pin cho UCS và A* (bật cả hai cắt tỉa `both`)")
-    lines.append("")
-    lines.append(_md_table(lvl_headers, lvl_rows, lvl_align))
-    lines.append("")
-
-    return "\n".join(lines).rstrip() + "\n"
-
-
 def format_exp2p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
     """Tạo nội dung Markdown cho bảng kết quả Exp 2+ — CSP Base + pin (§16.2)."""
     lines: list[str] = [
@@ -596,31 +431,39 @@ def format_exp2p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
 
 
 def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
-    """Tạo nội dung Markdown cho bảng kết quả Exp 3+ — Ngưỡng dung lượng pin `B_max` (§16.2)."""
+    """Tạo nội dung Markdown cho bảng kết quả Exp 3+ — Pin, đội robot và trạm sạc (§16.2).
+
+    Bảng 3+a/3+b lấy từ Phần A (ngưỡng ``B_max`` và mốc demo), bảng 3+c từ Phần B (quy mô
+    đội robot). Các phần C–E được trình bày bằng biểu đồ.
+    """
+    charts = ", ".join(
+        f"[`{exp3p_battery.NAME}_{c}.png`](../../../results/{exp3p_battery.NAME}_{c}.png)"
+        for c in exp3p_battery.CHART_NAMES
+    )
     lines: list[str] = [
-        "# Bảng kết quả Exp 3+ — Quét ngưỡng dung lượng pin `B_max`",
+        "# Bảng kết quả Exp 3+ — Ngưỡng pin, đội robot, trạm sạc và thuật toán chặng",
         "",
-        "- **Nguồn dữ liệu:** `results/exp3p_threshold_summary.csv` (lệnh tái lập: "
-        "`uv run python -m experiments.exp3p_threshold --seed 0`).",
-        "- **Biểu đồ kèm theo:** "
-        "[`exp3p_threshold_feasible.png`](../../../results/exp3p_threshold_feasible.png), "
-        "[`exp3p_threshold_calls.png`](../../../results/exp3p_threshold_calls.png).",
+        "- **Nguồn dữ liệu:** `results/exp3p_battery_summary.csv` (lệnh tái lập: "
+        "`uv run python -m experiments.exp3p_battery --seed 0`).",
+        f"- **Biểu đồ kèm theo:** {charts}.",
     ]
     if raw_df is not None and not raw_df.empty:
-        recomputed = exp3p_threshold.summarize(raw_df)
+        recomputed = exp3p_battery.summarize(raw_df)
         disag = recomputed.attrs["status_disagreements"]
         hardest = recomputed.attrs.get("hardest_alpha")
-        skipped = recomputed.attrs.get("skipped_base_infeasible", 0)
-        n_kept = int(raw_df[raw_df["case"] == "random"]["seed"].nunique())
+        skipped = recomputed.attrs.get("skipped_base_infeasible", {})
+        raw_a = raw_df[raw_df["part"] == "A"]
+        n_kept = int(raw_a[raw_a["case"] == "random"]["seed"].nunique())
         lines.append(
-            f"- **Kiểm tra chéo ({len(raw_df):,} lượt giải):** giữ `{n_kept}` instance "
-            f"Base-feasible (bỏ qua `{skipped}` lượt rút Base-infeasible); "
-            f"mâu thuẫn kết luận = `{disag}`; đỉnh khó nhất (`bt_mrv_fc`) tại `α = {hardest}`."
+            f"- **Kiểm tra chéo ({len(raw_df):,} dòng thô):** Phần A giữ `{n_kept}` instance "
+            f"Base-feasible; số lượt rút Base-infeasible bị bỏ qua theo phần = `{skipped}`; "
+            f"mâu thuẫn kết luận (Phần A) = `{disag}`; đỉnh khó nhất (`bt_mrv_fc`) tại "
+            f"`α = {hardest}`."
         )
     lines.append("")
 
-    method_rank = {m: idx for idx, m in enumerate(exp3p_threshold.METHOD_ORDER)}
-    ordered_df = summary_df.copy()
+    method_rank = {m: idx for idx, m in enumerate(exp3p_battery.METHOD_ORDER)}
+    ordered_df = summary_df[summary_df["part"] == "A"].copy()
     ordered_df["_mrank"] = ordered_df["algo_or_method"].map(lambda m: method_rank.get(str(m), 99))
     ordered_df = ordered_df.sort_values(["alpha", "_mrank"])
 
@@ -657,7 +500,8 @@ def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
     lines.append("")
 
     if raw_df is not None and not raw_df.empty:
-        demo_df = raw_df[raw_df["case"] != "random"].copy()
+        raw_a = raw_df[raw_df["part"] == "A"]
+        demo_df = raw_a[raw_a["case"] != "random"].copy()
         if not demo_df.empty:
             cp_headers = (
                 "Mốc demo",
@@ -703,121 +547,11 @@ def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
             lines.append(_md_table(cp_headers, cp_rows, cp_align))
             lines.append("")
 
-    return "\n".join(lines).rstrip() + "\n"
-
-
-def format_exp4p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
-    """Tạo nội dung Markdown cho bảng kết quả Exp 4+ — Bật/tắt ràng buộc (ablation) (§16.2)."""
-    lines: list[str] = [
-        "# Bảng kết quả Exp 4+ — Bật/tắt ràng buộc (ablation)",
-        "",
-        "- **Nguồn dữ liệu:** `results/exp4p_ablation_summary.csv` (lệnh tái lập: "
-        "`uv run python -m experiments.exp4p_ablation --seed 0`).",
-        "- **Biểu đồ kèm theo:** "
-        "[`exp4p_ablation_solved.png`](../../../results/exp4p_ablation_solved.png), "
-        "[`exp4p_ablation_cost.png`](../../../results/exp4p_ablation_cost.png).",
-    ]
-    if raw_df is not None and not raw_df.empty:
-        recomputed = exp4p_ablation.summarize(raw_df)
-        skipped = recomputed.attrs.get("skipped_base_infeasible", 0)
-        n_kept = int(raw_df["seed"].nunique())
-        hardest = recomputed.attrs.get("hardest_constraint", {})
-        meta = (
-            f"- **Kiểm tra chéo ({len(raw_df):,} lượt giải):** `b_max_factor = 0.7`, "
-            f"giữ `{n_kept}` instance Base-feasible (bỏ qua `{skipped}` lượt rút Base-infeasible)"
-        )
-        if hardest:
-            meta += (
-                f"; ràng buộc làm tăng khả thi lớn nhất khi nới lỏng (`bt_mrv_fc`): "
-                f"`{hardest['toggle']}={hardest['toggle_value']}` "
-                f"(`{hardest['delta_pct_solved']:+.1f}` điểm %, "
-                f"tỷ số thời gian `{hardest['time_ratio_vs_default']:.3f}×`)."
-            )
-        else:
-            meta += "."
-        lines.append(meta)
-    lines.append("")
-
-    method_rank = {m: idx for idx, m in enumerate(exp4p_ablation.METHOD_ORDER)}
-    variant_rank = {(toggle, val): idx for idx, (toggle, val) in enumerate(exp4p_ablation.VARIANTS)}
-
-    ordered_df = summary_df.copy()
-    ordered_df["_mrank"] = ordered_df["algo_or_method"].map(lambda m: method_rank.get(str(m), 99))
-    ordered_df["_vrank"] = [
-        variant_rank.get((str(t), str(v)), 99)
-        for t, v in zip(ordered_df["toggle"], ordered_df["toggle_value"], strict=True)
-    ]
-    ordered_df = ordered_df.sort_values(["_mrank", "_vrank"])
-
-    headers = (
-        "Phương pháp",
-        "Biến thể",
-        "Khả thi",
-        "Δ Khả thi (điểm %)",
-        "Lời gọi (med / mean / max)",
-        "Backtrack (med / mean / Δ TB)",
-        "Thời gian trung vị (ms)",
-        "Tỷ số thời gian / default",
-    )
-    align = ("left", "left", "right", "right", "right", "right", "right", "right")
-
-    rows: list[list[str]] = []
-    for _, r in ordered_df.iterrows():
-        key = (str(r["toggle"]), str(r["toggle_value"]))
-        delta_pct = float(r["delta_pct_solved"])
-        delta_bt = float(r["delta_mean_backtracks"])
-        bt_triple = (
-            f"{_fmt_float(r['median_backtracks'], 1)} / "
-            f"{_fmt_float(r['mean_backtracks'], 2)} / "
-            f"{delta_bt:+.2f}"
-        )
-        rows.append(
-            [
-                _METHOD_LABELS.get(str(r["algo_or_method"]), str(r["algo_or_method"])),
-                _TOGGLE_LABELS.get(key, f"`{key[0]}={key[1]}`"),
-                f"{float(r['pct_solved']):.1f}%",
-                f"{delta_pct:+.1f}",
-                _fmt_calls_triple(r["median_calls"], r["mean_calls"], r["max_calls"]),
-                bt_triple,
-                _fmt_float(r["median_time_ms"], 4),
-                f"{float(r['time_ratio_vs_default']):.3f}×",
-            ]
-        )
-
-    lines.append("## Bảng 4+ — Ảnh hưởng của từng ràng buộc và cơ chế giải trên 3 phương pháp CSP")
-    lines.append("")
-    lines.append(_md_table(headers, rows, align))
-    lines.append("")
-
-    return "\n".join(lines).rstrip() + "\n"
-
-
-def format_exp5p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
-    """Tạo nội dung Markdown cho bảng kết quả Exp 5+ — Quy mô đội robot (Phần A) (MS17 §4.7)."""
-    lines: list[str] = [
-        "# Bảng kết quả Exp 5+ — Quy mô đội robot, trạm sạc và dung lượng pin",
-        "",
-        "- **Nguồn dữ liệu:** `results/exp5p_fleet_summary.csv` (lệnh tái lập: "
-        "`uv run python -m experiments.exp5p_fleet --seed 0`).",
-        "- **Biểu đồ kèm theo:** "
-        "[`exp5p_fleet_fleet.png`](../../../results/exp5p_fleet_fleet.png), "
-        "[`exp5p_fleet_sharing.png`](../../../results/exp5p_fleet_sharing.png), "
-        "[`exp5p_fleet_placement.png`](../../../results/exp5p_fleet_placement.png), "
-        "[`exp5p_fleet_algorithms.png`](../../../results/exp5p_fleet_algorithms.png).",
-    ]
-    if raw_df is not None and not raw_df.empty:
-        recomputed = exp5p_fleet.summarize(raw_df)
-        skipped = recomputed.attrs.get("skipped_base_infeasible", {})
-        lines.append(
-            f"- **Kiểm tra chéo ({len(raw_df):,} dòng thô):** bỏ qua Base-infeasible = `{skipped}`."
-        )
-    lines.append("")
-
-    part_a = summary_df[summary_df["part"] == "A"].copy()
-    if not part_a.empty:
-        part_a["robots"] = pd.to_numeric(part_a["robots"]).astype(int)
-        part_a["stations"] = pd.to_numeric(part_a["stations"]).astype(int)
-        part_a = part_a.sort_values(["robots", "stations"])
+    part_b = summary_df[summary_df["part"] == "B"].copy()
+    if not part_b.empty:
+        part_b["robots"] = pd.to_numeric(part_b["robots"]).astype(int)
+        part_b["stations"] = pd.to_numeric(part_b["stations"]).astype(int)
+        part_b = part_b.sort_values(["robots", "stations"])
 
         headers = (
             "Số robot (k)",
@@ -844,7 +578,7 @@ def format_exp5p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
             "left",
         )
         rows: list[list[str]] = []
-        for _, r in part_a.iterrows():
+        for _, r in part_b.iterrows():
             diag = "" if pd.isna(r["top_diagnosis"]) else str(r["top_diagnosis"]).strip()
             rows.append(
                 [
@@ -860,7 +594,9 @@ def format_exp5p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
                     f"`{diag}`" if diag else "—",
                 ]
             )
-        lines.append("## Bảng 5+a — Dung lượng pin tối thiểu (min α) theo số robot và số trạm")
+        lines.append(
+            "## Bảng 3+c — Phần B: dung lượng pin tối thiểu (min α) theo số robot và số trạm"
+        )
         lines.append("")
         lines.append(_md_table(headers, rows, align))
         lines.append("")
@@ -871,11 +607,8 @@ def format_exp5p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
 _TABLE_SPECS = (
     (exp1_search.NAME, format_exp1_table),
     (exp2_csp.NAME, format_exp2_table),
-    (exp1p_energy_search.NAME, format_exp1p_table),
     (exp2p_energy_csp.NAME, format_exp2p_table),
-    (exp3p_threshold.NAME, format_exp3p_table),
-    (exp4p_ablation.NAME, format_exp4p_table),
-    (exp5p_fleet.NAME, format_exp5p_table),
+    (exp3p_battery.NAME, format_exp3p_table),
 )
 
 
@@ -883,7 +616,7 @@ def build_all_tables(
     results_path: Path = DEFAULT_RESULTS_DIR,
     out_dir: Path = DEFAULT_OUT_DIR,
 ) -> list[Path]:
-    """Đọc 7 file ``*_summary.csv`` trong ``results_path`` và ghi 7 bảng Markdown."""
+    """Đọc 4 file ``*_summary.csv`` trong ``results_path`` và ghi 4 bảng Markdown."""
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 
@@ -907,7 +640,7 @@ def build_all_tables(
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Phân tích đối số ``--results-dir`` và ``--out-dir`` cho trình tạo bảng báo cáo."""
     parser = argparse.ArgumentParser(
-        description="Chuyển các file summary CSV của 7 thí nghiệm thành bảng Markdown cho báo cáo."
+        description="Chuyển các file summary CSV của 4 thí nghiệm thành bảng Markdown cho báo cáo."
     )
     parser.add_argument(
         "--results-dir",
@@ -925,7 +658,7 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: Sequence[str] | None = None) -> list[Path]:
-    """Điểm vào dòng lệnh: tạo toàn bộ 7 bảng Markdown vào ``docs/report/tables/``."""
+    """Điểm vào dòng lệnh: tạo toàn bộ 4 bảng Markdown vào ``docs/report/tables/``."""
     args = _parse_args(argv)
     written = build_all_tables(args.results_dir, args.out_dir)
     for path in written:

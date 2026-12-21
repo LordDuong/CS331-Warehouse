@@ -476,7 +476,7 @@ def small_energy_instance(seed: int) -> Instance:
 
 
 def energy_search_case(seed: int, size: int, n_stations: int) -> tuple[Instance, Cell, Cell]:
-    """Sinh ca tìm đường có pin cho Exp 1+ (đặc tả §16.2, ARCHITECTURE §5.8, MS11 §4.1).
+    """Sinh ca tìm đường có pin dùng cho kiểm thử (đặc tả §16.2, ARCHITECTURE §5.8, MS11 §4.1).
 
     - Lưới có trọng số (``density=0.2``, ``slow_ratio=0.15``) cùng cặp ``(start, goal)`` được
       sinh trực tiếp qua ``search_case(seed, size, 0.2, True)``.

@@ -79,10 +79,10 @@
 
 ## 4. Thiết kế thí nghiệm (*Experiments*)
 
-- **Phụ trách:** **TV4** (chính), phối hợp **TV1** (Exp 1, Exp 1+), **TV2** (Exp 2, Exp 2+), **TV3** (Exp 3+) — đặc tả §19, §19.2.
+- **Phụ trách:** **TV4** (chính), phối hợp **TV1** (Exp 1), **TV2** (Exp 2, Exp 2+), **TV3** (Exp 3+ phần A, C) — đặc tả §19, §19.2.
 - **Nội dung cần viết:**
-  - Mục tiêu và bố trí chi tiết 6 thí nghiệm: **Exp 1**, **Exp 2**, **Exp 1+**, **Exp 2+**, **Exp 3+**, **Exp 4+** (tham số kích thước, mật độ, số task/robot/slot/trạm, mức pin `level` / `α`, 4 biến thể ablation) (`SPEC-base-pin.md` §16.2; `ARCHITECTURE.md` §8).
-  - Bộ sinh instance tất định theo seed (`warehouse/generator.py`): cách đặt điểm trên thành phần liên thông lớn nhất, hiệu chuẩn độ dài slot `max_rt + randint(0, 4)` để tránh rỗng miền tầm thường ở Exp 2, công thức `B_max` và bộ lọc chỉ giữ instance Base-feasible ở Exp 3+ & Exp 4+ (`ARCHITECTURE.md` §5.8, §8).
+  - Mục tiêu và bố trí chi tiết 4 thí nghiệm: **Exp 1**, **Exp 2**, **Exp 2+**, **Exp 3+** (tham số kích thước, mật độ, số task/robot/slot/trạm, mức pin `level` / `α`, 5 phần của Exp 3+) (`SPEC-base-pin.md` §16.2; `ARCHITECTURE.md` §8).
+  - Bộ sinh instance tất định theo seed (`warehouse/generator.py`): cách đặt điểm trên thành phần liên thông lớn nhất, hiệu chuẩn độ dài slot `max_rt + randint(0, 4)` để tránh rỗng miền tầm thường ở Exp 2, công thức `B_max` và bộ lọc chỉ giữ instance Base-feasible ở Exp 3+ (`ARCHITECTURE.md` §5.8, §8).
   - Số mẫu (mặc định 30 seed mỗi điểm dữ liệu), giới hạn thời gian CSP (10 s), quy ước đo `expanded`, `calls`, `backtracks`, `time_ms` bằng `time.perf_counter()` loại trừ khâu dựng CSP/đọc file/vẽ hình (`SPEC-base-pin.md` §14.4).
   - Môi trường chạy (Python 3.12, `uv`) và lệnh tái lập chính xác (`uv run python -m experiments.run_all --seed 0`).
 - **Bảng / hình nên đưa vào:**
@@ -97,10 +97,8 @@
 - **Nội dung cần viết (trình bày khách quan các xu hướng đo được từ bảng và biểu đồ; để phần giải thích sâu sang Mục 6):**
   - **5.1 Exp 1 (Search Base):** so sánh 5 thuật toán trên lưới 10×10, 20×20, 50×50 (chi phí đều vs không đều), tỷ số chi phí so với UCS, số node mở rộng, thời gian, kiểm tra UCS = A* (`0` sai lệch) và tỷ lệ phát hiện ca không tới được (`100%`).
   - **5.2 Exp 2 (CSP Base):** so sánh `bt`, `bt_mrv`, `bt_mrv_fc` theo họ `tasks` và `robots` ở hai mức `low`/`high` (tỷ lệ khả thi, số lời gọi trung vị/trung bình/cực đại, backtrack, thời gian, `0` mâu thuẫn kết luận).
-  - **5.3 Exp 1+ (Tìm đường `(ô, pin)`):** độ phình không gian trạng thái `state_ratio` so với M1, mức giảm node và thời gian khi bật `energy_map`, `dominance` và `both`, phân bố 4 kết luận theo mức pin `{0.5, 0.75, 1.0, 1.5} × E*` và số trạm `1/2/4`, kiểm tra UCS = A* (`0` sai lệch).
-  - **5.4 Exp 2+ (CSP Base + pin):** so sánh 3 phương pháp trên 4 họ (`tasks`, `robots`, `slots`, `stations`), số timeout ở `n_tasks = 8`, và phân bố chẩn đoán vô nghiệm 5 bước.
-  - **5.5 Exp 3+ (Ngưỡng dung lượng pin `B_max`):** đường cong `% khả thi` và chi phí giải theo `α ∈ [0.5, 4.0]`, vị trí vùng khó nhất quanh ngưỡng, cùng bảng kiểm chứng các mốc demo (`27` vs `28` không trạm; `x1, x2` vs `x3`).
-  - **5.6 Exp 4+ (Bật/tắt ràng buộc — ablation):** so sánh `default` với `refill=on`, `c4_station=off`, `modes=charge_only`, `partial_check=off` trên cả 3 phương pháp (Δ% khả thi, backtrack, tỷ số thời gian).
+  - **5.3 Exp 2+ (CSP Base + pin):** so sánh 3 phương pháp trên 4 họ (`tasks`, `robots`, `slots`, `stations`), số timeout ở `n_tasks = 8`, và phân bố chẩn đoán vô nghiệm 5 bước.
+  - **5.4 Exp 3+ (Pin, đội robot và trạm sạc — 5 phần, `exp3p_battery`):** (A) đường cong `% khả thi` và chi phí giải theo `α ∈ [0.5, 4.0]`, vị trí vùng khó nhất quanh ngưỡng, cùng bảng kiểm chứng các mốc demo (`27` vs `28` không trạm; `x1, x2` vs `x3`); (B) `min α` theo số robot × số trạm (dấu `≤` là cận trên do timeout); (C) 1 trạm dùng chung cho 2 robot so với thêm trạm thứ 2 hoặc sạc nhanh `ρ = 2`; (D) vị trí đặt 1 trạm tốt nhất / tệ nhất; (E) chi phí pin và tỷ lệ khả thi của 5 thuật toán tìm chặng.
 - **Bảng và biểu đồ cần đưa vào:**
   - **Exp 1:**
     - Bảng: [`tables/exp1_search.md`](tables/exp1_search.md)
@@ -108,18 +106,12 @@
   - **Exp 2:**
     - Bảng: [`tables/exp2_csp.md`](tables/exp2_csp.md)
     - Hình: [`exp2_csp_calls.png`](../../results/exp2_csp_calls.png), [`exp2_csp_time.png`](../../results/exp2_csp_time.png), [`exp2_csp_status.png`](../../results/exp2_csp_status.png)
-  - **Exp 1+:**
-    - Bảng: [`tables/exp1p_energy_search.md`](tables/exp1p_energy_search.md)
-    - Hình: [`exp1p_energy_search_expanded.png`](../../results/exp1p_energy_search_expanded.png), [`exp1p_energy_search_state_ratio.png`](../../results/exp1p_energy_search_state_ratio.png), [`exp1p_energy_search_outcomes.png`](../../results/exp1p_energy_search_outcomes.png)
   - **Exp 2+:**
     - Bảng: [`tables/exp2p_energy_csp.md`](tables/exp2p_energy_csp.md)
     - Hình: [`exp2p_energy_csp_calls.png`](../../results/exp2p_energy_csp_calls.png), [`exp2p_energy_csp_time.png`](../../results/exp2p_energy_csp_time.png), [`exp2p_energy_csp_status.png`](../../results/exp2p_energy_csp_status.png), [`exp2p_energy_csp_diagnosis.png`](../../results/exp2p_energy_csp_diagnosis.png)
   - **Exp 3+:**
-    - Bảng: [`tables/exp3p_threshold.md`](tables/exp3p_threshold.md)
-    - Hình: [`exp3p_threshold_feasible.png`](../../results/exp3p_threshold_feasible.png), [`exp3p_threshold_calls.png`](../../results/exp3p_threshold_calls.png)
-  - **Exp 4+:**
-    - Bảng: [`tables/exp4p_ablation.md`](tables/exp4p_ablation.md)
-    - Hình: [`exp4p_ablation_solved.png`](../../results/exp4p_ablation_solved.png), [`exp4p_ablation_cost.png`](../../results/exp4p_ablation_cost.png)
+    - Bảng: [`tables/exp3p_battery.md`](tables/exp3p_battery.md)
+    - Hình: [`exp3p_battery_threshold.png`](../../results/exp3p_battery_threshold.png), [`exp3p_battery_hardness.png`](../../results/exp3p_battery_hardness.png), [`exp3p_battery_fleet.png`](../../results/exp3p_battery_fleet.png), [`exp3p_battery_sharing.png`](../../results/exp3p_battery_sharing.png), [`exp3p_battery_placement.png`](../../results/exp3p_battery_placement.png), [`exp3p_battery_algorithms.png`](../../results/exp3p_battery_algorithms.png)
 
 ---
 
@@ -127,11 +119,11 @@
 
 - **Phụ trách:** **Cả nhóm (TV1–TV5)** cùng viết (đặc tả §19.1, §19.2).
 - **Nội dung cần viết (5 câu hỏi phân tích cốt lõi theo đặc tả §16.3; không viết sẵn văn mẫu ở khung này):**
-  - **Khi nào heuristic không giúp (hoặc chậm hơn về thời gian thực):** phân tích đánh đổi giữa số node/lời gọi và chi phí tính heuristic ở từng nút — đối chiếu `bt_mrv` vs `bt` trên instance nhỏ trong Exp 2 & Exp 2+, chi phí tính trước 2 lần Dijkstra ngược của `energy_map` trên lưới 10×10/20×20 trong Exp 1+, và chất lượng đường của Greedy trên địa hình có ô chậm trong Exp 1 (`ASSIGNMENT.md` §Exp 2; `SPEC-base-pin.md` §16.3, §20).
-  - **Vì sao pin mang qua slot làm bài toán khó:** phân tích sự suy yếu của lọc miền đơn U3 khi phải liên kết qua nhiều slot bằng ràng buộc toàn cục C5 (`SPEC-base-pin.md` §8.7), so sánh trực tiếp `default` vs `refill=on` trong Exp 4+ và tình huống demo Bước 4 vs Bước 5 (§12.2).
+  - **Khi nào heuristic không giúp (hoặc chậm hơn về thời gian thực):** phân tích đánh đổi giữa số node/lời gọi và chi phí tính heuristic ở từng nút — đối chiếu `bt_mrv` vs `bt` trên instance nhỏ trong Exp 2 & Exp 2+, và chất lượng đường của Greedy trên địa hình có ô chậm trong Exp 1 (`ASSIGNMENT.md` §Exp 2; `SPEC-base-pin.md` §16.3, §20).
+  - **Vì sao pin mang qua slot làm bài toán khó:** phân tích sự suy yếu của lọc miền đơn U3 khi phải liên kết qua nhiều slot bằng ràng buộc toàn cục C5 (`SPEC-base-pin.md` §8.7), đường cong ngưỡng `α` của Exp 3+ phần A và tình huống demo Bước 4 vs Bước 5 (§12.2).
   - **Vùng khó quanh ngưỡng `B_max` (hiện tượng chuyển pha *easy–hard–easy*):** lý giải vì sao ở `α` rất thấp bài toán bị loại nhanh bởi U3 (`calls = 0`), ở `α` cao dễ tìm nghiệm ngay không cần sạc, còn ở vùng chuyển pha (`α ≈ 1.75–2.0`) cây tìm kiếm phải quay lui nhiều nhất để chứng minh vô nghiệm hoặc ghép lịch sạc; đối chiếu ngưỡng `27/28` và khoảng cách trạm `x1/x2/x3` trong Exp 3+ (`SPEC-base-pin.md` §12.2, §16.3).
-  - **Cái giá của không gian trạng thái `(ô, pin)` và hiệu quả cắt tỉa:** phân tích độ phình theo `|ô| × (B_max − μ + 1)` (`SPEC-base-pin.md` §7), so sánh tác dụng bổ trợ giữa `energy_map` và `dominance` khi tăng kích thước lưới từ 10×10 lên 50×50 trong Exp 1+, cùng lưu ý về tính không đơn điệu cục bộ của DFS khi cắt tỉa trội.
-  - **Vì sao kiểm tra dở dang phải dùng cận trên đúng:** phân tích lỗi bản v1 khi coi sớm `Y_(r,j) = none` là `idle` dẫn tới cắt mất nghiệm có `pre`/`post` (`SPEC-base-pin.md` §8.6, Phụ lục A), vai trò của Tính chất 1 & 3 trong chứng minh tính đầy đủ (§8.2), và cái giá khi tắt kiểm tra dở dang (`partial_check=off` trong Exp 4+).
+  - **Cái giá của không gian trạng thái `(ô, pin)` và hiệu quả cắt tỉa:** phân tích độ phình theo `|ô| × (B_max − μ + 1)` (`SPEC-base-pin.md` §7), tác dụng của `energy_map` và `dominance` (kiểm bằng `tests/test_search_energy.py`), cùng lưu ý về tính không đơn điệu cục bộ của DFS khi cắt tỉa trội.
+  - **Vì sao kiểm tra dở dang phải dùng cận trên đúng:** phân tích lỗi bản v1 khi coi sớm `Y_(r,j) = none` là `idle` dẫn tới cắt mất nghiệm có `pre`/`post` (`SPEC-base-pin.md` §8.6, Phụ lục A), vai trò của Tính chất 1 & 3 trong chứng minh tính đầy đủ (§8.2).
 - **Bảng / hình tham chiếu chéo:** dùng trực tiếp các bảng tại [`tables/`](tables/) và các biểu đồ ở Mục 5.
 
 ---

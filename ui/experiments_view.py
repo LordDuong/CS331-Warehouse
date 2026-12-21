@@ -12,12 +12,9 @@ import streamlit as st
 
 from experiments import (
     exp1_search,
-    exp1p_energy_search,
     exp2_csp,
     exp2p_energy_csp,
-    exp3p_threshold,
-    exp4p_ablation,
-    exp5p_fleet,
+    exp3p_battery,
 )
 from experiments.common import REPO_ROOT, results_dir, save_fig, write_csv
 
@@ -36,12 +33,6 @@ _EXP2_CHARTS: tuple[tuple[str, str], ...] = (
     ("status", "Phân bố trạng thái giải CSP (khả thi / vô nghiệm / hết thời gian)"),
 )
 
-_EXP1P_CHARTS: tuple[tuple[str, str], ...] = (
-    ("expanded", "Hiệu quả cắt tỉa trên không gian (ô, pin) theo thuật toán (thang log)"),
-    ("state_ratio", "Tỷ số mở rộng so với tìm đường Base M1 (state_ratio)"),
-    ("outcomes", "Phân bố tỷ lệ 4 loại kết luận theo mức pin B_max / E* và số trạm"),
-)
-
 _EXP2P_CHARTS: tuple[tuple[str, str], ...] = (
     ("calls", "Trung vị số lời gọi đệ quy CSP có pin theo từng họ tham số (thang log)"),
     ("time", "Trung vị thời gian giải CSP có pin theo từng họ tham số (ms)"),
@@ -50,23 +41,15 @@ _EXP2P_CHARTS: tuple[tuple[str, str], ...] = (
 )
 
 _EXP3P_CHARTS: tuple[tuple[str, str], ...] = (
-    ("feasible", "Tỷ lệ khả thi theo α và các mốc ngưỡng trên instance demo"),
-    ("calls", "Trung vị số lời gọi đệ quy và thời gian giải theo α (vùng khó nhất)"),
-)
-
-_EXP4P_CHARTS: tuple[tuple[str, str], ...] = (
-    ("solved", "Ảnh hưởng của từng ràng buộc tới tỷ lệ khả thi (% solved)"),
-    ("cost", "So sánh backtrack và thời gian giải khi bật/tắt ràng buộc"),
-)
-
-_EXP5P_CHARTS: tuple[tuple[str, str], ...] = (
+    ("threshold", "Phần A — Tỷ lệ khả thi theo α và các mốc ngưỡng trên instance demo"),
+    ("hardness", "Phần A — Trung vị số lời gọi đệ quy và thời gian giải theo α (vùng khó nhất)"),
     (
         "fleet",
-        "Phần A — Pin tối thiểu (× chuyến đi-về TB) và tỷ lệ khả thi theo số robot & số trạm",
+        "Phần B — Pin tối thiểu (× chuyến đi-về TB) và tỷ lệ khả thi theo số robot & số trạm",
     ),
-    ("sharing", "Phần B — Dùng chung 1 trạm cho 2 robot khi khối lượng N tăng (α = 1.5 và 2.5)"),
-    ("placement", "Phần C — Bản đồ vị trí đặt 1 trạm sạc (instance 0) và khả thi theo độ vòng TB"),
-    ("algorithms", "Phần D — Tỷ lệ khả thi theo 5 thuật toán tìm chặng và hệ số pin α"),
+    ("sharing", "Phần C — Dùng chung 1 trạm cho 2 robot khi khối lượng N tăng (α = 1.5 và 2.5)"),
+    ("placement", "Phần D — Bản đồ vị trí đặt 1 trạm sạc (instance 0) và khả thi theo độ vòng TB"),
+    ("algorithms", "Phần E — Tỷ lệ khả thi theo 5 thuật toán tìm chặng và hệ số pin α"),
 )
 
 
@@ -117,20 +100,6 @@ def _exp2_check_summary(raw_df: pd.DataFrame) -> str:
     )
 
 
-def _exp1p_check_summary(raw_df: pd.DataFrame) -> str:
-    """Tạo chuỗi kiểm tra tính đúng của Exp 1+ từ bảng kết quả thô."""
-    mismatches = exp1p_energy_search.ucs_astar_mismatches(raw_df)
-    ast_both = raw_df[(raw_df["algo_or_method"] == "astar") & (raw_df["pruning"] == "both")]
-    ratio_str = (
-        f"{float(ast_both['state_ratio'].astype(float).mean()):.2f}×" if not ast_both.empty else "—"
-    )
-    return (
-        f"Kiểm tra UCS = A* trên (ô, pin): **{mismatches} sai lệch** · "
-        f"`state_ratio` TB của A* (cả hai cắt tỉa): **{ratio_str}** · "
-        f"Tổng lượt chạy: **{len(raw_df)}**"
-    )
-
-
 def _exp2p_check_summary(raw_df: pd.DataFrame) -> str:
     """Tạo chuỗi kiểm tra nhất quán kết luận của Exp 2+ từ bảng kết quả thô."""
     disagreements = exp2p_energy_csp.status_disagreements(raw_df)
@@ -143,61 +112,17 @@ def _exp2p_check_summary(raw_df: pd.DataFrame) -> str:
 
 
 def _exp3p_check_summary(raw_df: pd.DataFrame) -> str:
-    """Tạo chuỗi kiểm tra nhất quán và vùng khó nhất của Exp 3+ từ bảng kết quả thô."""
-    summary = exp3p_threshold.summarize(raw_df)
+    """Tạo chuỗi tóm tắt Exp 3+: Phần A (ngưỡng, vùng khó nhất) và Phần B (min α theo đội robot)."""
+    summary = exp3p_battery.summarize(raw_df)
     disagreements = summary.attrs["status_disagreements"]
     hardest = summary.attrs.get("hardest_alpha")
-    skipped = summary.attrs.get("skipped_base_infeasible", 0)
     hardest_str = f"α = {hardest:g}" if hardest is not None else "—"
-    return (
-        f"Mâu thuẫn kết luận (ngoài timeout): **{disagreements}** · "
-        f"Vùng khó nhất (`bt_mrv_fc`): **{hardest_str}** · "
-        f"Bỏ qua Base-infeasible: **{skipped}** · "
-        f"Tổng lượt giải: **{len(raw_df)}**"
-    )
-
-
-def _exp4p_check_summary(raw_df: pd.DataFrame) -> str:
-    """Tạo chuỗi tóm tắt bật/tắt ràng buộc của Exp 4+ từ bảng kết quả thô."""
-    summary = exp4p_ablation.summarize(raw_df)
-    hardest = summary.attrs.get("hardest_constraint", {})
-    effort = summary.attrs.get("effort_toggles", {})
-    skipped = summary.attrs.get("skipped_base_infeasible", 0)
-    n_timeout = int((raw_df["status"] == "timeout").sum())
-    if hardest:
-        top_desc = (
-            f"`{hardest['toggle']}={hardest['toggle_value']}` "
-            f"(Δ% khả thi {hardest['delta_pct_solved']:+.1f} điểm %, "
-            f"Δbt TB {hardest['delta_mean_backtracks']:+.1f}, "
-            f"tỷ số thời gian {hardest['time_ratio_vs_default']:.2f}×)"
-        )
-    else:
-        top_desc = "—"
-    effort_desc = ""
-    if effort:
-        eff_parts = [
-            f"`{v['toggle']}={v['toggle_value']}` "
-            f"({v['delta_pct_solved']:+.1f} điểm %, {v['time_ratio_vs_default']:.2f}×)"
-            for v in effort.values()
-        ]
-        effort_desc = " · Biến thể mô hình/bộ giải: " + ", ".join(eff_parts)
-    return (
-        f"Ràng buộc khó nhất: **{top_desc}**{effort_desc} · "
-        f"Bỏ qua Base-infeasible: **{skipped}** · "
-        f"Hết thời gian: **{n_timeout}** · "
-        f"Tổng lượt giải: **{len(raw_df)}**"
-    )
-
-
-def _exp5p_check_summary(raw_df: pd.DataFrame) -> str:
-    """Tạo chuỗi tóm tắt Phần A (min α theo số robot × số trạm) của Exp 5+ từ CSV thô."""
-    summary = exp5p_fleet.summarize(raw_df)
-    part_a = summary.attrs.get("part_a", pd.DataFrame())
+    part_b = summary.attrs.get("part_b", pd.DataFrame())
     skipped = summary.attrs.get("skipped_base_infeasible", {})
     n_timeout = int((raw_df["status"] == "timeout").sum())
-    if not part_a.empty:
+    if not part_b.empty:
         cells: list[str] = []
-        for _, r in part_a.sort_values(["robots", "stations"]).iterrows():
+        for _, r in part_b.sort_values(["robots", "stations"]).iterrows():
             k = int(r["robots"])
             s = int(r["stations"])
             if float(r["share_base_infeasible"]) >= 1.0:
@@ -209,25 +134,24 @@ def _exp5p_check_summary(raw_df: pd.DataFrame) -> str:
                 )
             else:
                 cells.append(f"{k}R/{s}K: 0%")
-        part_a_str = " | ".join(cells)
+        part_b_str = " | ".join(cells)
     else:
-        part_a_str = "—"
+        part_b_str = "—"
     return (
-        f"Phần A (trung vị min α & % khả thi ≤ 4.0): **{part_a_str}** · "
+        f"Phần A — mâu thuẫn kết luận (ngoài timeout): **{disagreements}**, "
+        f"vùng khó nhất (`bt_mrv_fc`): **{hardest_str}** · "
+        f"Phần B (trung vị min α & % khả thi ≤ 4.0): **{part_b_str}** · "
         f"Bỏ qua Base-infeasible: `{skipped}` · "
         f"Hết thời gian: **{n_timeout}** · "
-        f"Tổng lượt giải: **{len(raw_df)}**"
+        f"Tổng dòng: **{len(raw_df)}**"
     )
 
 
 _CHECK_FUNCTIONS: dict[str, Callable[[pd.DataFrame], str]] = {
     exp1_search.NAME: _exp1_check_summary,
     exp2_csp.NAME: _exp2_check_summary,
-    exp1p_energy_search.NAME: _exp1p_check_summary,
     exp2p_energy_csp.NAME: _exp2p_check_summary,
-    exp3p_threshold.NAME: _exp3p_check_summary,
-    exp4p_ablation.NAME: _exp4p_check_summary,
-    exp5p_fleet.NAME: _exp5p_check_summary,
+    exp3p_battery.NAME: _exp3p_check_summary,
 }
 
 
@@ -305,10 +229,8 @@ def _run_quick_base_experiments() -> None:
 
 
 def _run_quick_energy_experiments() -> None:
-    """Chạy Exp 1+ … 5+ ở chế độ nhanh (``quick=True``) và lưu vào ``results/quick/``."""
-    _run_quick_modules(
-        (exp1p_energy_search, exp2p_energy_csp, exp3p_threshold, exp4p_ablation, exp5p_fleet)
-    )
+    """Chạy Exp 2+ và Exp 3+ ở chế độ nhanh (``quick=True``) và lưu vào ``results/quick/``."""
+    _run_quick_modules((exp2p_energy_csp, exp3p_battery))
 
 
 def render_base_experiments() -> None:
@@ -362,16 +284,9 @@ def render_base_experiments() -> None:
 
 
 def _render_energy_blocks(target_dir: Path, *, quick: bool) -> None:
-    """Hiển thị đủ 5 khối kết quả Exp 1+ … 5+ từ ``target_dir``."""
+    """Hiển thị 2 khối kết quả Exp 2+ và Exp 3+ từ ``target_dir``."""
     suffix = " (bản nhanh)" if quick else ""
     flag = " --quick" if quick else ""
-    _render_experiment_block(
-        title=f"Exp 1+{suffix} — Tìm đường trên trạng thái (ô, pin) và cắt tỉa",
-        module_name=f"experiments.exp1p_energy_search{flag}",
-        exp_name=exp1p_energy_search.NAME,
-        chart_specs=_EXP1P_CHARTS,
-        target_dir=target_dir,
-    )
     _render_experiment_block(
         title=f"Exp 2+{suffix} — So sánh các phương pháp giải CSP Base + pin",
         module_name=f"experiments.exp2p_energy_csp{flag}",
@@ -380,40 +295,29 @@ def _render_energy_blocks(target_dir: Path, *, quick: bool) -> None:
         target_dir=target_dir,
     )
     _render_experiment_block(
-        title=f"Exp 3+{suffix} — Quét ngưỡng dung lượng pin B_max và vùng khó nhất",
-        module_name=f"experiments.exp3p_threshold{flag}",
-        exp_name=exp3p_threshold.NAME,
+        title=(
+            f"Exp 3+{suffix} — Ngưỡng pin, quy mô đội robot, dùng chung trạm, "
+            "vị trí trạm & thuật toán chặng"
+        ),
+        module_name=f"experiments.exp3p_battery{flag}",
+        exp_name=exp3p_battery.NAME,
         chart_specs=_EXP3P_CHARTS,
-        target_dir=target_dir,
-    )
-    _render_experiment_block(
-        title=f"Exp 4+{suffix} — Bật/tắt từng ràng buộc (ablation)",
-        module_name=f"experiments.exp4p_ablation{flag}",
-        exp_name=exp4p_ablation.NAME,
-        chart_specs=_EXP4P_CHARTS,
-        target_dir=target_dir,
-    )
-    _render_experiment_block(
-        title=f"Exp 5+{suffix} — Quy mô đội robot, dùng chung trạm, vị trí trạm & thuật toán chặng",
-        module_name=f"experiments.exp5p_fleet{flag}",
-        exp_name=exp5p_fleet.NAME,
-        chart_specs=_EXP5P_CHARTS,
         target_dir=target_dir,
     )
 
 
 def render_energy_experiments() -> None:
-    """Hiển thị kết quả Exp 1+ … 5+ từ ``results/`` và nút chạy bản nhanh (đặc tả §15, MS17)."""
+    """Hiển thị kết quả Exp 2+ và Exp 3+ từ ``results/`` và nút chạy bản nhanh (đặc tả §15)."""
     st.markdown(
-        "Đọc bảng tổng hợp và biểu đồ Base + pin (Exp 1+ … 5+) từ thư mục `results/`. "
+        "Đọc bảng tổng hợp và biểu đồ Base + pin (Exp 2+, Exp 3+) từ thư mục `results/`. "
         "Bấm **Chạy bản nhanh** để tái chạy cấu hình gọn (lưu tại `results/quick/`)."
     )
 
     if st.button("Chạy bản nhanh", key="exp_energy_quick"):
-        with st.spinner("Đang chạy bản nhanh Exp 1+ … 5+ (lưu vào results/quick/)..."):
+        with st.spinner("Đang chạy bản nhanh Exp 2+ và Exp 3+ (lưu vào results/quick/)..."):
             _run_quick_energy_experiments()
         st.session_state[_ENERGY_QUICK_READY_KEY] = True
-        st.success("Đã chạy xong bản nhanh Exp 1+ … 5+ (kết quả lưu trong `results/quick/`).")
+        st.success("Đã chạy xong bản nhanh Exp 2+ và Exp 3+ (kết quả lưu trong `results/quick/`).")
 
     if st.session_state.get(_ENERGY_QUICK_READY_KEY):
         quick_dir = results_dir(quick=True)

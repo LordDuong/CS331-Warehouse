@@ -5,7 +5,7 @@ Cài đặt Bài toán con 1b: xác định robot xuất phát từ ``start`` v�
 không giới hạn số trạm và thời gian slot), với cả 5 thuật toán (BFS, DFS, UCS, Greedy, A*) và hai
 quy tắc cắt tỉa tùy chọn (energy map và cắt tỉa trội).
 
-Đây là truy vấn độc lập cho Exp 1+ và ô "Tìm đường có pin" ở tab 2; không được ``planner.py``
+Đây là truy vấn độc lập cho ô "Tìm đường có pin" ở tab 2; không được ``planner.py``
 import (đặc tả §9, Phụ lục B).
 """
 

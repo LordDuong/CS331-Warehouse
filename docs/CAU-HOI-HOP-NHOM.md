@@ -115,17 +115,17 @@ Thứ tự trong mỗi người là dễ → khó. Nếu người đó trả l�
    → Thứ tự: (1) miền rỗng sau lọc thời gian/Base; (2) miền rỗng sau lọc pin, task cần nhiều pin hơn khả năng; (3) giải Base không pin mà vẫn vô nghiệm thì nguyên nhân thuộc Base; (4) bỏ C4 thì khả thi, tức thiếu trạm; (5) còn lại là thiếu pin theo chuỗi slot. Dừng ở bước đầu khớp. Nếu một bước nới lỏng bị timeout thì báo "chưa kết luận".
 4. **Thí nghiệm chạy lại có ra đúng số không? Cơ chế nào đảm bảo?**
    → Có. Seed tính từ cấu hình và ghi vào CSV, không dùng `random` toàn cục. Test kiểm tính tất định, và các cột trừ thời gian trùng nhau giữa hai lần chạy.
-5. **Kể 6 thí nghiệm. Exp 4+ kết luận ràng buộc nào khó nhất, số liệu nào chứng minh?**
-   → Exp 1, 2 (Base), 1+, 2+, 3+, 4+ (có pin). Khó nhất là pin mang qua slot (C5 theo chuỗi): bật refill thì tỉ lệ khả thi từ 33,3% lên 100%, còn bỏ C4 chỉ thêm 6,7 điểm.
+5. **Kể 4 thí nghiệm. Exp 3+ gồm những phần nào?**
+   → Exp 1, 2 (Base), 2+, 3+ (có pin). Exp 3+ có 5 phần: A ngưỡng `B_max` theo α (cùng các mốc demo), B quy mô đội robot × trạm × pin tối thiểu, C 1 trạm cho 2 robot, D vị trí đặt trạm, E 5 thuật toán tìm chặng. (Exp 1+ và Exp 4+ đã bỏ ngày 21/12/2026.)
 
-*Hỏi vặn:* "Vì sao Exp 3+ và 4+ chỉ dùng instance Base giải được?" → Để mọi vô nghiệm đều do pin hoặc trạm, không lẫn lỗi thời gian.
+*Hỏi vặn:* "Vì sao Exp 3+ chỉ dùng instance Base giải được?" → Để mọi vô nghiệm đều do pin hoặc trạm, không lẫn lỗi thời gian.
 
-*Phần mới, sau MS16–MS17 (TV4 phụ trách BFS ở cả Base và Base + pin, và Exp 5+):*
+*Phần mới, sau MS16–MS17 (TV4 phụ trách BFS ở cả Base và Base + pin, và Exp 3+ phần B, D, E):*
 
 6. **Chọn BFS ở tab Base + pin thì chuyện gì xảy ra? Vì sao vô nghiệm?**
    → Từ MS16 trang chạy BFS thật, không còn tự chuyển sang A\*. Chuyến đi-về A và D theo BFS là 24 phút, so với 16 tối ưu. Vì pin tốn đúng bằng số phút (e = τ), chặng dài vừa tốn thời gian vừa tốn pin. Slot 1 dài 16 nên A, D không vừa: vô nghiệm ngay bước 1. Kết luận chỉ đúng với bảng chặng BFS, chưa chứng minh kho vô nghiệm.
-7. **Exp 5+ trả lời câu hỏi gì cho doanh nghiệp? Vì sao quét α từ thấp lên mà không chia đôi?**
-   → Cần bao nhiêu robot, bao nhiêu trạm, pin tối thiểu bao nhiêu (× chuyến đi-về TB), và đặt trạm ở đâu. Khả thi tăng đơn điệu theo B_max khi b0 = B_max, nhưng timeout phá tính đơn điệu khi tìm nhị phân. Quét lên và gặp timeout thì đánh dấu kết quả là cận trên. (Số cụ thể lấy từ `results/README.md` sau MS17.)
+7. **Exp 3+ phần B–E trả lời câu hỏi gì cho doanh nghiệp? Vì sao quét α từ thấp lên mà không chia đôi?**
+   → Cần bao nhiêu robot, bao nhiêu trạm, pin tối thiểu bao nhiêu (× chuyến đi-về TB), và đặt trạm ở đâu. Khả thi tăng đơn điệu theo B_max khi b0 = B_max, nhưng timeout phá tính đơn điệu khi tìm nhị phân. Quét lên và gặp timeout thì đánh dấu kết quả là cận trên. (Số cụ thể lấy từ `results/README.md`.)
 
 ### TV5: Giao diện và đóng gói (M8, Docker, README, video)
 
