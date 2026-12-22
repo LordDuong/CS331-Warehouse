@@ -702,7 +702,8 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 - As built: four views, *Standard*, *Extended*, *Step-by-Step Search*, *Experiments* (MS18: all text in
   English; narration tour, defence Q&A tab and introductory hints removed; the Q&A bank is kept in
   `docs/report/qa-bao-ve.json`); 53 glossary entries; the search replay counts
-  frontier = push − expand − skip and plays at 0.25–120 steps/s.
+  frontier = push − expand − skip and plays at 0.5–2 steps/s (default 1);
+  *Experiments* shows one sub-tab per experiment.
 - Since 16/12/2026 (spec §1, §15 updated) the web page is the **main demo interface** for the defence;
   the Streamlit app is the fallback and the only place that re-runs quick experiments. Both call the
   same Python code.

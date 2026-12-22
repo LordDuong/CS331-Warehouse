@@ -406,9 +406,17 @@ def test_web_has_four_tabs_with_standard_and_extended_names() -> None:
         assert not re.search(r"\bBase\b", f"{step.title} {step.note}")
 
 
-def test_search_replay_offers_speeds_slower_than_two_steps_per_second() -> None:
-    """Tab tìm đường từng bước có các mức chậm hơn 2 bước/giây (0.25, 0.5, 1)."""
+def test_search_replay_speeds_and_default() -> None:
+    """Tab tìm đường từng bước có đúng 7 mức tốc độ, mặc định 1 bước/giây."""
     text = (WEB_DIR / "js" / "search_replay.js").read_text(encoding="utf-8")
     speeds = [float(v) for v in re.findall(r'<option value="([\d.]+)"[^>]*>[\d.]+ steps?/s', text)]
-    assert speeds == sorted(speeds)
-    assert [v for v in speeds if v < 2] == [0.25, 0.5, 1.0]
+    assert speeds == [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+    assert '<option value="1" selected>' in text
+    assert "this.speed = 1;" in text
+
+
+def test_experiments_view_has_one_tab_per_experiment() -> None:
+    """Mỗi thí nghiệm là một tab con; không còn liên kết neo cuộn trang."""
+    text = (WEB_DIR / "js" / "experiments_view.js").read_text(encoding="utf-8")
+    assert 'role="tab"' in text and "showExperiment(" in text
+    assert 'href="#exp-card-' not in text

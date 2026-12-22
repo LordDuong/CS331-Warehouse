@@ -217,7 +217,7 @@ export class SearchReplayView {
 
     this.stepIndex = 0;
     this.maxSteps = 0;
-    this.speed = 12; // sự kiện / giây
+    this.speed = 1; // sự kiện / giây
     this.playing = false;
     this._rafId = null;
     this._lastTs = null;
@@ -328,14 +328,13 @@ export class SearchReplayView {
             <button id="search-btn-end" type="button" class="btn btn-sm">⏭ End</button>
             <label class="inline-field">Speed
               <select id="search-speed" style="width:auto;">
-                <option value="0.25">0.25 steps/s</option>
                 <option value="0.5">0.5 steps/s</option>
-                <option value="1">1 step/s</option>
+                <option value="0.75">0.75 steps/s</option>
+                <option value="1" selected>1 step/s</option>
+                <option value="1.25">1.25 steps/s</option>
+                <option value="1.5">1.5 steps/s</option>
+                <option value="1.75">1.75 steps/s</option>
                 <option value="2">2 steps/s</option>
-                <option value="6">6 steps/s</option>
-                <option value="12" selected>12 steps/s</option>
-                <option value="35">35 steps/s</option>
-                <option value="120">120 steps/s</option>
               </select>
             </label>
           </div>
@@ -466,7 +465,7 @@ export class SearchReplayView {
       this.setStep(this.maxSteps);
     });
     this._el("search-speed").addEventListener("change", (ev) => {
-      this.speed = Number(ev.target.value) || 12;
+      this.speed = Number(ev.target.value) || 1;
     });
     this._el("search-scrubber").addEventListener("input", (ev) => {
       this.pause();
@@ -722,8 +721,8 @@ export class SearchReplayView {
   _tick(ts) {
     if (!this.playing) return;
     if (this._lastTs === null) this._lastTs = ts;
-    // Bù tối đa 0.1 s hoặc đúng một bước mỗi khung hình: mức chậm vẫn đúng nhịp khi máy bị lag.
-    const dt = Math.min(Math.max(0.1, 1 / this.speed), (ts - this._lastTs) / 1000);
+    // Bù tối đa 1 s (hoặc đúng một bước ở mức chậm) mỗi khung hình: vẫn đúng nhịp khi máy bị lag.
+    const dt = Math.min(Math.max(1, 1 / this.speed), (ts - this._lastTs) / 1000);
     this._lastTs = ts;
     this._accSteps += dt * this.speed;
 

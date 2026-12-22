@@ -1,5 +1,5 @@
 /**
- * View 4: "Thí nghiệm" (Part F) — hiển thị 4 bảng tổng hợp CSV có sắp xếp cột và 14 biểu đồ PNG
+ * View 4: "Experiments" (Part F) — mỗi thí nghiệm một tab con (Exp 1–4), hiển thị 4 bảng tổng hợp CSV có sắp xếp cột và 14 biểu đồ PNG
  * đã sao chép vào ``web/bundle/results/`` bởi ``web/build.py`` (MS15 §4.6, MS17). Trang không chạy
  * lại thí nghiệm trên trình duyệt.
  */
@@ -183,23 +183,18 @@ export class ExperimentsView {
   constructor({ container }) {
     this.container = container;
     this._loaded = false;
+    this.activeExp = EXPERIMENTS[0].id;
     this._buildDom();
   }
 
   _buildDom() {
     const navButtons = EXPERIMENTS.map(
-      (exp) => `<a href="#exp-card-${exp.id}" class="btn btn-sm">${escapeHtml(exp.title.split("—")[0].trim())}</a>`
+      (exp) =>
+        `<button id="exp-tab-${exp.id}" type="button" class="exp-tab-btn" role="tab" data-exp="${exp.id}" aria-controls="exp-card-${exp.id}">${escapeHtml(exp.title.split("—")[0].trim())}</button>`
     ).join("");
 
     this.container.innerHTML = `
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Experiments</h2>
-          </div>
-          <div class="exp-jump-nav">${navButtons}</div>
-        </div>
-      </div>
+      <div class="exp-tab-nav" role="tablist" aria-label="Experiments">${navButtons}</div>
 
       <div id="experiments-cards" class="exp-cards-stack"></div>
 
@@ -211,6 +206,27 @@ export class ExperimentsView {
         </div>
       </div>
     `;
+
+    this._tabButtons = [...this.container.querySelectorAll(".exp-tab-btn")];
+    this._tabButtons.forEach((btn, idx) => {
+      btn.addEventListener("click", () => this.showExperiment(btn.dataset.exp));
+      btn.addEventListener("keydown", (ev) => {
+        const delta = { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
+        if (!delta) return;
+        ev.preventDefault();
+        const count = this._tabButtons.length;
+        const next = this._tabButtons[(idx + delta + count) % count];
+        this.showExperiment(next.dataset.exp);
+        next.focus();
+      });
+    });
+
+    const topBar = document.querySelector(".top-bar");
+    if (topBar) {
+      new ResizeObserver(() => {
+        this.container.style.setProperty("--top-bar-h", `${topBar.offsetHeight}px`);
+      }).observe(topBar);
+    }
 
     const lightbox = this.container.querySelector("#exp-lightbox");
     lightbox.addEventListener("click", (ev) => {
@@ -232,6 +248,8 @@ export class ExperimentsView {
       const card = document.createElement("article");
       card.className = "card exp-card";
       card.id = `exp-card-${exp.id}`;
+      card.setAttribute("role", "tabpanel");
+      card.setAttribute("aria-labelledby", `exp-tab-${exp.id}`);
       card.innerHTML = `
         <h3 class="card-title">${escapeHtml(exp.title)}</h3>
         <p class="exp-highlight">${escapeHtml(exp.highlight)}</p>
@@ -282,6 +300,22 @@ export class ExperimentsView {
             '<p class="muted">No data in <code>web/bundle/results/</code> yet. Run <code>uv run python web/build.py</code> again.</p>';
         });
     }
+    this.showExperiment(this.activeExp);
+  }
+
+  /** Chỉ hiện thí nghiệm được chọn; tab đang mở được giữ khi chuyển qua lại các màn hình khác. */
+  showExperiment(expId) {
+    this.activeExp = expId;
+    for (const btn of this._tabButtons) {
+      const active = btn.dataset.exp === expId;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+      btn.tabIndex = active ? 0 : -1;
+    }
+    for (const card of this.container.querySelectorAll(".exp-card")) {
+      card.classList.toggle("hidden", card.id !== `exp-card-${expId}`);
+    }
+    if (window.scrollY > 0) window.scrollTo(0, 0);
   }
 
   _openLightbox(src, caption) {

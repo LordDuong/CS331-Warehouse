@@ -223,7 +223,7 @@ body {
   color: #CBD5E1;
 }
 
-/* ---------- Thanh điều hướng 5 tab ---------- */
+/* ---------- Thanh điều hướng 4 tab ---------- */
 .tab-nav {
   display: flex;
   gap: 4px;
@@ -1193,10 +1193,40 @@ body {
 }
 
 /* ---------- Phase 2: View 4 Thí nghiệm (Part F) ---------- */
-.exp-jump-nav {
+/* Luôn thấy 4 tab Exp khi cuộn: dính ngay dưới thanh đỉnh (chiều cao đo bằng JS). */
+.exp-tab-nav {
+  position: sticky;
+  top: var(--top-bar-h, 0px);
+  z-index: 30;
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
+  margin-bottom: 12px;
+  padding: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.exp-tab-btn {
+  flex: 1;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.exp-tab-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+.exp-tab-btn.active {
+  background: var(--accent);
+  color: #fff;
 }
 
 .exp-cards-stack {
