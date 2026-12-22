@@ -28,16 +28,16 @@ class Grid:
         """Khởi tạo lưới từ các hàng ký tự, ánh xạ địa hình và bảng chi phí (đặc tả §4, §14.1)."""
         rows_tuple = tuple(rows)
         if not rows_tuple:
-            raise ValueError("Lưới không được rỗng.")
+            raise ValueError("The grid must not be empty.")
 
         width = len(rows_tuple[0])
         if width == 0:
-            raise ValueError("Các hàng của lưới không được rỗng.")
+            raise ValueError("Grid rows must not be empty.")
         for r_idx, row in enumerate(rows_tuple):
             if len(row) != width:
                 raise ValueError(
-                    f"Lưới không phải hình chữ nhật: hàng 0 có {width} cột, "
-                    f"nhưng hàng {r_idx} có {len(row)} cột."
+                    f"The grid is not rectangular: row 0 has {width} columns, "
+                    f"but row {r_idx} has {len(row)} columns."
                 )
 
         terrain_dict = dict(terrain)
@@ -50,27 +50,25 @@ class Grid:
                 continue
             if not _is_positive_int(val):
                 raise ValueError(
-                    f"Chi phí cho loại địa hình '{kind_name}' phải là số nguyên ≥ 1, "
-                    f"nhận được {val!r}."
+                    f"The cost of terrain '{kind_name}' must be an integer ≥ 1, got {val!r}."
                 )
             passable_costs.append(val)
 
         if not passable_costs:
-            raise ValueError("Bảng chi phí 'cost' phải chứa ít nhất một loại địa hình đi được.")
+            raise ValueError("The 'cost' table must contain at least one passable terrain.")
 
         # Kiểm tra mọi ký tự xuất hiện trên lưới đều có trong terrain và có chi phí nếu đi được.
         for r_idx, row in enumerate(rows_tuple):
             for c_idx, ch in enumerate(row):
                 if ch not in terrain_dict:
                     raise ValueError(
-                        f"Ký tự lưới không hợp lệ '{ch}' tại ({r_idx}, {c_idx}); "
-                        "không có trong ánh xạ 'terrain'."
+                        f"Invalid grid character '{ch}' at ({r_idx}, {c_idx}); "
+                        "it is not in the 'terrain' mapping."
                     )
                 cell_kind = terrain_dict[ch]
                 if cell_kind != "shelf" and cell_kind not in cost_dict:
                     raise ValueError(
-                        f"Thiếu chi phí trong 'cost' cho loại địa hình đi được '{cell_kind}' "
-                        f"tại ({r_idx}, {c_idx})."
+                        f"Missing 'cost' for passable terrain '{cell_kind}' at ({r_idx}, {c_idx})."
                     )
 
         self.rows: tuple[str, ...] = rows_tuple
@@ -93,7 +91,7 @@ class Grid:
     def kind(self, c: Cell) -> str:
         """Trả về loại địa hình ('shelf', 'normal', 'slow') của ô c (đặc tả §4, §14.1)."""
         if not self.in_bounds(c):
-            raise ValueError(f"Tọa độ {c} nằm ngoài phạm vi lưới {self.height}x{self.width}.")
+            raise ValueError(f"Coordinate {c} is outside the {self.height}x{self.width} grid.")
         r, col = c
         return self.terrain[self.rows[r][col]]
 
@@ -108,7 +106,7 @@ class Grid:
         """Trả về thời gian τ(c) (phút) khi đi vào ô c; kệ không đi vào được (đặc tả §4, §6)."""
         cell_kind = self.kind(c)
         if cell_kind == "shelf":
-            raise ValueError(f"Ô {c} là kệ hàng ('shelf'), không thể đi vào.")
+            raise ValueError(f"Cell {c} is a shelf and cannot be entered.")
         return self.cost[cell_kind]
 
     def energy(self, c: Cell) -> int:

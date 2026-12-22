@@ -34,7 +34,7 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
     unknown_ids: list[str] = []
     for row in task_rows:
         if row.task_id is None:
-            unknown_ids.append("(thiếu mã)")
+            unknown_ids.append("(no id)")
         elif row.task_id not in counts:
             unknown_ids.append(row.task_id)
         else:
@@ -43,17 +43,17 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
     c1_issues: list[str] = []
     missing = [task.id for task in instance.tasks if counts[task.id] == 0]
     if missing:
-        c1_issues.append(f"chưa được giao: {', '.join(missing)}")
+        c1_issues.append(f"not assigned: {', '.join(missing)}")
     duplicates = [
-        f"{task.id} ({counts[task.id]} lần)" for task in instance.tasks if counts[task.id] > 1
+        f"{task.id} ({counts[task.id]} times)" for task in instance.tasks if counts[task.id] > 1
     ]
     if duplicates:
-        c1_issues.append(f"giao lặp: {', '.join(duplicates)}")
+        c1_issues.append(f"assigned more than once: {', '.join(duplicates)}")
     if unknown_ids:
-        c1_issues.append(f"mã task không tồn tại: {', '.join(unknown_ids)}")
+        c1_issues.append(f"unknown task ids: {', '.join(unknown_ids)}")
 
     check_1 = Check(
-        label="Mọi task được giao đúng một lần",
+        label="Every task is assigned exactly once",
         ok=not c1_issues,
         detail="; ".join(c1_issues),
     )
@@ -64,12 +64,12 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
         by_robot_slot.setdefault((row.robot, row.slot), []).append(row.task_id or "?")
 
     c2_issues = [
-        f"{robot_id} ở slot {slot}: {', '.join(tids)}"
+        f"{robot_id} in slot {slot}: {', '.join(tids)}"
         for (robot_id, slot), tids in by_robot_slot.items()
         if len(tids) > 1
     ]
     check_2 = Check(
-        label="Không robot nào làm hai task trong một slot",
+        label="No robot does two tasks in one slot",
         ok=not c2_issues,
         detail="; ".join(c2_issues),
     )
@@ -82,15 +82,13 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
         task = tasks_by_id[row.task_id]
         e_t, l_t = task.window
         if not (e_t <= row.slot <= l_t):
-            c3_issues.append(f"{task.id}: slot {row.slot} ngoài cửa sổ [{e_t}, {l_t}]")
+            c3_issues.append(f"{task.id}: slot {row.slot} is outside the window [{e_t}, {l_t}]")
         if row.robot not in task.eligible:
             allowed = ", ".join(sorted(task.eligible))
-            c3_issues.append(
-                f"{task.id}: robot {row.robot} không thuộc tập đủ điều kiện ({allowed})"
-            )
+            c3_issues.append(f"{task.id}: robot {row.robot} is not eligible ({allowed})")
 
     check_3 = Check(
-        label="Đúng cửa sổ slot và robot đủ điều kiện",
+        label="Correct slot window and eligible robot",
         ok=not c3_issues,
         detail="; ".join(c3_issues),
     )
@@ -100,13 +98,13 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
     for row in task_rows:
         robot = robots_by_id.get(row.robot)
         if robot is None:
-            c4_issues.append(f"{row.robot}: robot không tồn tại trong instance")
+            c4_issues.append(f"{row.robot}: this robot is not in the instance")
         elif row.slot not in robot.available:
             task_label = f" (task {row.task_id})" if row.task_id is not None else ""
-            c4_issues.append(f"{row.robot}: không sẵn sàng ở slot {row.slot}{task_label}")
+            c4_issues.append(f"{row.robot}: not available in slot {row.slot}{task_label}")
 
     check_4 = Check(
-        label="Robot chỉ làm việc trong slot sẵn sàng",
+        label="Robots only work in their available slots",
         ok=not c4_issues,
         detail="; ".join(c4_issues),
     )
@@ -126,11 +124,11 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
             for pred_slot in slots_by_task.get(pred_id, ()):
                 if not (pred_slot < row.slot):
                     c5_issues.append(
-                        f"{task.id} (slot {row.slot}) phải làm sau {pred_id} (slot {pred_slot})"
+                        f"{task.id} (slot {row.slot}) must come after {pred_id} (slot {pred_slot})"
                     )
 
     check_5 = Check(
-        label="Thứ tự trước–sau được tôn trọng",
+        label="Precedence is respected",
         ok=not c5_issues,
         detail="; ".join(c5_issues),
     )
@@ -141,22 +139,24 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
         if row.task_id is None or row.task_id not in tasks_by_id:
             continue
         if not (1 <= row.slot <= instance.m):
-            c6_issues.append(f"{row.task_id}: slot {row.slot} ngoài phạm vi [1, {instance.m}]")
+            c6_issues.append(
+                f"{row.task_id}: slot {row.slot} is outside the range [1, {instance.m}]"
+            )
             continue
         out_leg = plan.legs.get(("depot", row.task_id))
         back_leg = plan.legs.get((row.task_id, "depot"))
         if out_leg is None or back_leg is None or out_leg.time is None or back_leg.time is None:
-            c6_issues.append(f"{row.task_id}: không có đường đi-về trong bảng chặng")
+            c6_issues.append(f"{row.task_id}: no round trip in the leg table")
             continue
         round_trip = out_leg.time + back_leg.time
         slot_len = instance.slots[row.slot - 1]
         if round_trip > slot_len:
             c6_issues.append(
-                f"{row.task_id}: đi-về {round_trip} phút > Slot {row.slot} ({slot_len} phút)"
+                f"{row.task_id}: round trip {round_trip} min > Slot {row.slot} ({slot_len} min)"
             )
 
     check_6 = Check(
-        label="Đi-về vừa độ dài slot",
+        label="Round trips fit their slots",
         ok=not c6_issues,
         detail="; ".join(c6_issues),
     )

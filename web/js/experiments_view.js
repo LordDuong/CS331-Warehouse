@@ -1,5 +1,5 @@
 /**
- * View 4: "Thí nghiệm" (Part F) — hiển thị 4 bảng tổng hợp CSV có sắp xếp cột và 16 biểu đồ PNG
+ * View 4: "Thí nghiệm" (Part F) — hiển thị 4 bảng tổng hợp CSV có sắp xếp cột và 14 biểu đồ PNG
  * đã sao chép vào ``web/bundle/results/`` bởi ``web/build.py`` (MS15 §4.6, MS17). Trang không chạy
  * lại thí nghiệm trên trình duyệt.
  */
@@ -7,54 +7,52 @@
 const EXPERIMENTS = [
   {
     id: "exp1_search",
-    title: "Exp 1 — Tìm đường Base (5 thuật toán)",
+    title: "Exp 1 — Path search, Standard (5 algorithms)",
     highlight:
-      "Kiểm tra UCS = A* có 0 sai lệch trên 3.150 lượt và nhận diện 100% ca không tới được; ở lưới 50×50 có trọng số, A* mở rộng TB 333,64 node so với UCS 1.234,74 (giảm 3,70×).",
+      "UCS and A* agree on every run (0 mismatches over 3,150 runs) and 100% of unreachable cases are detected. On weighted 50×50 grids A* expands 333.64 nodes on average versus 1,234.74 for UCS (3.70× fewer).",
     csv: "bundle/results/exp1_search_summary.csv",
     charts: [
-      { file: "bundle/results/exp1_search_expanded.png", caption: "Số node mở rộng theo kích thước lưới" },
-      { file: "bundle/results/exp1_search_cost_ratio.png", caption: "Tỷ số chi phí so với tối ưu (UCS)" },
-      { file: "bundle/results/exp1_search_time.png", caption: "Thời gian chạy thuật toán (ms)" },
+      { file: "bundle/results/exp1_search_expanded.png", caption: "Expanded nodes by grid size" },
+      { file: "bundle/results/exp1_search_cost_ratio.png", caption: "Cost ratio to the optimum (UCS)" },
+      { file: "bundle/results/exp1_search_time.png", caption: "Algorithm running time (ms)" },
     ],
   },
   {
     id: "exp2_csp",
-    title: "Exp 2 — Xếp lịch CSP Base (3 phương pháp)",
+    title: "Exp 2 — CSP scheduling, Standard (3 methods)",
     highlight:
-      "Mâu thuẫn kết luận giữa 3 phương pháp bằng 0 (2 lượt timeout trên 1.440 lượt); số lời gọi đệ quy cực đại giảm từ 1.719.325 (bt) xuống 991.564 (bt_mrv_fc).",
+      "The 3 methods never contradict each other (2 timeouts over 1,440 runs). The maximum number of recursive calls drops from 1,719,325 (bt) to 991,564 (bt_mrv_fc).",
     csv: "bundle/results/exp2_csp_summary.csv",
     charts: [
-      { file: "bundle/results/exp2_csp_calls.png", caption: "Số lời gọi đệ quy CSP" },
-      { file: "bundle/results/exp2_csp_time.png", caption: "Thời gian giải CSP (ms)" },
-      { file: "bundle/results/exp2_csp_status.png", caption: "Phân bố trạng thái khả thi / vô nghiệm / timeout" },
+      { file: "bundle/results/exp2_csp_calls.png", caption: "Recursive CSP calls" },
+      { file: "bundle/results/exp2_csp_time.png", caption: "CSP solving time (ms)" },
+      { file: "bundle/results/exp2_csp_status.png", caption: "Share of feasible / infeasible / timeout" },
     ],
   },
   {
     id: "exp2p_energy_csp",
-    title: "Exp 2+ — Xếp lịch CSP Base + pin",
+    title: "Exp 3 — CSP scheduling, Extended (3 methods)",
     highlight:
-      "0 mâu thuẫn giữa 3 phương pháp trên 1.080 lượt (6 timeout); lời gọi TB giảm mạnh từ 10.223,4 (bt) xuống 105,7 (bt_mrv_fc), trung vị từ 27,0 xuống 14,0.",
+      "0 contradictions between the 3 methods over 1,080 runs (6 timeouts). Mean calls drop sharply from 10,223.4 (bt) to 105.7 (bt_mrv_fc); the median drops from 27.0 to 14.0.",
     csv: "bundle/results/exp2p_energy_csp_summary.csv",
     charts: [
-      { file: "bundle/results/exp2p_energy_csp_calls.png", caption: "Số lời gọi đệ quy CSP có pin" },
-      { file: "bundle/results/exp2p_energy_csp_time.png", caption: "Thời gian giải CSP có pin (ms)" },
-      { file: "bundle/results/exp2p_energy_csp_status.png", caption: "Tỷ lệ trạng thái theo họ tham số" },
-      { file: "bundle/results/exp2p_energy_csp_diagnosis.png", caption: "Phân bố nguyên nhân chẩn đoán 5 bước" },
+      { file: "bundle/results/exp2p_energy_csp_calls.png", caption: "Recursive calls of the battery-aware CSP" },
+      { file: "bundle/results/exp2p_energy_csp_time.png", caption: "Solving time of the battery-aware CSP (ms)" },
+      { file: "bundle/results/exp2p_energy_csp_status.png", caption: "Status shares by parameter family" },
+      { file: "bundle/results/exp2p_energy_csp_diagnosis.png", caption: "Causes found by the 5-step diagnosis" },
     ],
   },
   {
     id: "exp3p_battery",
-    title: "Exp 3+ — Ngưỡng pin, quy mô đội robot, trạm sạc & thuật toán chặng",
+    title: "Exp 4 — Battery threshold, fleet size & station sharing",
     highlight:
-      "Năm câu hỏi về pin trên cùng bộ mã: (A) trên 30 instance Base-feasible, vùng khó nhất nằm quanh α = 1,75 (dễ – khó – dễ) và cả 5 mốc demo (27/28, x = 1/2/3) khớp số tính tay; (B) 6 task/4 slot cần ≥ 2 robot, pin TB giảm từ 3,25× (2R/0K) xuống 2,75× (2R/1–2K) và 2,00× (3R/2K); (C) 1 trạm cho 2 robot đủ khi tải nhẹ (85% ở N=2, α=1,5) nhưng sụt mạnh khi đầy tải — ở α=1,5 thêm trạm thứ 2 tốt hơn sạc nhanh ρ=2 (43% vs 36% TB); (D) chỉ các ô gần hành lang depot–pickup (độ vòng ≤ 4,5 phút) mới khả thi 31,1%, xa hơn gần như 0%; (E) dùng BFS/Greedy/DFS làm mất 21–71 điểm % khả thi so với UCS/A*.",
+      "Three battery questions on the same code: (A) on 30 Standard-feasible instances the hardest region lies around α = 1.75 (easy – hard – easy), and all 5 demo checkpoints (27/28, x = 1/2/3) match the hand-computed values; (B) 6 tasks in 4 slots need at least 2 robots, and the median minimum battery drops from 3.25× (2 robots, no station) to ≤ 2.75× (2 robots, 1–2 stations) and ≤ 2.00× (3 robots, 2 stations); (C) one station for 2 robots is enough under light load (85% at N = 2, α = 1.5) but drops sharply at full load. At α = 1.5 a second station beats fast charging with ρ = 2 (43% vs 36% on average).",
     csv: "bundle/results/exp3p_battery_summary.csv",
     charts: [
-      { file: "bundle/results/exp3p_battery_threshold.png", caption: "Phần A — Tỷ lệ khả thi theo hệ số pin α và các mốc demo" },
-      { file: "bundle/results/exp3p_battery_hardness.png", caption: "Phần A — Số lời gọi và thời gian CSP theo α (đỉnh khó tại α = 1,75)" },
-      { file: "bundle/results/exp3p_battery_fleet.png", caption: "Phần B — Pin tối thiểu (× chuyến đi-về TB) và tỷ lệ khả thi theo số robot × số trạm" },
-      { file: "bundle/results/exp3p_battery_sharing.png", caption: "Phần C — Dùng chung trạm sạc cho 2 robot khi khối lượng N tăng (α = 1,5 và 2,5)" },
-      { file: "bundle/results/exp3p_battery_placement.png", caption: "Phần D — Bản đồ vị trí đặt 1 trạm sạc và tỷ lệ khả thi theo độ vòng TB" },
-      { file: "bundle/results/exp3p_battery_algorithms.png", caption: "Phần E — Ảnh hưởng của 5 thuật toán tìm chặng tới tỷ lệ khả thi theo α" },
+      { file: "bundle/results/exp3p_battery_threshold.png", caption: "Part A — Feasible share by battery factor α, and demo checkpoints" },
+      { file: "bundle/results/exp3p_battery_hardness.png", caption: "Part A — CSP calls and time by α (hardest at α = 1.75)" },
+      { file: "bundle/results/exp3p_battery_fleet.png", caption: "Part B — Minimum battery (× mean round trip) and feasible share by robots × stations" },
+      { file: "bundle/results/exp3p_battery_sharing.png", caption: "Part C — Two robots sharing stations as the workload N grows (α = 1.5 and 2.5)" },
     ],
   },
 ];
@@ -129,7 +127,7 @@ function buildSortableTable(container, headers, dataRows) {
         const na = Number(va);
         const nb = Number(vb);
         const bothNum = va !== "" && vb !== "" && Number.isFinite(na) && Number.isFinite(nb);
-        const cmp = bothNum ? na - nb : String(va).localeCompare(String(vb), "vi");
+        const cmp = bothNum ? na - nb : String(va).localeCompare(String(vb), "en");
         return sortAsc ? cmp : -cmp;
       });
     }
@@ -143,7 +141,7 @@ function buildSortableTable(container, headers, dataRows) {
       th.className = "sortable-th";
       const arrow = sortCol === idx ? (sortAsc ? " ▲" : " ▼") : " ⇅";
       th.textContent = `${colName}${arrow}`;
-      th.title = "Bấm để sắp xếp cột này";
+      th.title = "Click to sort by this column";
       th.addEventListener("click", () => {
         if (sortCol === idx) {
           sortAsc = !sortAsc;
@@ -197,11 +195,7 @@ export class ExperimentsView {
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Thí nghiệm (Exp 1, 2, 2+, 3+)</h2>
-            <p class="card-subtitle">
-              Kết quả bản đầy đủ (<code>seed = 0</code>) sao chép từ <code>results/</code>.
-              Bấm tiêu đề cột bất kỳ để sắp xếp; bấm vào hình để phóng to. Trang không chạy lại thí nghiệm.
-            </p>
+            <h2 class="card-title">Experiments</h2>
           </div>
           <div class="exp-jump-nav">${navButtons}</div>
         </div>
@@ -211,8 +205,8 @@ export class ExperimentsView {
 
       <div id="exp-lightbox" class="exp-lightbox hidden" role="dialog" aria-modal="true">
         <div class="exp-lightbox-inner">
-          <button id="exp-lightbox-close" type="button" class="btn btn-sm">✕ Đóng</button>
-          <img id="exp-lightbox-img" alt="Biểu đồ thí nghiệm phóng to">
+          <button id="exp-lightbox-close" type="button" class="btn btn-sm">✕ Close</button>
+          <img id="exp-lightbox-img" alt="Enlarged experiment chart">
           <div id="exp-lightbox-cap" class="muted"></div>
         </div>
       </div>
@@ -243,9 +237,9 @@ export class ExperimentsView {
         <p class="exp-highlight">${escapeHtml(exp.highlight)}</p>
         <div class="exp-charts-grid"></div>
         <details class="exp-csv-details" open>
-          <summary><strong>Bảng tổng hợp CSV</strong> (<span class="mono">${escapeHtml(exp.csv.split("/").pop())}</span> — bấm tiêu đề cột để sắp xếp)</summary>
+          <summary><strong>Summary table (CSV)</strong> (<span class="mono">${escapeHtml(exp.csv.split("/").pop())}</span> — click a column header to sort)</summary>
           <div class="data-table-wrap exp-csv-wrap" style="margin-top:8px;">
-            <p class="muted">Đang tải bảng CSV...</p>
+            <p class="muted">Loading the CSV table...</p>
           </div>
         </details>
       `;
@@ -278,14 +272,14 @@ export class ExperimentsView {
         .then((text) => {
           const rows = parseCsv(text);
           if (rows.length < 2) {
-            csvWrap.innerHTML = '<p class="muted">Bảng CSV trống.</p>';
+            csvWrap.innerHTML = '<p class="muted">The CSV table is empty.</p>';
             return;
           }
           buildSortableTable(csvWrap, rows[0], rows.slice(1));
         })
         .catch(() => {
           csvWrap.innerHTML =
-            '<p class="muted">Chưa có dữ liệu trong <code>web/bundle/results/</code>. Hãy chạy lại <code>uv run python web/build.py</code>.</p>';
+            '<p class="muted">No data in <code>web/bundle/results/</code> yet. Run <code>uv run python web/build.py</code> again.</p>';
         });
     }
   }
@@ -295,12 +289,5 @@ export class ExperimentsView {
     this.container.querySelector("#exp-lightbox-img").src = src;
     this.container.querySelector("#exp-lightbox-cap").textContent = caption;
     lb.classList.remove("hidden");
-  }
-
-  scrollToExperiment(expId) {
-    const target = this.container.querySelector(`#exp-card-${expId}`);
-    if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
   }
 }

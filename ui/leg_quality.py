@@ -123,7 +123,7 @@ def compare_plans(
     Trả về dict theo đúng thứ tự khóa ``ALGO_ORDER`` (``bfs, dfs, ucs, greedy, astar``).
     """
     if mode not in ("base", "energy"):
-        raise ValueError(f"Chế độ lập lịch không hợp lệ: '{mode}'. Chọn 'base' hoặc 'energy'.")
+        raise ValueError(f"Invalid planning mode: '{mode}'. Choose 'base' or 'energy'.")
 
     planner_fn = plan_base if mode == "base" else plan_energy
     return {

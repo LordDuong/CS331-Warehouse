@@ -63,56 +63,58 @@ def _apply_shelf_6_6(instance: Instance) -> Instance:
 BASE_STEPS: tuple[DemoStep, ...] = (
     DemoStep(
         id="base-1",
-        title="Nạp kho mẫu, tính đường cho mọi task",
+        title="Load the sample warehouse and route every task",
         apply=_identity,
         expect_status="solved",
         note=(
-            "Nạp kho mẫu chuẩn và tính bảng chặng đi-về cho 4 task A, B, C, D "
-            "(round trip lần lượt 16, 12, 8, 16 phút bằng A*/UCS)."
+            "Loads the sample warehouse and builds the round-trip table for the 4 tasks A, B, C, D "
+            "(round trips of 16, 12, 8 and 16 minutes with A*/UCS)."
         ),
     ),
     DemoStep(
         id="base-2",
-        title="Xếp lịch khả thi, vẽ từng chuyến trong slot",
+        title="Build a feasible schedule and draw every trip",
         apply=_identity,
         expect_status="solved",
         note=(
-            "Giải CSP Base ra thời gian biểu khả thi thỏa mọi ràng buộc cửa sổ, "
-            "thứ tự B sau A và quyền làm task C của R2."
+            "Solves the Standard CSP for a feasible timetable that respects every window, "
+            "the order B after A, and the rule that only R2 may do task C."
         ),
     ),
     DemoStep(
         id="base-3",
-        title="Đổi Slot 1 từ 16 xuống 15 phút",
+        title="Shorten Slot 1 from 16 to 15 minutes",
         apply=_apply_slot1_15,
         expect_status="infeasible",
         expect_code="task_domain_empty",
         expect_tasks=("A", "D"),
         note=(
-            "Slot 1 rút còn 15 phút trong khi Slot 2 dài 12 phút: cả task A (cửa sổ [1, 1]) "
-            "và task D (cửa sổ [1, 2]) đều cần 16 phút đi-về nên rỗng miền, bài toán vô nghiệm."
+            "Slot 1 drops to 15 minutes while Slot 2 is 12 minutes: task A (window [1, 1]) and "
+            "task D (window [1, 2]) both need 16 minutes, so their domains are empty: infeasible."
         ),
     ),
     DemoStep(
         id="base-4a",
-        title="Khôi phục Slot 1; R1 nghỉ Slot 2",
+        title="Restore Slot 1; R1 is off in Slot 2",
         apply=_apply_r1_off_slot2,
         expect_status="solved",
         note=(
-            "Khôi phục Slot 1 về 16 phút và cho R1 nghỉ ở Slot 2; lịch vẫn khả thi vì "
-            "B có thể chuyển sang Slot 3 hoặc giao cho R2 tùy phép gán."
+            "Slot 1 is back to 16 minutes and R1 is off in Slot 2; the plan is still feasible "
+            "because "
+            "B can move to Slot 3 or be given to R2, depending on the assignment."
         ),
     ),
     DemoStep(
         id="base-4b",
-        title="Khôi phục Slot 1; đặt kệ tại (6, 6)",
+        title="Restore Slot 1; place a shelf at (6, 6)",
         apply=_apply_shelf_6_6,
         expect_status="infeasible",
         expect_code="task_domain_empty",
         expect_tasks=("A",),
         note=(
-            "Đặt kệ tại (6, 6) buộc đường tới A phải vòng xa hơn (chuyến đi-về tăng từ 16 "
-            "lên 20 phút > 16 phút của Slot 1); D giữ nguyên 16 phút nên chỉ task A rỗng miền."
+            "A shelf at (6, 6) forces a longer route to A (its round trip grows from 16 to 20 "
+            "minutes "
+            "> 16 minutes of Slot 1); D keeps its 16 minutes, so only task A has an empty domain."
         ),
     ),
 )
@@ -161,82 +163,88 @@ def _apply_r2_b0_22_l_on(instance: Instance) -> Instance:
 ENERGY_STEPS: tuple[DemoStep, ...] = (
     DemoStep(
         id="energy-1",
-        title="Bước 1: B_max = 30 (lịch Base vẫn đúng)",
+        title="Step 1: B_max = 30 (the Standard plan still works)",
         apply=_apply_bmax_30,
         expect_status="solved",
         note=(
-            "Với B_max = 30, một robot làm A rồi B tốn 16 + 12 = 28 pin, robot kia làm D rồi C "
-            "tốn 16 + 8 = 24 pin; lịch Base vẫn khả thi không cần sạc (Base là trường hợp riêng)."
+            "With B_max = 30, one robot does A then B using 16 + 12 = 28 and the other does D "
+            "then C "
+            "using 16 + 8 = 24; the Standard plan stays feasible without charging (a special case)."
         ),
     ),
     DemoStep(
         id="energy-2",
-        title="Bước 2: B_max = 26 (sạc giữa lịch, dời B)",
+        title="Step 2: B_max = 26 (charge mid-plan, move B)",
         apply=_identity,
         expect_status="solved",
         note=(
-            "Sau Slot 1 cả hai robot còn 10 pin nên B (12 pin, 12 phút = L_2) không thể nằm ở "
-            "Slot 2. Robot làm B phải chỉ sạc ở K trong Slot 2 (10 → 8 → 16 → 14, sạc 8 phút) "
-            "rồi hoàn thành B ở Slot 3 (14 → 2)."
+            "After Slot 1 both robots have 10 left, so B (12 units, 12 minutes = L_2) cannot go in "
+            "Slot 2. The robot doing B must only charge at K in Slot 2 (10 → 8 → 16 → 14, 8 "
+            "minutes) "
+            "and then complete B in Slot 3 (14 → 2)."
         ),
     ),
     DemoStep(
         id="energy-3",
-        title="Bước 3: B_max = 15 (A, D vượt khả năng pin)",
+        title="Step 3: B_max = 15 (A, D exceed the battery)",
         apply=_apply_bmax_15,
         expect_status="infeasible",
         expect_code="task_battery",
         expect_tasks=("A", "D"),
         note=(
-            "A và D đều tốn 16 pin đi-về và chỉ xếp được vào Slot 1 (16 phút); ghé trạm K dài "
-            "20 phút > 16 phút nên cả A và D rỗng miền sau lọc pin U3 (chẩn đoán bước 2)."
+            "A and D both need 16 units per round trip and only fit in Slot 1 (16 minutes); "
+            "going via K "
+            "takes 20 > 16 minutes, so filter U3 empties both domains (diagnosis step 2)."
         ),
     ),
     DemoStep(
         id="energy-4",
-        title="Bước 4: B_max = 26, tắt trạm K",
+        title="Step 4: B_max = 26, station K off",
         apply=_apply_k_off,
         expect_status="infeasible",
         expect_code="chain_battery",
         expect_tasks=(),
         note=(
-            "Không còn trạm sạc nào bật (K = ∅). Mọi chuyến đơn lẻ đều ≤ 16 ≤ 26 nên U3 không "
-            "loại được giá trị nào, nhưng tổng chuỗi cho robot làm B cần 28 pin > 26 "
-            "(chẩn đoán bước 5: thiếu pin theo chuỗi slot, không có trạm sạc)."
+            "No station is on (K = ∅). Every single trip needs ≤ 16 ≤ 26, so U3 removes no value, "
+            "but the whole chain of the robot doing B needs 28 > 26 "
+            "(diagnosis step 5: not enough battery across the slots, no charging station)."
         ),
         expect_no_stations=True,
     ),
     DemoStep(
         id="energy-5",
-        title="Bước 5: Tắt trạm K + bật refill",
+        title="Step 5: station K off + refill on",
         apply=_apply_k_off_refill,
         expect_status="solved",
         note=(
-            "Bật cờ refill đặt lại pin về 26 đầu mỗi slot; mọi chuyến đơn lẻ đều ≤ 16 ≤ 26 nên "
-            "khả thi ngay không cần sạc, cho thấy độ khó đến từ ràng buộc pin mang qua slot."
+            "Refill resets the battery to 26 at each slot; every single trip needs ≤ 16 ≤ 26, so "
+            "the "
+            "plan is feasible without charging: the difficulty is the battery carried across slots."
         ),
     ),
     DemoStep(
         id="energy-6a",
-        title="Bước 6a: b0(R2) = 22, chỉ trạm K",
+        title="Step 6a: b0(R2) = 22, station K only",
         apply=_apply_r2_b0_22,
         expect_status="infeasible",
         expect_code="station_shortage",
         expect_tasks=(),
         note=(
-            "Sau Slot 1, R1 còn 10 pin (cần sạc ở Slot 2 cho B tốn 12 pin) và R2 còn 6 pin "
-            "(cần sạc ở Slot 2 cho C tốn 8 pin). Hai robot cùng tranh trạm K ở Slot 2; bỏ C4 "
-            "thì khả thi (chẩn đoán bước 4: thiếu trạm sạc)."
+            "After Slot 1, R1 has 10 left (must charge in Slot 2 for B, 12 units) and R2 has 6 "
+            "left "
+            "(must charge in Slot 2 for C, 8 units). Both compete for station K in Slot 2; "
+            "without C4 "
+            "the problem is feasible (diagnosis step 4: not enough charging stations)."
         ),
     ),
     DemoStep(
         id="energy-6b",
-        title="Bước 6b: b0(R2) = 22, bật thêm trạm L",
+        title="Step 6b: b0(R2) = 22, station L also on",
         apply=_apply_r2_b0_22_l_on,
         expect_status="solved",
         note=(
-            "Bật thêm trạm L giúp giải tỏa tranh chấp trạm ở Slot 2: một robot sạc tại K, robot "
-            "kia sạc tại L (về depot còn 10 pin), sau đó hoàn thành B và C ở Slot 3 (còn 2 pin)."
+            "Station L resolves the conflict in Slot 2: one robot charges at K and the other at L "
+            "(back at the depot with 10 left), then both complete B and C in Slot 3 (2 left)."
         ),
     ),
 )
@@ -265,45 +273,52 @@ def _apply_station_x3(instance: Instance) -> Instance:
 ENERGY_CHECKPOINTS: tuple[DemoStep, ...] = (
     DemoStep(
         id="no-station-27",
-        title="Mốc ngưỡng không trạm: B_max = 27",
+        title="No-station threshold: B_max = 27",
         apply=_apply_no_station_27,
         expect_status="infeasible",
         expect_code="chain_battery",
         expect_tasks=(),
-        note="Không trạm sạc, B_max = 27 < 28 nên vô nghiệm do thiếu pin theo chuỗi slot.",
+        note=(
+            "No charging station and B_max = 27 < 28: infeasible, not enough battery across slots."
+        ),
         expect_no_stations=True,
     ),
     DemoStep(
         id="no-station-28",
-        title="Mốc ngưỡng không trạm: B_max = 28",
+        title="No-station threshold: B_max = 28",
         apply=_apply_no_station_28,
         expect_status="solved",
-        note="Không trạm sạc, B_max = 28 vừa đủ cho chuỗi A+B (28) và D+C (24).",
+        note="No charging station; B_max = 28 just covers the chains A+B (28) and D+C (24).",
     ),
     DemoStep(
         id="station-x1",
-        title="Mốc khoảng cách trạm x = 1 (K tại (2, 4))",
+        title="Station distance x = 1 (K at (2, 4))",
         apply=_apply_station_x1,
         expect_status="solved",
-        note="Trạm K cách depot 1 phút (B_max = 26): sạc ở Slot 2 lãi ròng pin nên khả thi.",
+        note=(
+            "K is 1 minute from the depot (B_max = 26): charging in Slot 2 gains battery: feasible."
+        ),
     ),
     DemoStep(
         id="station-x2",
-        title="Mốc khoảng cách trạm x = 2 (K mặc định tại (1, 4))",
+        title="Station distance x = 2 (K at its default (1, 4))",
         apply=_identity,
         expect_status="solved",
-        note="Trạm K cách depot 2 phút (B_max = 26): sạc ở Slot 2 tăng pin 10 → 14 nên khả thi.",
+        note=(
+            "K is 2 minutes from the depot (B_max = 26): Slot 2 raises 10 → 14, so it is feasible."
+        ),
     ),
     DemoStep(
         id="station-x3",
-        title="Mốc khoảng cách trạm x = 3 (K tại (0, 4))",
+        title="Station distance x = 3 (K at (0, 4))",
         apply=_apply_station_x3,
         expect_status="infeasible",
         expect_code="chain_battery",
         expect_tasks=(),
         note=(
-            "Trạm K cách depot 3 phút (B_max = 26): đi-về mất 6 phút, chỉ còn 6 phút sạc ở "
-            "Slot 2 nên lãi ròng 0 pin (10 → 10), không đủ làm B ở Slot 3."
+            "K is 3 minutes from the depot (B_max = 26): 6 minutes of travel leave only 6 "
+            "minutes of "
+            "charging in Slot 2, a net gain of 0 (10 → 10), which is not enough for B in Slot 3."
         ),
         expect_no_stations=False,
     ),

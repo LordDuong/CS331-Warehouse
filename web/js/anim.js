@@ -135,11 +135,11 @@ export class RobotAnimator {
     this.controlsRoot.innerHTML = `
       <div class="anim-bar hidden" id="${this._id("bar")}">
         <div class="anim-controls-left">
-          <button id="${this._id("play")}" type="button" class="btn btn-primary btn-sm">▶ Chạy</button>
-          <button id="${this._id("prev")}" type="button" class="btn btn-sm" title="Lùi 1 phút">−1′</button>
-          <button id="${this._id("next")}" type="button" class="btn btn-sm" title="Tiến 1 phút">+1′</button>
-          <button id="${this._id("reset")}" type="button" class="btn btn-sm" title="Về phút 0">⏮ 0′</button>
-          <label class="inline-field">Tốc độ
+          <button id="${this._id("play")}" type="button" class="btn btn-primary btn-sm">▶ Play</button>
+          <button id="${this._id("prev")}" type="button" class="btn btn-sm" title="Back 1 minute">−1′</button>
+          <button id="${this._id("next")}" type="button" class="btn btn-sm" title="Forward 1 minute">+1′</button>
+          <button id="${this._id("reset")}" type="button" class="btn btn-sm" title="Back to minute 0">⏮ 0′</button>
+          <label class="inline-field">Speed
             <select id="${this._id("speed")}">
               <option value="0.5">×0.5</option>
               <option value="1">×1</option>
@@ -151,7 +151,7 @@ export class RobotAnimator {
         </div>
         <div class="anim-scrubber-wrap">
           <input id="${this._id("scrubber")}" type="range" min="0" max="1" step="0.05" value="0">
-          <span id="${this._id("time")}" class="anim-time mono">t = 0.0 / 0 phút</span>
+          <span id="${this._id("time")}" class="anim-time mono">t = 0.0 / 0 min</span>
         </div>
       </div>
     `;
@@ -207,7 +207,7 @@ export class RobotAnimator {
     }
     this.playing = true;
     this._lastTs = null;
-    this._el("play").textContent = "⏸ Tạm dừng";
+    this._el("play").textContent = "⏸ Pause";
     this._rafId = requestAnimationFrame((ts) => this._tick(ts));
   }
 
@@ -219,7 +219,7 @@ export class RobotAnimator {
     }
     this._lastTs = null;
     const btn = this._el("play");
-    if (btn) btn.textContent = "▶ Chạy";
+    if (btn) btn.textContent = "▶ Play";
   }
 
   stepBy(deltaMinutes) {
@@ -266,7 +266,7 @@ export class RobotAnimator {
   _updateReadout() {
     const slot = this.instance ? activeSlotAtMinute(this.instance, this.minute) : null;
     const slotLabel = slot !== null ? ` · Slot ${slot}` : "";
-    this._el("time").textContent = `t = ${this.minute.toFixed(1)} / ${this.horizon} phút${slotLabel}`;
+    this._el("time").textContent = `t = ${this.minute.toFixed(1)} / ${this.horizon} min${slotLabel}`;
   }
 
   _emit() {

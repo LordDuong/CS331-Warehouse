@@ -48,8 +48,6 @@ _EXP3P_CHARTS: tuple[tuple[str, str], ...] = (
         "Phần B — Pin tối thiểu (× chuyến đi-về TB) và tỷ lệ khả thi theo số robot & số trạm",
     ),
     ("sharing", "Phần C — Dùng chung 1 trạm cho 2 robot khi khối lượng N tăng (α = 1.5 và 2.5)"),
-    ("placement", "Phần D — Bản đồ vị trí đặt 1 trạm sạc (instance 0) và khả thi theo độ vòng TB"),
-    ("algorithms", "Phần E — Tỷ lệ khả thi theo 5 thuật toán tìm chặng và hệ số pin α"),
 )
 
 
@@ -101,7 +99,7 @@ def _exp2_check_summary(raw_df: pd.DataFrame) -> str:
 
 
 def _exp2p_check_summary(raw_df: pd.DataFrame) -> str:
-    """Tạo chuỗi kiểm tra nhất quán kết luận của Exp 2+ từ bảng kết quả thô."""
+    """Tạo chuỗi kiểm tra nhất quán kết luận của Exp 3 từ bảng kết quả thô."""
     disagreements = exp2p_energy_csp.status_disagreements(raw_df)
     n_timeout = int((raw_df["status"] == "timeout").sum())
     return (
@@ -112,7 +110,7 @@ def _exp2p_check_summary(raw_df: pd.DataFrame) -> str:
 
 
 def _exp3p_check_summary(raw_df: pd.DataFrame) -> str:
-    """Tạo chuỗi tóm tắt Exp 3+: Phần A (ngưỡng, vùng khó nhất) và Phần B (min α theo đội robot)."""
+    """Tạo chuỗi tóm tắt Exp 4: Phần A (ngưỡng, vùng khó nhất) và Phần B (min α theo đội robot)."""
     summary = exp3p_battery.summarize(raw_df)
     disagreements = summary.attrs["status_disagreements"]
     hardest = summary.attrs.get("hardest_alpha")
@@ -126,7 +124,7 @@ def _exp3p_check_summary(raw_df: pd.DataFrame) -> str:
             k = int(r["robots"])
             s = int(r["stations"])
             if float(r["share_base_infeasible"]) >= 1.0:
-                cells.append(f"{k}R/{s}K: Base-infeas")
+                cells.append(f"{k}R/{s}K: Standard-infeas")
             elif pd.notna(r["median_min_alpha"]):
                 cells.append(
                     f"{k}R/{s}K: α={float(r['median_min_alpha']):.2f} "
@@ -141,7 +139,7 @@ def _exp3p_check_summary(raw_df: pd.DataFrame) -> str:
         f"Phần A — mâu thuẫn kết luận (ngoài timeout): **{disagreements}**, "
         f"vùng khó nhất (`bt_mrv_fc`): **{hardest_str}** · "
         f"Phần B (trung vị min α & % khả thi ≤ 4.0): **{part_b_str}** · "
-        f"Bỏ qua Base-infeasible: `{skipped}` · "
+        f"Bỏ qua Standard-infeasible: `{skipped}` · "
         f"Hết thời gian: **{n_timeout}** · "
         f"Tổng dòng: **{len(raw_df)}**"
     )
@@ -229,7 +227,7 @@ def _run_quick_base_experiments() -> None:
 
 
 def _run_quick_energy_experiments() -> None:
-    """Chạy Exp 2+ và Exp 3+ ở chế độ nhanh (``quick=True``) và lưu vào ``results/quick/``."""
+    """Chạy Exp 3 và Exp 4 ở chế độ nhanh (``quick=True``) và lưu vào ``results/quick/``."""
     _run_quick_modules((exp2p_energy_csp, exp3p_battery))
 
 
@@ -268,14 +266,14 @@ def render_base_experiments() -> None:
     full_dir = REPO_ROOT / "results"
     st.markdown("### Kết quả chạy đầy đủ (`results/`)")
     _render_experiment_block(
-        title="Exp 1 — So sánh 5 thuật toán tìm đường (Base)",
+        title="Exp 1 — So sánh 5 thuật toán tìm đường (Standard)",
         module_name="experiments.exp1_search",
         exp_name=exp1_search.NAME,
         chart_specs=_EXP1_CHARTS,
         target_dir=full_dir,
     )
     _render_experiment_block(
-        title="Exp 2 — So sánh 3 phương pháp giải CSP (Base)",
+        title="Exp 2 — So sánh 3 phương pháp giải CSP (Standard)",
         module_name="experiments.exp2_csp",
         exp_name=exp2_csp.NAME,
         chart_specs=_EXP2_CHARTS,
@@ -284,21 +282,18 @@ def render_base_experiments() -> None:
 
 
 def _render_energy_blocks(target_dir: Path, *, quick: bool) -> None:
-    """Hiển thị 2 khối kết quả Exp 2+ và Exp 3+ từ ``target_dir``."""
+    """Hiển thị 2 khối kết quả Exp 3 và Exp 4 từ ``target_dir``."""
     suffix = " (bản nhanh)" if quick else ""
     flag = " --quick" if quick else ""
     _render_experiment_block(
-        title=f"Exp 2+{suffix} — So sánh các phương pháp giải CSP Base + pin",
+        title=f"Exp 3{suffix} — So sánh các phương pháp giải CSP Extended",
         module_name=f"experiments.exp2p_energy_csp{flag}",
         exp_name=exp2p_energy_csp.NAME,
         chart_specs=_EXP2P_CHARTS,
         target_dir=target_dir,
     )
     _render_experiment_block(
-        title=(
-            f"Exp 3+{suffix} — Ngưỡng pin, quy mô đội robot, dùng chung trạm, "
-            "vị trí trạm & thuật toán chặng"
-        ),
+        title=(f"Exp 4{suffix} — Ngưỡng pin, quy mô đội robot và dùng chung trạm sạc"),
         module_name=f"experiments.exp3p_battery{flag}",
         exp_name=exp3p_battery.NAME,
         chart_specs=_EXP3P_CHARTS,
@@ -307,17 +302,17 @@ def _render_energy_blocks(target_dir: Path, *, quick: bool) -> None:
 
 
 def render_energy_experiments() -> None:
-    """Hiển thị kết quả Exp 2+ và Exp 3+ từ ``results/`` và nút chạy bản nhanh (đặc tả §15)."""
+    """Hiển thị kết quả Exp 3 và Exp 4 từ ``results/`` và nút chạy bản nhanh (đặc tả §15)."""
     st.markdown(
-        "Đọc bảng tổng hợp và biểu đồ Base + pin (Exp 2+, Exp 3+) từ thư mục `results/`. "
+        "Đọc bảng tổng hợp và biểu đồ Extended (Exp 3, Exp 4) từ thư mục `results/`. "
         "Bấm **Chạy bản nhanh** để tái chạy cấu hình gọn (lưu tại `results/quick/`)."
     )
 
     if st.button("Chạy bản nhanh", key="exp_energy_quick"):
-        with st.spinner("Đang chạy bản nhanh Exp 2+ và Exp 3+ (lưu vào results/quick/)..."):
+        with st.spinner("Đang chạy bản nhanh Exp 3 và Exp 4 (lưu vào results/quick/)..."):
             _run_quick_energy_experiments()
         st.session_state[_ENERGY_QUICK_READY_KEY] = True
-        st.success("Đã chạy xong bản nhanh Exp 2+ và Exp 3+ (kết quả lưu trong `results/quick/`).")
+        st.success("Đã chạy xong bản nhanh Exp 3 và Exp 4 (kết quả lưu trong `results/quick/`).")
 
     if st.session_state.get(_ENERGY_QUICK_READY_KEY):
         quick_dir = results_dir(quick=True)

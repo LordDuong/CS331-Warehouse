@@ -260,12 +260,12 @@ def test_base_checks_demo_default_all_six_ok() -> None:
 
     checks = base_checks(inst, plan)
     assert [c.label for c in checks] == [
-        "Mọi task được giao đúng một lần",
-        "Không robot nào làm hai task trong một slot",
-        "Đúng cửa sổ slot và robot đủ điều kiện",
-        "Robot chỉ làm việc trong slot sẵn sàng",
-        "Thứ tự trước–sau được tôn trọng",
-        "Đi-về vừa độ dài slot",
+        "Every task is assigned exactly once",
+        "No robot does two tasks in one slot",
+        "Correct slot window and eligible robot",
+        "Robots only work in their available slots",
+        "Precedence is respected",
+        "Round trips fit their slots",
     ]
     assert all(c.ok for c in checks)
 

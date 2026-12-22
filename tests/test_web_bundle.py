@@ -64,7 +64,7 @@ def test_build_bundle_entries_and_determinism(tmp_path: Path) -> None:
     summary_csvs = sorted(p.name for p in results_dir.glob("*_summary.csv"))
     pngs = sorted(p.name for p in results_dir.glob("*.png"))
     assert len(summary_csvs) == 4
-    assert len(pngs) == 16
+    assert len(pngs) == 14
     assert manifest_a["results_files"] == sorted(summary_csvs + pngs)
     assert not list(results_dir.glob("*_raw.csv"))
 

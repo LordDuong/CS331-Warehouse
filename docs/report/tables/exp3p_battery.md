@@ -1,10 +1,10 @@
-# Bảng kết quả Exp 3+ — Ngưỡng pin, đội robot, trạm sạc và thuật toán chặng
+# Bảng kết quả Exp 4 — Ngưỡng pin, đội robot và trạm sạc
 
 - **Nguồn dữ liệu:** `results/exp3p_battery_summary.csv` (lệnh tái lập: `uv run python -m experiments.exp3p_battery --seed 0`).
-- **Biểu đồ kèm theo:** [`exp3p_battery_threshold.png`](../../../results/exp3p_battery_threshold.png), [`exp3p_battery_hardness.png`](../../../results/exp3p_battery_hardness.png), [`exp3p_battery_fleet.png`](../../../results/exp3p_battery_fleet.png), [`exp3p_battery_sharing.png`](../../../results/exp3p_battery_sharing.png), [`exp3p_battery_placement.png`](../../../results/exp3p_battery_placement.png), [`exp3p_battery_algorithms.png`](../../../results/exp3p_battery_algorithms.png).
-- **Kiểm tra chéo (4,383 dòng thô):** Phần A giữ `30` instance Base-feasible; số lượt rút Base-infeasible bị bỏ qua theo phần = `{'A': 6, 'B': 0, 'C': 0, 'D': 0, 'E': 0}`; mâu thuẫn kết luận (Phần A) = `0`; đỉnh khó nhất (`bt_mrv_fc`) tại `α = 1.75`.
+- **Biểu đồ kèm theo:** [`exp3p_battery_threshold.png`](../../../results/exp3p_battery_threshold.png), [`exp3p_battery_hardness.png`](../../../results/exp3p_battery_hardness.png), [`exp3p_battery_fleet.png`](../../../results/exp3p_battery_fleet.png), [`exp3p_battery_sharing.png`](../../../results/exp3p_battery_sharing.png).
+- **Kiểm tra chéo (3,324 dòng thô):** Phần A giữ `30` instance Standard-feasible; số lượt rút Standard-infeasible bị bỏ qua theo phần = `{'A': 6, 'B': 0, 'C': 0}`; mâu thuẫn kết luận (Phần A) = `0`; đỉnh khó nhất (`bt_mrv_fc`) tại `α = 1.75`.
 
-## Bảng 3+a — Tỷ lệ khả thi và chi phí giải theo hệ số ngưỡng `α`
+## Bảng 4a — Tỷ lệ khả thi và chi phí giải theo hệ số ngưỡng `α`
 
 | α | B_max TB | Phương pháp | Khả thi | Vô nghiệm | Lời gọi (med / mean / max) | Backtrack (med) | Thời gian trung vị (ms) |
 | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
@@ -54,7 +54,7 @@
 | 4.00 | 68.47 | Backtracking + MRV | 100.0% | 0.0% | 11.0 / 12.1 / 19 | 0.0 | 2.4120 |
 | 4.00 | 68.47 | Backtracking + MRV + FC | 100.0% | 0.0% | 11.0 / 11.1 / 12 | 0.0 | 1.1948 |
 
-## Bảng 3+b — Các mốc kiểm chứng trên instance demo (đặc tả §12.2)
+## Bảng 4b — Các mốc kiểm chứng trên instance demo (đặc tả §12.2)
 
 | Mốc demo | Loại | B_max | Trạng thái | BT (gọi / bt / ms) | BT+MRV (gọi / bt / ms) | BT+MRV+FC (gọi / bt / ms) |
 | --- | --- | ---: | --- | ---: | ---: | ---: |
@@ -69,9 +69,9 @@
 | `demo-station-x2` | Mốc kiểm chứng | 26 | `solved` | 14 / 3 / 0.093 | 20 / 9 / 1.658 | 15 / 4 / 0.697 |
 | `demo-station-x3` | Mốc kiểm chứng | 26 | `infeasible` | 50 / 49 / 0.394 | 13 / 12 / 0.986 | 9 / 8 / 0.534 |
 
-## Bảng 3+c — Phần B: dung lượng pin tối thiểu (min α) theo số robot và số trạm
+## Bảng 4c — Phần B: dung lượng pin tối thiểu (min α) theo số robot và số trạm
 
-| Số robot (k) | Số trạm (s) | Số kho | Vô nghiệm Base | Khả thi (α ≤ 4.0) | Trung vị min α | P90 min α | Trung vị min B_max | Số cận trên | Chẩn đoán chính |
+| Số robot (k) | Số trạm (s) | Số kho | Vô nghiệm Standard | Khả thi (α ≤ 4.0) | Trung vị min α | P90 min α | Trung vị min B_max | Số cận trên | Chẩn đoán chính |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | 1 | 0 | 20 | 100.0% | 0.0% | — | — | — | 0 | — |
 | 1 | 1 | 20 | 100.0% | 0.0% | — | — | — | 0 | — |

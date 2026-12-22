@@ -66,9 +66,9 @@ LEVEL_PARAMS: dict[str, tuple[float, float, float]] = {
     "low": (0.1, 0.2, 0.1),
     "high": (0.25, 0.4, 0.3),
 }
-LEVEL_LABELS_VI: dict[str, str] = {
-    "low": "Mức ràng buộc thấp (low)",
-    "high": "Mức ràng buộc cao (high)",
+LEVEL_LABELS: dict[str, str] = {
+    "low": "Low constraint level",
+    "high": "High constraint level",
 }
 
 _GRID_SIZE = 10
@@ -284,13 +284,13 @@ def plot(df: pd.DataFrame) -> list[Figure]:
         else:
             ax.set_yscale("log")
         ax.set_xticks(task_vals, [str(v) for v in task_vals])
-        ax.set_xlabel("Số task (2 robot)")
-        ax.set_ylabel("Trung vị số lời gọi đệ quy (thang log)")
-        ax.set_title(LEVEL_LABELS_VI[level], fontsize=11, fontweight="bold")
+        ax.set_xlabel("Number of tasks (2 robots)")
+        ax.set_ylabel("Median recursive calls (log scale)")
+        ax.set_title(LEVEL_LABELS[level], fontsize=11, fontweight="bold")
         style_axes(ax)
     axes_calls[0].legend(frameon=False, fontsize=9, loc="upper left")
     fig_calls.suptitle(
-        "Exp 2 — Trung vị số lời gọi đệ quy theo số task và phương pháp CSP",
+        "Exp 2 — Median recursive calls by number of tasks and CSP method",
         fontsize=12,
         y=1.02,
     )
@@ -316,13 +316,13 @@ def plot(df: pd.DataFrame) -> list[Figure]:
                 )
         ax.set_yscale("log")
         ax.set_xticks(task_vals, [str(v) for v in task_vals])
-        ax.set_xlabel("Số task (2 robot)")
-        ax.set_ylabel("Trung vị thời gian giải (ms, thang log)")
-        ax.set_title(LEVEL_LABELS_VI[level], fontsize=11, fontweight="bold")
+        ax.set_xlabel("Number of tasks (2 robots)")
+        ax.set_ylabel("Median solving time (ms, log scale)")
+        ax.set_title(LEVEL_LABELS[level], fontsize=11, fontweight="bold")
         style_axes(ax)
     axes_time[0].legend(frameon=False, fontsize=9, loc="upper left")
     fig_time.suptitle(
-        "Exp 2 — Trung vị thời gian giải CSP theo số task",
+        "Exp 2 — Median CSP solving time by number of tasks",
         fontsize=12,
         y=1.02,
     )
@@ -341,11 +341,7 @@ def plot(df: pd.DataFrame) -> list[Figure]:
         fam_df = summary[summary["family"] == family]
         fam_vals = sorted(int(v) for v in fam_df["family_value"].unique())
         prefix = "T" if family == "tasks" else "R"
-        fam_title = (
-            "Họ thay đổi số task (2 robot)"
-            if family == "tasks"
-            else "Họ thay đổi số robot (8 task)"
-        )
+        fam_title = "Varying tasks (2 robots)" if family == "tasks" else "Varying robots (8 tasks)"
 
         for col_idx, level in enumerate(LEVEL_ORDER):
             ax = axes_raw[row_idx][col_idx]
@@ -383,7 +379,7 @@ def plot(df: pd.DataFrame) -> list[Figure]:
                 solved_vals,
                 width=bar_w,
                 color=STATUS_COLORS["solved"],
-                label="Khả thi (solved)",
+                label="Feasible",
             )
             ax.bar(
                 positions,
@@ -391,7 +387,7 @@ def plot(df: pd.DataFrame) -> list[Figure]:
                 width=bar_w,
                 bottom=bottoms_inf,
                 color=STATUS_COLORS["infeasible"],
-                label="Vô nghiệm (infeasible)",
+                label="Infeasible",
             )
             ax.bar(
                 positions,
@@ -399,18 +395,16 @@ def plot(df: pd.DataFrame) -> list[Figure]:
                 width=bar_w,
                 bottom=bottoms_to,
                 color=STATUS_COLORS["timeout"],
-                label="Hết thời gian (timeout)",
+                label="Timeout",
             )
             ax.set_ylim(0.0, 1.05)
             ax.set_xticks(positions, tick_labels, fontsize=7.5)
-            ax.set_ylabel("Tỷ lệ trạng thái")
-            ax.set_title(
-                f"{fam_title} — {LEVEL_LABELS_VI[level]}", fontsize=10.5, fontweight="bold"
-            )
+            ax.set_ylabel("Share of statuses")
+            ax.set_title(f"{fam_title} — {LEVEL_LABELS[level]}", fontsize=10.5, fontweight="bold")
             style_axes(ax)
 
     handles, labels = axes_raw[0][0].get_legend_handles_labels()
-    fig_status.suptitle("Exp 2 — Phân bố trạng thái giải CSP (cột chồng)", fontsize=12, y=0.99)
+    fig_status.suptitle("Exp 2 — CSP solving status (stacked shares)", fontsize=12, y=0.99)
     fig_status.legend(
         handles,
         labels,
@@ -429,7 +423,7 @@ def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]
     """Điểm vào dòng lệnh: chạy Exp 2, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
     args = parse_args(
         argv,
-        description="Experiment 2 — So sánh 3 phương pháp giải CSP Base.",
+        description="Experiment 2 — So sánh 3 phương pháp giải CSP Standard.",
     )
     t0 = time.perf_counter()
     raw_df = run(quick=args.quick, seed=args.seed)

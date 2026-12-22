@@ -1,9 +1,9 @@
-# Smart Warehouse Robot Simulator (Base + pin)
+# Smart Warehouse Robot Simulator (Extended)
 
 Bộ mô phỏng lập kế hoạch cho đội robot lấy hàng trong kho thông minh (môn *Nhập môn Trí tuệ Nhân tạo*, Chương 3).
 
-- **Base (bắt buộc theo đề bài):** tự cài đặt 5 thuật toán tìm đường trên lưới 2D có trọng số (`BFS`, `DFS`, `UCS`, `Greedy Best-First`, `A*`) và bộ giải bài toán thỏa mãn ràng buộc CSP (`Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + Forward Checking`) để phân công từng task lấy hàng vào cặp `(robot, slot)`, chứng minh vô nghiệm và phân biệt rạch ròi với hết thời gian (`timeout`).
-- **Base + pin (phần mở rộng):** bổ sung dung lượng pin hữu hạn `B_max` và pin đầu `b0` mang qua các slot, trạm sạc đặt tách khỏi depot (tối đa 1 robot/trạm/slot, thời gian sạc tính trực tiếp vào slot), tìm đường độc lập trên trạng thái `(ô, pin)` có 2 quy tắc cắt tỉa, ràng buộc chuỗi `BATTERY_OK` có kiểm tra trên phép gán dở dang, và chẩn đoán vô nghiệm 5 bước.
+- **Standard (bắt buộc theo đề bài):** tự cài đặt 5 thuật toán tìm đường trên lưới 2D có trọng số (`BFS`, `DFS`, `UCS`, `Greedy Best-First`, `A*`) và bộ giải bài toán thỏa mãn ràng buộc CSP (`Backtracking`, `Backtracking + MRV`, `Backtracking + MRV + Forward Checking`) để phân công từng task lấy hàng vào cặp `(robot, slot)`, chứng minh vô nghiệm và phân biệt rạch ròi với hết thời gian (`timeout`).
+- **Extended (phần mở rộng):** bổ sung dung lượng pin hữu hạn `B_max` và pin đầu `b0` mang qua các slot, trạm sạc đặt tách khỏi depot (tối đa 1 robot/trạm/slot, thời gian sạc tính trực tiếp vào slot), tìm đường độc lập trên trạng thái `(ô, pin)` có 2 quy tắc cắt tỉa, ràng buộc chuỗi `BATTERY_OK` có kiểm tra trên phép gán dở dang, và chẩn đoán vô nghiệm 5 bước.
 - **Giao diện & thí nghiệm:** trang web tương tác `web/` (giao diện demo chính khi bảo vệ, xem mục [Trang web tương tác](#trang-web-tương-tác)), ứng dụng Streamlit 2 tab (`Base — đề bài` và `Base + pin`, dùng dự phòng và để chạy lại thí nghiệm nhanh), cùng 7 bộ thí nghiệm tái lập hoàn toàn theo `--seed`. Hai giao diện gọi chung một code Python nên số liệu luôn trùng nhau.
 
 ---
@@ -73,17 +73,16 @@ Sau đó mở trình duyệt tại **`http://localhost:8600`**.
 
 > **Lưu ý:** Không mở trực tiếp `web/index.html` bằng giao thức `file://`, vì chính sách bảo mật của trình duyệt chặn nạp Web Worker và `fetch("bundle/py.zip")` trên `file://`. Trang web dùng **module Web Worker** (`{ type: "module" }`), cần trình duyệt hiện đại có hỗ trợ module worker (Chrome, Edge hoặc Firefox phiên bản hiện hành).
 
-### Tính năng (đầy đủ 5 tab)
+### Tính năng (4 tab, giao diện tiếng Anh)
 
-- **Tab 1 — `Kho & lịch Base`** và **Tab 2 — `Base + pin`**:
+- **Tab 1 — `Standard`** (bài toán Standard của đề) và **Tab 2 — `Extended`** (thêm pin và trạm sạc):
   - Vẽ địa hình trực tiếp bằng chuột (kéo thả kệ `#`, ô thường `.`, ô chậm `~`), đặt/chọn Depot, Task, Trạm sạc (Tab 2) và Xoá điểm; đổi kích thước lưới `2–30`, tạo kho mới trống, sinh kho ngẫu nhiên theo seed (`8–20`), hoàn tác/làm lại (`Ctrl+Z` / `Ctrl+Y`), xuất/nhập tệp JSON chuẩn `data/*.json`.
-  - Kiểm tra hợp lệ trực tiếp qua `instance_io` sau mỗi chỉnh sửa (hiển thị thông báo lỗi tiếng Việt dưới lưới và khoá nút **Lập lịch** khi chưa hợp lệ).
-  - Đầy đủ 5 bước demo Base và 7 bước demo Base + pin kèm thanh đối chiếu `Kỳ vọng … • Thực tế … ✓/✗`, tô nhấn ô `(6, 6)` ở bước 4b, chế độ **🎙 Thuyết minh** hướng dẫn từng bước (`Tiếp` / `Lùi`), và nút **Dừng** để ngắt phép tính dài mà vẫn giữ nguyên kho đang sửa.
+  - Kiểm tra hợp lệ trực tiếp qua `instance_io` sau mỗi chỉnh sửa (hiển thị thông báo lỗi dưới lưới và khoá nút **Plan** khi chưa hợp lệ).
+  - Đầy đủ 5 bước demo Standard và 7 bước demo Extended kèm thanh đối chiếu `Expected … • Actual … ✓/✗`, tô nhấn ô `(6, 6)` ở bước 4b, và nút **Stop** để ngắt phép tính dài mà vẫn giữ nguyên kho đang sửa.
   - **Hoạt hình robot theo thời gian:** chạy/tạm dừng, bước `±1′`, tốc độ `×0.5–×8`, thanh kéo `0…horizon`; robot di chuyển mượt kèm nhãn task, thanh pin (đổi màu vàng khi sạc, đỏ khi `≤ μ + 2` ở Tab 2), dấu `✓` trên task đã lấy, thanh playhead đồng bộ trên biểu đồ Gantt/pin và tô sáng slot hiện tại trên thời gian biểu.
-  - Bản đồ SVG phủ lộ trình đồng bộ màu `ROUTE_COLORS`, lớp nhiệt `energy map` (Tab 2), biểu đồ Gantt SVG có đoạn sạc gạch chéo, biểu đồ pin SVG (Tab 2), bảng kiểm tra 6 tiêu chí độc lập (Tab 1), hộp **Vì sao?** kèm liên kết từ điển thuật ngữ (rê chuột xem tóm tắt, bấm mở ngăn kéo chi tiết), hộp cảnh báo chất lượng bảng chặng (`leg_quality`), bảng đối chiếu **"Thuật toán nào dùng được với pin?"** (Tab 2), khung **So sánh 5 thuật toán trên kho này** (bấm từng dòng để xem lộ trình ngay trên lưới), bảng chặng / bảng chế độ hoạt động và truy vấn độc lập **Tìm đường có pin (M2)** (có nút **Chạy cả 5**).
-- **Tab 3 — `Tìm đường từng bước`:** phát lại từng bước quá trình mở rộng của 1 hoặc 2 thuật toán song song (mặc định `BFS` vs `A*`) trên kho hiện tại của Tab 1 hoặc kho ngẫu nhiên Exp 1 (`10×10 / 20×20 / 50×50`, ví dụ seed `100100`, `105000`), hiển thị frontier / closed / ô vừa mở / đường đi cuối, bộ đếm trực tiếp và bảng so sánh đủ 5 thuật toán.
-- **Tab 4 — `Thí nghiệm`:** xem 4 bảng tổng hợp CSV có sắp xếp cột và 16 biểu đồ PNG phóng to của `Exp 1, 2, 2+, 3+` được đóng gói từ `results/` vào `web/bundle/results/` (không chạy lại thí nghiệm trong trình duyệt).
-- **Tab 5 — `Hỏi đáp bảo vệ`:** ngân hàng câu hỏi trích từ mục §9.2 của toàn bộ nhật ký cột mốc (`MS00`–`MS14`), hỗ trợ tìm kiếm nhanh, lọc theo thành viên `TV1–TV5`, mở/thu gọn tất cả và nút **Xem trên trang** để chuyển thẳng sang minh họa tương ứng.
+  - Bản đồ SVG phủ lộ trình đồng bộ màu `ROUTE_COLORS`, lớp nhiệt `energy map` (Tab 2), biểu đồ Gantt SVG có đoạn sạc gạch chéo, biểu đồ pin SVG (Tab 2), bảng kiểm tra 6 tiêu chí độc lập (Tab 1), hộp **Why this result?** kèm liên kết từ điển thuật ngữ (rê chuột xem tóm tắt, bấm mở ngăn kéo chi tiết), hộp cảnh báo chất lượng bảng chặng (`leg_quality`), bảng đối chiếu **"Which algorithms work with batteries?"** (Tab 2), khung **Compare the 5 algorithms on this warehouse** (bấm từng dòng để xem lộ trình ngay trên lưới), bảng chặng / bảng chế độ hoạt động và truy vấn độc lập **Battery-aware path search** (có nút **Run all 5**).
+- **Tab 3 — `Step-by-Step Search`:** phát lại từng bước quá trình mở rộng của 1 hoặc 2 thuật toán song song (mặc định `BFS` vs `A*`) trên kho hiện tại của Tab 1 hoặc kho ngẫu nhiên Exp 1 (`10×10 / 20×20 / 50×50`, ví dụ seed `100100`, `105000`), hiển thị frontier / closed / ô vừa mở / đường đi cuối, tốc độ từ `0.25` đến `120` bước/giây, bộ đếm trực tiếp và bảng so sánh đủ 5 thuật toán.
+- **Tab 4 — `Experiments`:** xem 4 bảng tổng hợp CSV có sắp xếp cột và 14 biểu đồ PNG phóng to của `Exp 1, 2, 3, 4` được đóng gói từ `results/` vào `web/bundle/results/` (không chạy lại thí nghiệm trong trình duyệt).
 
 ### Dùng hoàn toàn offline (tùy chọn, thao tác thủ công)
 
@@ -125,7 +124,7 @@ Mặc định nạp [`data/assignment_energy.json`](data/assignment_energy.json)
 
 | Bước | Nút cần bấm trên giao diện | Kết quả kỳ vọng |
 |---|---|---|
-| 1 | **`Bước 1: B_max = 30 (lịch Base vẫn đúng)`** | **Khả thi**. Robot làm `A + B` hết `28` pin, robot kia làm `D + C` hết `24` pin (`≤ 30`); không cần sạc — chứng minh Base là trường hợp riêng. |
+| 1 | **`Bước 1: B_max = 30 (lịch Base vẫn đúng)`** | **Khả thi**. Robot làm `A + B` hết `28` pin, robot kia làm `D + C` hết `24` pin (`≤ 30`); không cần sạc — chứng minh Standard là trường hợp riêng. |
 | 2 | **`Bước 2: B_max = 26 (sạc giữa lịch, dời B)`** | **Khả thi (đổi lịch)**. Sau Slot 1 cả hai robot còn `10` pin nên `B` (`12` pin, `12′ = L_2`) không thể ở Slot 2; robot làm `B` phải **Chỉ sạc** tại trạm `K` ở Slot 2 (`10 → 8 → 16 → 14`, sạc `8′`) rồi làm `B` ở Slot 3 (`14 → 2`). Biểu đồ Gantt hiện đoạn sạc gạch chéo và biểu đồ pin giải thích trực quan. |
 | 3 | **`Bước 3: B_max = 15 (A, D vượt khả năng pin)`** | **Vô nghiệm — Chẩn đoán Bước 2/5 (`task_battery`)**: `Task A` và `Task D` cần `16` pin > `15`, ghé trạm dài `20′ > 16′` nên rỗng miền sau lọc pin `U3`. |
 | 4 | **`Bước 4: B_max = 26, tắt trạm K`** | **Vô nghiệm — Chẩn đoán Bước 5/5 (`chain_battery`, không có trạm sạc)**: mỗi chuyến đơn lẻ `≤ 16 ≤ 26`, nhưng chuỗi slot cho `A + B` cần `28 > 26` khi `K = ∅`. |
@@ -146,12 +145,12 @@ Mặc định nạp [`data/assignment_energy.json`](data/assignment_energy.json)
 
 Hệ thống gồm **4 thí nghiệm tái lập theo `--seed`** (mặc định `0`), chia làm 2 nhóm:
 
-- **Base:**
+- **Standard:**
   - **Exp 1 (`exp1_search`):** so sánh 5 thuật toán tìm đường trên lưới `10×10`, `20×20`, `50×50`, chi phí đều/không đều, mật độ vật cản `0.1 / 0.2 / 0.3` và các ca bị chặn kín (`walled_case`).
   - **Exp 2 (`exp2_csp`):** so sánh 3 phương pháp CSP (`bt`, `bt_mrv`, `bt_mrv_fc`) theo họ `tasks` (`4..12`) và `robots` (`2..4`) ở mức ràng buộc `low` / `high`.
-- **Base + pin:**
-  - **Exp 2+ (`exp2p_energy_csp`):** 3 phương pháp CSP có pin theo 4 họ (`tasks`, `robots`, `slots`, `stations`) kèm phân bố chẩn đoán 5 bước.
-  - **Exp 3+ (`exp3p_battery`):** một thí nghiệm năm phần, chung một CSV (cột `part`): (A) quét ngưỡng `B_max` theo `α ∈ [0.5, 4.0]` (lọc Base-feasible) kèm toàn bộ mốc demo (`no-station-24..30`, `station-x1..x3`); (B) quy mô đội robot × số trạm × dung lượng pin tối thiểu (`min α`); (C) dùng chung 1 trạm cho 2 robot khi tải `N` tăng so với thêm trạm thứ 2 hoặc sạc nhanh `ρ = 2`; (D) quét vị trí đặt 1 trạm trên mọi ô thường khả dụng; (E) chi phí pin và khả thi của 5 thuật toán tìm chặng.
+- **Extended:**
+  - **Exp 3 (`exp2p_energy_csp`):** 3 phương pháp CSP có pin theo 4 họ (`tasks`, `robots`, `slots`, `stations`) kèm phân bố chẩn đoán 5 bước.
+  - **Exp 4 (`exp3p_battery`):** một thí nghiệm ba phần, chung một CSV (cột `part`): (A) quét ngưỡng `B_max` theo `α ∈ [0.5, 4.0]` (lọc Standard-feasible) kèm toàn bộ mốc demo (`no-station-24..30`, `station-x1..x3`); (B) quy mô đội robot × số trạm × dung lượng pin tối thiểu (`min α`); (C) dùng chung 1 trạm cho 2 robot khi tải `N` tăng so với thêm trạm thứ 2 hoặc sạc nhanh `ρ = 2`.
 
 ### Lệnh chạy thí nghiệm
 
@@ -176,18 +175,16 @@ uv run python -m experiments.make_report_tables
 ```
 
 **Nơi lưu kết quả:**
-- Bản đầy đủ: [`results/`](results/) gồm `exp*_raw.csv`, `exp*_summary.csv`, 16 biểu đồ `exp*_*.png` và tóm tắt [`results/README.md`](results/README.md).
+- Bản đầy đủ: [`results/`](results/) gồm `exp*_raw.csv`, `exp*_summary.csv`, 14 biểu đồ `exp*_*.png` và tóm tắt [`results/README.md`](results/README.md).
 - Bản nhanh (`--quick` hoặc nút **`Chạy bản nhanh`** ngay trong Tab 1 / Tab 2 của Streamlit): `results/quick/` (không commit vào Git).
 - Bảng Markdown cho báo cáo: [`docs/report/tables/`](docs/report/tables/) (`exp1_search.md`, `exp2_csp.md`, `exp2p_energy_csp.md`, `exp3p_battery.md`).
 
 ### Ý nghĩa thực tiễn của phần pin
 
-- **Exp 3+ Phần A (ngưỡng dung lượng pin `B_max`):** trên 30 kho 10×10 khả thi ở bản Base (4 task, 2 robot, 3 slot, 1 trạm), lịch **không bao giờ khả thi** khi `α ≤ 1,0` (`0%` ở `B_max ≤ 17` phút), chuyển pha mạnh trong vùng `α ∈ [1,25; 2,25]` (`3,3% → 26,7% → 56,7% → 93,3%`) và đạt **`100%` khả thi từ `α ≥ 2,5`** (`B_max ≥ 43` phút). Đúng quanh ngưỡng chuyển pha (`α = 1,75`), bài toán giải khó nhất (trung vị thời gian `bt_mrv_fc` đạt đỉnh `1,51 ms`, `bt` tới `106,5` lời gọi), cho thấy hệ thống vận hành thực tế cần đặt giới hạn thời gian và phương án dự phòng khi pin sát ngưỡng.
-- **Exp 3+ Phần B–E (quyết định đầu tư của chủ kho):**
-  - *Quy mô đội robot & pin (Phần B, 6 task / 4 slot):* 1 robot luôn vô nghiệm Base (`100%`). Với 2 robot không trạm cần pin trung vị **`3,25×`** chuyến đi-về TB (`55` phút); thêm 1 trạm giảm yêu cầu pin xuống **`≤ 2,75×`** (`≤ 47,5` phút; `11/20` lần quét là cận trên do timeout 3 s) và thêm 2 trạm xuống **`≤ 2,75×`** (`≤ 46` phút; `18/20` lần quét là cận trên do timeout 3 s); tăng lên 3 robot giảm tiếp xuống **`2,25×`** (0 trạm, `39` phút), **`≤ 2,125×`** (1 trạm, `≤ 36` phút; `11/20` lần quét là cận trên do timeout 3 s) và **`≤ 2,00×`** (2 trạm, `≤ 37` phút; `15/20` lần quét là cận trên do timeout 3 s); còn 4 robot chỉ cần **`≤ 1,75×`** (0 trạm: `12/20` cận trên; 1 trạm: `8/20` cận trên, `≤ 31` phút) và **`≤ 1,625×`** (2 trạm, `≤ 29` phút; `5/20` lần quét là cận trên do timeout 3 s). Với các cấu hình có trạm, mức pin tối thiểu thực sự chỉ có thể thấp hơn cận trên này, nên lợi ích tiết kiệm pin của trạm sạc thực tế chỉ có thể lớn hơn chứ không nhỏ hơn con số báo cáo. *Khuyến nghị:* nếu ngân sách pin hạn chế, thêm robot thứ 3 hoặc bổ sung ít nhất 1 trạm sạc giúp giảm mạnh dung lượng pin cần mua trên mỗi robot.
+- **Exp 4 Phần A (ngưỡng dung lượng pin `B_max`):** trên 30 kho 10×10 khả thi ở bản Standard (4 task, 2 robot, 3 slot, 1 trạm), lịch **không bao giờ khả thi** khi `α ≤ 1,0` (`0%` ở `B_max ≤ 17` phút), chuyển pha mạnh trong vùng `α ∈ [1,25; 2,25]` (`3,3% → 26,7% → 56,7% → 93,3%`) và đạt **`100%` khả thi từ `α ≥ 2,5`** (`B_max ≥ 43` phút). Đúng quanh ngưỡng chuyển pha (`α = 1,75`), bài toán giải khó nhất (trung vị thời gian `bt_mrv_fc` đạt đỉnh `1,51 ms`, `bt` tới `106,5` lời gọi), cho thấy hệ thống vận hành thực tế cần đặt giới hạn thời gian và phương án dự phòng khi pin sát ngưỡng.
+- **Exp 4 Phần B–C (quyết định đầu tư của chủ kho):**
+  - *Quy mô đội robot & pin (Phần B, 6 task / 4 slot):* 1 robot luôn vô nghiệm Standard (`100%`). Với 2 robot không trạm cần pin trung vị **`3,25×`** chuyến đi-về TB (`55` phút); thêm 1 trạm giảm yêu cầu pin xuống **`≤ 2,75×`** (`≤ 47,5` phút; `11/20` lần quét là cận trên do timeout 3 s) và thêm 2 trạm xuống **`≤ 2,75×`** (`≤ 46` phút; `18/20` lần quét là cận trên do timeout 3 s); tăng lên 3 robot giảm tiếp xuống **`2,25×`** (0 trạm, `39` phút), **`≤ 2,125×`** (1 trạm, `≤ 36` phút; `11/20` lần quét là cận trên do timeout 3 s) và **`≤ 2,00×`** (2 trạm, `≤ 37` phút; `15/20` lần quét là cận trên do timeout 3 s); còn 4 robot chỉ cần **`≤ 1,75×`** (0 trạm: `12/20` cận trên; 1 trạm: `8/20` cận trên, `≤ 31` phút) và **`≤ 1,625×`** (2 trạm, `≤ 29` phút; `5/20` lần quét là cận trên do timeout 3 s). Với các cấu hình có trạm, mức pin tối thiểu thực sự chỉ có thể thấp hơn cận trên này, nên lợi ích tiết kiệm pin của trạm sạc thực tế chỉ có thể lớn hơn chứ không nhỏ hơn con số báo cáo. *Khuyến nghị:* nếu ngân sách pin hạn chế, thêm robot thứ 3 hoặc bổ sung ít nhất 1 trạm sạc giúp giảm mạnh dung lượng pin cần mua trên mỗi robot.
   - *Dùng chung 1 trạm cho 2 robot (Phần C, 3 slot):* ở pin chặt `α = 1,5`, 1 trạm chỉ giữ được khả thi cao khi tải nhẹ (`85%` ở `N = 2`, mức sử dụng `33%`), rồi giảm xuống `50%` (`N = 3`), `25%` (`N = 4`), `5%` (`N = 5`) và `0%` (`N = 6`); trung bình qua 5 mức tải, **thêm trạm thứ 2 (`43,0%`) hiệu quả hơn tăng tốc sạc `ρ = 2` (`36,0%`)** (so với 1 trạm `33,0%` và 0 trạm `23,0%`). Ở pin rộng hơn `α = 2,5`, 1 trạm đủ tới `N = 4` (`90%`), còn ở tải đầy `N = 6` cả 2 trạm (`45%`) lẫn sạc nhanh `ρ = 2` (`40%`) đều chỉ cải thiện vừa phải vì điểm nghẽn chuyển sang thiếu quỹ thời gian sạc trong slot (`chain_battery` chiếm `30–60%`). *Khuyến nghị:* 1 trạm đủ cho 2 robot khi mức sử dụng slot ≤ 50–67%; khi gần đầy tải và pin chặt nên ưu tiên trạm thứ 2 thay vì chỉ nâng công suất bộ sạc đơn.
-  - *Vị trí đặt 1 trạm sạc (Phần D, 10 kho, `α = 1,5`):* không có trạm thì cả `10/10` kho đều vô nghiệm; khi thử mọi ô thường khả dụng, nhóm ô nằm gần hành lang depot–pickup (tứ phân vị độ vòng TB `≤ 4,50` phút) đạt **`31,1%` khả thi** (và nhóm cách depot `≤ 5` phút đạt `25,6%`), trong khi nhóm `5,0–8,5` phút tụt xuống `0,6%` và mọi ô có độ vòng `≥ 9,0` phút khả thi **`0,0%`**. *Khuyến nghị:* luôn đặt trạm sát depot hoặc dọc hành lang chính nối depot tới cụm pickup, tránh đặt ở góc xa.
-  - *Thuật toán tìm chặng (Phần E, `α ∈ {1,5..3,0}`):* UCS và A* trùng khớp tuyệt đối (`0` phút dư, `0%` vi phạm bất đẳng thức tam giác, đạt `20% / 65% / 100% / 100%`, trung bình **`71,2%`**). Ngược lại, **BFS** dư TB `14,6` phút (`30%` kho vi phạm tam giác, khả thi tụt còn `27,5%` TB, tối đa `50%` ở `α = 3,0`), **Greedy** dư TB `19,1` phút (`35%` vi phạm, khả thi `16,2%` TB), và **DFS** dư TB **`237,6` phút** khiến khả thi rơi về **`0,0%`** ở mọi mức pin. *Khuyến nghị:* hệ thống lập lịch có pin bắt buộc dùng thuật toán tối ưu chi phí (`A*` hoặc `UCS`) để dựng bảng chặng.
 - **Giới hạn diễn giải:** mọi thí nghiệm trên chạy trên lưới `10×10`, tối đa `6` task, mô hình tiêu hao `e = τ`, tốc độ sạc `ρ` cố định trong mỗi lượt chạy, và chưa mô phỏng hàng đợi chi tiết ngoài ràng buộc tối đa 1 robot/trạm/slot. Mọi con số dung lượng pin đều mang ý nghĩa **tương đối (`×` chuyến đi-về trung bình)** để so sánh thiết kế, không phải đơn vị thực tế (kWh hay mét).
 
 ---
@@ -248,7 +245,7 @@ docker compose down
 │   ├── demo.py                     M6/M8: kịch bản demo Base (4 bước) & Base + pin (6 bước)
 │   └── generator.py                M7: bộ sinh lưới và instance tất định theo seed
 ├── ui/                             M8: giao diện Streamlit (state, draw thuần matplotlib, 2 tab, route panel, task editor, validation, timeline, thí nghiệm)
-├── experiments/                    M7: 4 script Exp 1, 2, 2+, 3+, run_all.py, make_report_tables.py
+├── experiments/                    M7: 4 script Exp 1, 2, 3, 4, run_all.py, make_report_tables.py
 ├── data/                           4 file instance JSON chuẩn (assignment, energy, figure2, legacy)
 ├── results/                        CSV, 17 biểu đồ PNG bản đầy đủ và results/README.md
 ├── tests/                          24 bộ kiểm thử pytest (gồm brute_force.py, schedule_validator.py, route_panel, ui_helpers)

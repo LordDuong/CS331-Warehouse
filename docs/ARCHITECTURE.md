@@ -60,7 +60,7 @@ Layer rules (enforced by `tests/test_architecture.py`):
 | `warehouse/scheduling_energy.py` | M5 | MS08 | `build_energy_csp`, `battery_ok` (BATTERY_OK/ACTIVITY) |
 | `ui/` | M8 | MS04, MS10 | `state.py`, `draw.py`, `tab_base.py`, `tab_energy.py`, `experiments_view.py` |
 | `app.py` | M8 | MS04 | Streamlit entry: sidebar + 2 tabs |
-| `experiments/` | M7 | MS05, MS11 | `common.py`, `exp1_search.py`, `exp2_csp.py`, `exp2p_energy_csp.py`, `exp3p_battery.py` (old Exp 3+ and Exp 5+ merged), `run_all.py` |
+| `experiments/` | M7 | MS05, MS11 | `common.py`, `exp1_search.py`, `exp2_csp.py`, `exp2p_energy_csp.py`, `exp3p_battery.py` (old Exp 4 and Exp 5+ merged), `run_all.py` |
 | `data/` | M7 | MS00 | `assignment_instance.json`, `assignment_energy.json`, `figure2_instance.json`, `legacy_10x10.json` |
 | `results/` | M7 | MS05+ | full-run CSV/PNG (committed); `results/quick/` is git-ignored |
 | `tests/` | all | every MS | see §7; `tests/brute_force.py` and `tests/schedule_validator.py` are independent oracles |
@@ -452,7 +452,7 @@ def base_default() -> Instance      # data/assignment_instance.json
 def energy_default() -> Instance    # data/assignment_energy.json
 BASE_STEPS: tuple[DemoStep, ...]    # MS03
 ENERGY_STEPS: tuple[DemoStep, ...]  # MS09
-ENERGY_CHECKPOINTS: tuple[DemoStep, ...]  # MS09: no-station-27/28, station-x1/x2/x3 (tests, Exp 3+ Part A)
+ENERGY_CHECKPOINTS: tuple[DemoStep, ...]  # MS09: no-station-27/28, station-x1/x2/x3 (tests, Exp 4 Part A)
 ```
 
 ### 5.8 `generator` (M7)
@@ -617,10 +617,10 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
     have heavy tails;
   - every data point of a full run must contain solved instances (brief: "use enough slots to permit
     some feasible instances").
-- Battery-effect experiments (Exp 3+, all parts; MS11 fix round 1): keep only instances whose Base
+- Battery-effect experiments (Exp 4, all parts; MS11 fix round 1): keep only instances whose Base
   CSP is solvable, so every infeasible result is caused by battery or stations. Draw
   `idx = 0, 1, 2, …`, skip Base-infeasible draws (checked with `bt_mrv_fc` outside timing) until
-  the target count is reached, and report how many draws were skipped. Exp 2+ keeps all instances,
+  the target count is reached, and report how many draws were skipped. Exp 3 keeps all instances,
   because it compares solver effort on any workload.
 - Output: `results/<NAME>_raw.csv`, `results/<NAME>_summary.csv`, `results/<NAME>_<chart>.png`;
   quick runs write to `results/quick/` (git-ignored).
@@ -630,11 +630,13 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
   charge_minutes, states_generated, diagnosis, toggle`). Not-applicable cells are empty.
   Search `status` ∈ `{"found", "no_path"}`; energy search `status` = outcome; CSP `status` = solve status.
 - Default 30 instances per data point (§16.2); quick mode uses small sizes/counts (≤ ~20 s per module).
-- **Experiment set (revised 21/12/2026):** Exp 1, Exp 2, Exp 2+, Exp 3+. Exp 1+ (energy search) and
+- **Experiment set (revised 22/12/2026):** Exp 1, Exp 2, Exp 3 (module `exp2p_energy_csp`, spec
+  "Exp 2+"), Exp 4 (module `exp3p_battery`, spec "Exp 3+"). Parts D (station placement) and E (leg
+  algorithm) of Exp 4 were dropped on 22/12/2026 with their data and charts. Exp 1+ (energy search) and
   Exp 4+ (toggles) were dropped; energy search stays a stand-alone tab-2 query and is covered by tests.
-- **Exp 3+ (`exp3p_battery`): battery, fleet and stations.** Five parts, one CSV (column `part` ∈
-  `A|B|C|D|E`, charts `threshold, hardness, fleet, sharing, placement, algorithms`). Seeds
-  `base*1_000_000 + offset + idx` with offsets A 300_000, B 500_000, C 510_000, D 520_000, E 530_000
+- **Exp 4 (`exp3p_battery`): battery, fleet and stations.** Three parts, one CSV (column `part` ∈
+  `A|B|C`, charts `threshold, hardness, fleet, sharing`). Seeds
+  `base*1_000_000 + offset + idx` with offsets A 300_000, B 500_000, C 510_000
   (the offsets of the old `exp3p_threshold` and `exp5p_fleet`, so numbers are unchanged).
   `summary.attrs["skipped_base_infeasible"]` is a dict per part.
   - A *threshold* (old Exp 3+): sweep `α` (B_max as a multiple of the mean round trip) with every CSP
@@ -647,18 +649,11 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
   - C *station sharing*: 2 robots, fixed α, workload N grows (first N tasks of one draw); status and
     diagnosis shares per charging set-up (0 stations; 1 station; 2 stations; 1 station with ρ = 2, a
     faster charger) and utilisation `N / (k × m)`.
-  - D *station placement*: one station tried on every normal cell that is not the depot or a pickup;
-    status, diagnosis and the cell's features (fastest time from the depot, mean time to the pickups,
-    mean detour `T(d,k) + T(k,p) − T(d,p)`).
-  - E *leg algorithm*: the same instances planned with each of the 5 algorithms (C12); status,
-    diagnosis, total travel minutes (= energy, e = τ) of solved plans, extra minutes vs A*,
-    triangle violations.
   - Instances keep `eligibility_p = window_p = precedence_p = unavailable_p = 0`, so only robots,
     stations and battery decide feasibility. Variants are built with `instance_io.to_dict`/`from_dict`
     (keep the first k robots and s stations of one draw), so all configurations share one map and task
-    set. Parts B, C, E keep only draws whose Base CSP with the largest fleet is solvable (as Part A).
-  - Part A uses 30 instances per data point; Parts B, C, E use 20 (Part B is a scan per instance);
-    Part D uses 10 instances.
+    set. Parts B, C keep only draws whose Base CSP with the largest fleet is solvable (as Part A).
+  - Part A uses 30 instances per data point; Parts B, C use 20 (Part B is a scan per instance).
 - Timing excludes instance generation, CSP construction and plotting.
 
 ## 9. UI architecture (`app.py`, `ui/`)
@@ -703,10 +698,11 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 - **`web/build.py`:** writes `web/bundle/py.zip` (deterministic) + `manifest.json`. `web/bundle/` and
   `web/vendor/` are gitignored.
 - **Serve:** `uv run python -m http.server 8600 --directory web`.
-- **Explanations:** content lives in `web/content/` (glossary, tour, defence Q&A drawn from the
-  write-ups' §9.2).
-- As built: five views (Base, Base + pin, search replay, experiments, defence Q&A); 51 glossary entries,
-  12 tour steps, 114 Q&A entries; the search replay counts frontier = push − expand − skip.
+- **Explanations:** content lives in `web/content/` (glossary, algorithm matrix).
+- As built: four views, *Standard*, *Extended*, *Step-by-Step Search*, *Experiments* (MS18: all text in
+  English; narration tour, defence Q&A tab and introductory hints removed; the Q&A bank is kept in
+  `docs/report/qa-bao-ve.json`); 53 glossary entries; the search replay counts
+  frontier = push − expand − skip and plays at 0.25–120 steps/s.
 - Since 16/12/2026 (spec §1, §15 updated) the web page is the **main demo interface** for the defence;
   the Streamlit app is the fallback and the only place that re-runs quick experiments. Both call the
   same Python code.
@@ -733,6 +729,7 @@ def task_domains(instance, legs, *, battery_filter: bool, modes=...) -> dict[str
 | MS15 | Web demo (HTML/JS + Pyodide): editor, planning, robot and search animations, explanations, defence Q&A; `trace` hook (R11 exception, C16) | §6–§9, §12, §15 | TV5, TV1 | 3 |
 | MS16 | All 5 algorithms in Base + pin (C12 revised, C17): `plan_energy`, bridge, web tab 2 (applicability panel, 5-algorithm comparison drawn on the grid), Streamlit tab 2; per-algorithm test files for BFS and DFS | §6, §7, §9, §15 | TV4 (BFS), TV5 (DFS), TV1 (UCS/Greedy/A*) | 4 |
 | MS17 | Exp 5+ fleet sizing (robots × stations × B_max, station sharing, station placement, leg algorithm); practical reading of Exp 3+/4+; web + Streamlit experiment views | §16.2 | TV4, TV3 (Part D: TV4 BFS, TV5 DFS) | 4 |
+| MS18 | Web, Python messages and charts in English; display names Standard/Extended, Exp 3/Exp 4; Exp 4 Parts D–E, tour and Q&A tab removed; slower replay speeds (done by Claude Code at the user's request) | — | whole team | 4 |
 
 **Base freeze** (after MS05 is approved, tag `base-freeze`): `grid.py`, `search.py`, `csp.py`
 (except MS13 additions), `scheduling.py`, the Base parts of `planner.py`/`demo.py`, Exp 1/2 (except
@@ -829,7 +826,7 @@ Energy search (1b) on the demo, depot → A, K active, B_max 26 (outcome, minute
 With b0 8–11 the battery forbids BFS's slow 12-minute route, so BFS returns the 8-minute one. Expanded
 states at b0 5: BFS 102, DFS 34, Greedy 36, UCS 98, A* 58.
 
-### 11.2 Exp 3+ Parts B–E prototype numbers (old Exp 5+; architect's scratch runs, indicative)
+### 11.2 Exp 4 Parts B–C (and the dropped Part D) prototype numbers (old Exp 5+; architect's scratch runs, indicative)
 
 - Part B (N 6 tasks, m 4 slots, seeds 0–4, time limit 1.5 s, binary search on B): 1 robot is always
   `base_infeasible`; 2 robots need α ≈ 3.0 × mean round trip with 0–1 station and 1.7–3.0 with 2;

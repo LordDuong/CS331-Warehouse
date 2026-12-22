@@ -65,13 +65,14 @@ def _require_energy_enabled(instance: Instance) -> EnergyConfig:
     """Kiểm tra ``instance`` đã bật cấu hình pin hợp lệ trước khi dựng hoặc kiểm tra CSP (§8)."""
     if instance.energy is None or not instance.energy.enabled:
         raise ValueError(
-            "Instance chưa bật cấu hình pin (instance.energy phải khác None và enabled)."
+            "The battery configuration of this instance is off (instance.energy must be set and "
+            "enabled)."
         )
     energy = instance.energy
     if not _is_exact_int(energy.rho) or energy.rho < 1:
-        raise ValueError(f"Tốc độ sạc rho phải là số nguyên ≥ 1, nhận được {energy.rho!r}.")
+        raise ValueError(f"The charging rate rho must be an integer ≥ 1, got {energy.rho!r}.")
     if not _is_exact_int(energy.mu) or energy.mu < 0:
-        raise ValueError(f"Mức pin dự trữ mu phải là số nguyên ≥ 0, nhận được {energy.mu!r}.")
+        raise ValueError(f"The battery reserve mu must be an integer ≥ 0, got {energy.mu!r}.")
     return energy
 
 
@@ -79,15 +80,16 @@ def _require_robot_battery(robot: Robot, mu: int) -> tuple[int, int]:
     """Kiểm tra và trích xuất ``(B_max, b0)`` hợp lệ của một robot (đặc tả §4, §14.1)."""
     if not _is_exact_int(robot.B_max) or robot.B_max is None or robot.B_max < 1:
         raise ValueError(
-            f"Robot '{robot.id}' cần B_max là số nguyên ≥ 1 khi bật pin, nhận được {robot.B_max!r}."
+            f"Robot '{robot.id}' needs an integer B_max ≥ 1 when the battery is on, got "
+            f"{robot.B_max!r}."
         )
     if not _is_exact_int(robot.b0) or robot.b0 is None:
         raise ValueError(
-            f"Robot '{robot.id}' cần b0 là số nguyên khi bật pin, nhận được {robot.b0!r}."
+            f"Robot '{robot.id}' needs an integer b0 when the battery is on, got {robot.b0!r}."
         )
     if not (mu <= robot.b0 <= robot.B_max):
         raise ValueError(
-            f"Pin đầu b0={robot.b0} của robot '{robot.id}' không thỏa "
+            f"The initial battery b0={robot.b0} of robot '{robot.id}' does not satisfy "
             f"μ={mu} ≤ b0 ≤ B_max={robot.B_max}."
         )
     return robot.B_max, robot.b0
@@ -97,13 +99,13 @@ def _normalize_modes(modes: Sequence[str]) -> frozenset[str]:
     """Kiểm tra danh sách chế độ task hợp lệ và luôn bao gồm ``"direct"`` (ARCHITECTURE §5.12)."""
     if isinstance(modes, (str, bytes)):
         raise ValueError(
-            "Tham số 'modes' phải là một dãy tên chế độ (ví dụ ('direct', 'pre', 'post')), "
-            f"không phải chuỗi đơn {modes!r}."
+            "Parameter 'modes' must be a sequence of mode names (e.g. ('direct', 'pre', 'post')), "
+            f"not the single string {modes!r}."
         )
     unknown = [m for m in modes if m not in _VALID_TASK_MODES]
     if unknown:
         valid = ", ".join(sorted(_VALID_TASK_MODES))
-        raise ValueError(f"Chế độ task không hợp lệ: {unknown!r}. Chỉ hỗ trợ: {valid}.")
+        raise ValueError(f"Invalid task mode: {unknown!r}. Supported: {valid}.")
     return frozenset(modes) | {"direct"}
 
 
@@ -304,7 +306,7 @@ def activity_of(
     """
     instance.robot(robot_id)
     if not (1 <= slot <= instance.m):
-        raise ValueError(f"Slot {slot} không hợp lệ; phải nằm trong khoảng [1, {instance.m}].")
+        raise ValueError(f"Slot {slot} is invalid; it must be in the range [1, {instance.m}].")
 
     all_x_vars = tuple(xvar(task.id) for task in instance.tasks)
     return _activity_for_robot_slot(

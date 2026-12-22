@@ -295,7 +295,7 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
         const rt = routeByKey.get(`${row.robot}|${row.slot}`);
         if (!rt || !rt.cells || rt.cells.length < 2) continue;
         drawList.push({
-          label: `Sạc ${row.station} (${row.robot}, Slot ${row.slot})`,
+          label: `Charge ${row.station} (${row.robot}, Slot ${row.slot})`,
           color: CHARGE_TRAVEL_COLOR,
           cells: rt.cells,
           chargeAt: rt.charge_at,
@@ -361,7 +361,7 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
             "stroke-opacity": 0.8,
           })
         );
-        legendItems.push({ label: `Task ${task.id} (chiều đi)`, color, dashed: true });
+        legendItems.push({ label: `Task ${task.id} (outbound)`, color, dashed: true });
       });
     }
   }
@@ -577,7 +577,7 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
 export function renderGanttChart(container, instance, plan, idPrefix) {
   container.innerHTML = "";
   if (!plan || plan.status !== "solved") {
-    container.innerHTML = '<p class="muted">Không có biểu đồ Gantt khi lịch chưa khả thi.</p>';
+    container.innerHTML = '<p class="muted">No Gantt chart: there is no feasible schedule.</p>';
     return;
   }
 
@@ -600,7 +600,7 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
   const svg = svgEl("svg", {
     viewBox: `0 0 ${width} ${height}`,
     role: "img",
-    "aria-label": "Biểu đồ Gantt phân công robot",
+    "aria-label": "Gantt chart of robot assignments",
   });
 
   // Mẫu gạch chéo cho đoạn sạc
@@ -700,7 +700,7 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
         fill: "#64748B",
         "font-family": "ui-monospace, monospace",
       },
-      `${horizon} phút`
+      `${horizon} min`
     )
   );
 
@@ -797,7 +797,7 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
       const barLabel =
         row.activity === "task"
           ? `${row.task_id}${row.charge_minutes > 0 ? ` (${row.mode} ${row.station})` : ""}`
-          : `Sạc ${row.station}`;
+          : `Charge ${row.station}`;
 
       if (row.charge_minutes === 0 && totalW >= 24) {
         svg.appendChild(
@@ -869,7 +869,7 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
 export function renderBatteryChart(container, instance, plan) {
   container.innerHTML = "";
   if (!plan || plan.status !== "solved" || !plan.events) {
-    container.innerHTML = '<p class="muted">Không có biểu đồ pin khi lịch chưa khả thi.</p>';
+    container.innerHTML = '<p class="muted">No battery chart: there is no feasible schedule.</p>';
     return;
   }
 
@@ -896,7 +896,7 @@ export function renderBatteryChart(container, instance, plan) {
   const svg = svgEl("svg", {
     viewBox: `0 0 ${width} ${height}`,
     role: "img",
-    "aria-label": "Biểu đồ mức pin theo thời gian của từng robot",
+    "aria-label": "Battery level of each robot over time",
   });
 
   // Lưới nền ngang
@@ -1155,7 +1155,7 @@ export function renderEnergyPathSvg(container, instance, res, startCell, goalCel
   const svg = svgEl("svg", {
     viewBox: `0 0 ${totalW} ${totalH}`,
     role: "img",
-    "aria-label": "Bản đồ lộ trình tìm đường có pin",
+    "aria-label": "Route map of the battery-aware path",
   });
 
   for (let r = 0; r < height; r++) {

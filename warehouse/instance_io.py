@@ -35,27 +35,29 @@ def _check_cell(
     """Kiểm tra một tọa độ ô [hàng, cột] hợp lệ, nằm trong lưới và là ô thường."""
     if not isinstance(raw_cell, (list, tuple)) or len(raw_cell) != 2:
         errors.append(
-            f"Tọa độ {label} phải là danh sách đúng 2 số nguyên [hàng, cột], "
-            f"nhận được {raw_cell!r}."
+            f"Coordinate {label} must be a list of exactly 2 integers [row, column], "
+            f"got {raw_cell!r}."
         )
         return None
     row, col = raw_cell[0], raw_cell[1]
     if not (_is_int(row) and _is_int(col)):
-        errors.append(f"Tọa độ {label} phải gồm hai số nguyên [hàng, cột], nhận được {raw_cell!r}.")
+        errors.append(f"Coordinate {label} must be two integers [row, column], got {raw_cell!r}.")
         return None
 
     cell: Cell = (row, col)
     if grid_rows is not None:
         if not (0 <= row < height and 0 <= col < width):
-            errors.append(f"Tọa độ {label} ({row}, {col}) nằm ngoài phạm vi lưới {height}x{width}.")
+            errors.append(
+                f"Coordinate {label} ({row}, {col}) is outside the {height}x{width} grid."
+            )
             return None
         ch = grid_rows[row][col]
         kind = terrain.get(ch)
         if kind != "normal":
-            kind_desc = kind if kind is not None else f"ký tự '{ch}'"
+            kind_desc = kind if kind is not None else f"character '{ch}'"
             errors.append(
-                f"Ô {label} tại ({row}, {col}) thuộc loại '{kind_desc}', "
-                "bắt buộc phải là ô thường ('normal')."
+                f"Cell {label} at ({row}, {col}) is of type '{kind_desc}', "
+                "but it must be a normal cell ('normal')."
             )
     return cell
 
@@ -65,12 +67,12 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
     errors: list[str] = []
 
     if not isinstance(data, Mapping):
-        return None, ["Dữ liệu instance phải là một đối tượng JSON (dict)."]
+        return None, ["The instance must be a JSON object (dict)."]
 
     # 1. Tên instance
     raw_name = data.get("name", "")
     if not isinstance(raw_name, str):
-        errors.append(f"Trường 'name' phải là chuỗi, nhận được {type(raw_name).__name__}.")
+        errors.append(f"Field 'name' must be a string, got {type(raw_name).__name__}.")
         name = ""
     else:
         name = raw_name
@@ -80,17 +82,18 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
     if raw_terrain is None:
         terrain: dict[str, str] = dict(DEFAULT_TERRAIN)
     elif not isinstance(raw_terrain, Mapping):
-        errors.append("Trường 'terrain' phải là một dict ánh xạ ký tự sang loại địa hình.")
+        errors.append("Field 'terrain' must be a dict that maps characters to terrain types.")
         terrain = dict(DEFAULT_TERRAIN)
     else:
         terrain = {}
         for ch, kind in raw_terrain.items():
             if not isinstance(ch, str) or len(ch) != 1:
-                errors.append(f"Khóa địa hình trong 'terrain' phải là 1 ký tự, nhận được {ch!r}.")
+                errors.append(f"A key in 'terrain' must be 1 character, got {ch!r}.")
             elif not isinstance(kind, str) or kind not in _VALID_TERRAIN_KINDS:
                 errors.append(
-                    f"Loại địa hình cho ký tự '{ch}' phải thuộc {sorted(_VALID_TERRAIN_KINDS)}, "
-                    f"nhận được {kind!r}."
+                    f"The terrain type of character '{ch}' must be one of "
+                    f"{sorted(_VALID_TERRAIN_KINDS)}, "
+                    f"got {kind!r}."
                 )
             else:
                 terrain[ch] = kind
@@ -100,24 +103,24 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
         cost: dict[str, int] = dict(DEFAULT_COST)
     elif not isinstance(raw_cost, Mapping):
         errors.append(
-            "Trường 'cost' phải là một dict ánh xạ loại địa hình sang chi phí nguyên dương."
+            "Field 'cost' must be a dict that maps terrain types to positive integer costs."
         )
         cost = dict(DEFAULT_COST)
     else:
         cost = {}
         for kind, val in raw_cost.items():
             if not isinstance(kind, str):
-                errors.append(f"Khóa trong 'cost' phải là chuỗi, nhận được {kind!r}.")
+                errors.append(f"A key in 'cost' must be a string, got {kind!r}.")
             elif not (_is_int(val) and val >= 1):
                 errors.append(
-                    f"Chi phí cho loại ô '{kind}' phải là số nguyên ≥ 1, nhận được {val!r}."
+                    f"The cost of cell type '{kind}' must be an integer ≥ 1, got {val!r}."
                 )
             else:
                 cost[kind] = val
 
     for kind in sorted(set(terrain.values()) - {"shelf"}):
         if kind not in cost:
-            errors.append(f"Thiếu chi phí trong 'cost' cho loại địa hình đi được '{kind}'.")
+            errors.append(f"Missing 'cost' for passable terrain '{kind}'.")
 
     # 3. Lưới 2D (grid)
     raw_grid = data.get("grid")
@@ -125,19 +128,18 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
     height = 0
     width = 0
     if not isinstance(raw_grid, (list, tuple)) or len(raw_grid) == 0:
-        errors.append("Trường 'grid' phải là danh sách không rỗng các chuỗi hàng.")
+        errors.append("Field 'grid' must be a non-empty list of row strings.")
     else:
         non_str_rows = [i for i, row in enumerate(raw_grid) if not isinstance(row, str)]
         if non_str_rows:
-            errors.append(f"Các hàng {non_str_rows} của 'grid' không phải kiểu chuỗi.")
+            errors.append(f"Rows {non_str_rows} of 'grid' are not strings.")
         else:
             row_lengths = {len(row) for row in raw_grid}
             if 0 in row_lengths:
-                errors.append("Các hàng của 'grid' không được rỗng.")
+                errors.append("The rows of 'grid' must not be empty.")
             elif len(row_lengths) > 1:
                 errors.append(
-                    "Lưới 'grid' không phải hình chữ nhật "
-                    f"(độ dài các hàng khác nhau: {sorted(row_lengths)})."
+                    f"The 'grid' is not rectangular (row lengths differ: {sorted(row_lengths)})."
                 )
             else:
                 grid_rows = list(raw_grid)
@@ -149,13 +151,13 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                         if ch not in terrain and ch not in unknown_chars:
                             unknown_chars.add(ch)
                             errors.append(
-                                f"Ký tự lưới không hợp lệ '{ch}' tại ({r_idx}, {c_idx}); "
-                                f"không có trong 'terrain'."
+                                f"Invalid grid character '{ch}' at ({r_idx}, {c_idx}); "
+                                f"it is not in 'terrain'."
                             )
 
     # 4. Depot
     if "depot" not in data:
-        errors.append("Thiếu trường bắt buộc 'depot'.")
+        errors.append("Missing required field 'depot'.")
         depot_cell: Cell | None = None
     else:
         depot_cell = _check_cell(data["depot"], "depot", grid_rows, height, width, terrain, errors)
@@ -164,11 +166,11 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
     raw_slots = data.get("slots")
     slots_list: list[int] = []
     if not isinstance(raw_slots, (list, tuple)) or len(raw_slots) == 0:
-        errors.append("Trường 'slots' phải là danh sách không rỗng các độ dài slot nguyên dương.")
+        errors.append("Field 'slots' must be a non-empty list of positive integer slot lengths.")
     else:
         for idx, val in enumerate(raw_slots, start=1):
             if not (_is_int(val) and val >= 1):
-                errors.append(f"Độ dài slot {idx} phải là số nguyên ≥ 1, nhận được {val!r}.")
+                errors.append(f"The length of slot {idx} must be an integer ≥ 1, got {val!r}.")
             else:
                 slots_list.append(val)
     m = len(raw_slots) if isinstance(raw_slots, (list, tuple)) else 0
@@ -185,44 +187,39 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
 
     if has_energy:
         if not isinstance(raw_energy, Mapping):
-            errors.append("Trường 'energy' phải là một đối tượng JSON (dict).")
+            errors.append("Field 'energy' must be a JSON object (dict).")
             has_energy = False
         else:
             raw_enabled = raw_energy.get("enabled")
             if not isinstance(raw_enabled, bool):
                 errors.append(
-                    "Trường 'energy.enabled' phải là kiểu bool (true/false), "
-                    f"nhận được {raw_enabled!r}."
+                    f"Field 'energy.enabled' must be a bool (true/false), got {raw_enabled!r}."
                 )
             else:
                 energy_enabled = raw_enabled
 
             raw_refill = raw_energy.get("refill", False)
             if not isinstance(raw_refill, bool):
-                errors.append(
-                    f"Trường 'energy.refill' phải là kiểu bool, nhận được {raw_refill!r}."
-                )
+                errors.append(f"Field 'energy.refill' must be a bool, got {raw_refill!r}.")
             else:
                 refill = raw_refill
 
             raw_rho = raw_energy.get("rho", 1)
             raw_mu = raw_energy.get("mu", 0)
             if not (_is_int(raw_rho) and raw_rho >= 1):
-                errors.append(f"Tốc độ sạc 'rho' phải là số nguyên ≥ 1, nhận được {raw_rho!r}.")
+                errors.append(f"The charging rate 'rho' must be an integer ≥ 1, got {raw_rho!r}.")
             else:
                 rho = raw_rho
 
             if not (_is_int(raw_mu) and raw_mu >= 0):
-                errors.append(
-                    f"Pin dự trữ tối thiểu 'mu' phải là số nguyên ≥ 0, nhận được {raw_mu!r}."
-                )
+                errors.append(f"The battery reserve 'mu' must be an integer ≥ 0, got {raw_mu!r}.")
                 mu_valid = False
             else:
                 mu = raw_mu
 
             stations_field = raw_energy.get("stations", [])
             if not isinstance(stations_field, (list, tuple)):
-                errors.append("Trường 'energy.stations' phải là một danh sách.")
+                errors.append("Field 'energy.stations' must be a list.")
             else:
                 raw_stations = list(stations_field)
 
@@ -232,20 +229,20 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
     robot_ids: list[str] = []
     seen_robot_ids: set[str] = set()
     if not isinstance(raw_robots, (list, tuple)):
-        errors.append("Trường 'robots' phải là một danh sách robot.")
+        errors.append("Field 'robots' must be a list of robots.")
     else:
         for idx, raw_r in enumerate(raw_robots):
             if not isinstance(raw_r, Mapping):
-                errors.append(f"Phần tử robot thứ {idx} phải là một đối tượng JSON (dict).")
+                errors.append(f"Robot number {idx} must be a JSON object (dict).")
                 continue
             rid = raw_r.get("id")
             if not isinstance(rid, str) or not rid:
-                errors.append(f"Robot thứ {idx} thiếu trường 'id' chuỗi không rỗng.")
+                errors.append(f"Robot number {idx} has no non-empty string 'id'.")
                 rid_label = f"#{idx}"
             else:
                 rid_label = rid
                 if rid in seen_robot_ids:
-                    errors.append(f"Trùng mã định danh robot '{rid}'.")
+                    errors.append(f"Duplicate robot id '{rid}'.")
                 else:
                     seen_robot_ids.add(rid)
                     robot_ids.append(rid)
@@ -257,7 +254,7 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                 raw_avail = raw_r["available"]
                 if not isinstance(raw_avail, (list, tuple, set, frozenset)):
                     errors.append(
-                        f"Trường 'available' của robot '{rid_label}' phải là danh sách slot."
+                        f"Field 'available' of robot '{rid_label}' must be a list of slots."
                     )
                     avail_set = frozenset()
                 else:
@@ -265,13 +262,13 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                     for slot_val in raw_avail:
                         if not _is_int(slot_val):
                             errors.append(
-                                f"Slot trong 'available' của robot '{rid_label}' "
-                                f"phải là số nguyên, nhận được {slot_val!r}."
+                                f"A slot in 'available' of robot '{rid_label}' "
+                                f"must be an integer, got {slot_val!r}."
                             )
                         elif m > 0 and not (1 <= slot_val <= m):
                             errors.append(
-                                f"Slot {slot_val} trong 'available' của robot '{rid_label}' "
-                                f"nằm ngoài phạm vi [1, {m}]."
+                                f"Slot {slot_val} in 'available' of robot '{rid_label}' "
+                                f"is outside the range [1, {m}]."
                             )
                         else:
                             valid_slots.add(slot_val)
@@ -287,8 +284,8 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                 b_max_ok = _is_int(raw_b_max) and raw_b_max >= 1
                 if not b_max_ok:
                     errors.append(
-                        f"Robot '{rid_label}' cần 'B_max' là số nguyên ≥ 1 khi bật pin, "
-                        f"nhận được {raw_b_max!r}."
+                        f"Robot '{rid_label}' needs an integer 'B_max' ≥ 1 when the battery is on, "
+                        f"got {raw_b_max!r}."
                     )
                 else:
                     b_max = raw_b_max
@@ -296,8 +293,8 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                 b0_ok = _is_int(raw_b0)
                 if not b0_ok:
                     errors.append(
-                        f"Robot '{rid_label}' cần 'b0' là số nguyên khi bật pin, "
-                        f"nhận được {raw_b0!r}."
+                        f"Robot '{rid_label}' needs an integer 'b0' when the battery is on, "
+                        f"got {raw_b0!r}."
                     )
                 else:
                     b0 = raw_b0
@@ -306,15 +303,15 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                     assert b_max is not None and b0 is not None
                     if b0 > b_max:
                         errors.append(
-                            f"Pin ban đầu b0 ({b0}) của robot '{rid_label}' "
-                            f"lớn hơn B_max ({b_max})."
+                            f"The initial battery b0 ({b0}) of robot '{rid_label}' "
+                            f"is greater than B_max ({b_max})."
                         )
                 if b0_ok and mu_valid:
                     assert b0 is not None
                     if b0 < mu:
                         errors.append(
-                            f"Pin ban đầu b0 ({b0}) của robot '{rid_label}' "
-                            f"nhỏ hơn mức dự trữ mu ({mu})."
+                            f"The initial battery b0 ({b0}) of robot '{rid_label}' "
+                            f"is below the reserve mu ({mu})."
                         )
             else:
                 if _is_int(raw_b_max):
@@ -330,39 +327,45 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
     seen_station_ids: set[str] = set()
     for idx, raw_s in enumerate(raw_stations):
         if not isinstance(raw_s, Mapping):
-            errors.append(f"Trạm sạc thứ {idx} phải là một đối tượng JSON (dict).")
+            errors.append(f"Charging station number {idx} must be a JSON object (dict).")
             continue
         sid = raw_s.get("id")
         if not isinstance(sid, str) or not sid:
-            errors.append(f"Trạm sạc thứ {idx} thiếu trường 'id' chuỗi không rỗng.")
+            errors.append(f"Charging station number {idx} has no non-empty string 'id'.")
             sid_label = f"#{idx}"
         else:
             sid_label = sid
             if sid == "depot":
-                errors.append("Mã định danh trạm sạc không được là 'depot'.")
+                errors.append("A charging station id must not be 'depot'.")
             elif sid in seen_station_ids:
-                errors.append(f"Trùng mã định danh trạm sạc '{sid}'.")
+                errors.append(f"Duplicate charging station id '{sid}'.")
             else:
                 seen_station_ids.add(sid)
 
         if "cell" not in raw_s:
-            errors.append(f"Trạm sạc '{sid_label}' thiếu trường 'cell'.")
+            errors.append(f"Charging station '{sid_label}' has no 'cell' field.")
             station_cell: Cell | None = None
         else:
             station_cell = _check_cell(
-                raw_s["cell"], f"trạm sạc '{sid_label}'", grid_rows, height, width, terrain, errors
+                raw_s["cell"],
+                f"charging station '{sid_label}'",
+                grid_rows,
+                height,
+                width,
+                terrain,
+                errors,
             )
 
         if station_cell is not None and depot_cell is not None and station_cell == depot_cell:
             errors.append(
-                f"Trạm sạc '{sid_label}' tại {station_cell} không được đặt trùng ô depot."
+                f"Charging station '{sid_label}' at {station_cell} must not be on the depot cell."
             )
 
         raw_active = raw_s.get("active", True)
         if not isinstance(raw_active, bool):
             errors.append(
-                f"Trường 'active' của trạm sạc '{sid_label}' phải là kiểu bool, "
-                f"nhận được {raw_active!r}."
+                f"Field 'active' of charging station '{sid_label}' must be a bool, "
+                f"got {raw_active!r}."
             )
             active = True
         else:
@@ -377,26 +380,24 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
     seen_task_ids: set[str] = set()
 
     if not isinstance(raw_tasks, (list, tuple)):
-        errors.append("Trường 'tasks' phải là một danh sách task.")
+        errors.append("Field 'tasks' must be a list of tasks.")
     else:
         for idx, raw_t in enumerate(raw_tasks):
             if not isinstance(raw_t, Mapping):
-                errors.append(f"Task thứ {idx} phải là một đối tượng JSON (dict).")
+                errors.append(f"Task number {idx} must be a JSON object (dict).")
                 continue
             tid = raw_t.get("id")
             if not isinstance(tid, str) or not tid:
-                errors.append(f"Task thứ {idx} thiếu trường 'id' chuỗi không rỗng.")
+                errors.append(f"Task number {idx} has no non-empty string 'id'.")
                 continue
             if tid == "depot":
-                errors.append("Mã định danh task không được là 'depot'.")
+                errors.append("A task id must not be 'depot'.")
             elif tid in seen_task_ids:
-                errors.append(f"Trùng mã định danh task '{tid}'.")
+                errors.append(f"Duplicate task id '{tid}'.")
             else:
                 seen_task_ids.add(tid)
                 if tid in seen_station_ids:
-                    errors.append(
-                        f"Mã định danh task '{tid}' bị trùng với mã định danh trạm sạc '{tid}'."
-                    )
+                    errors.append(f"Task id '{tid}' is the same as charging station id '{tid}'.")
 
         for idx, raw_t in enumerate(raw_tasks):
             if not isinstance(raw_t, Mapping):
@@ -406,12 +407,12 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
 
             # pickup
             if "pickup" not in raw_t:
-                errors.append(f"Task '{tid_label}' thiếu trường 'pickup'.")
+                errors.append(f"Task '{tid_label}' has no 'pickup' field.")
                 pickup_cell: Cell | None = None
             else:
                 pickup_cell = _check_cell(
                     raw_t["pickup"],
-                    f"pickup của task '{tid_label}'",
+                    f"pickup of task '{tid_label}'",
                     grid_rows,
                     height,
                     width,
@@ -423,25 +424,24 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
             if "eligible" not in raw_t or raw_t["eligible"] is None:
                 eligible_list = list(robot_ids)
                 if not eligible_list:
-                    errors.append(f"Danh sách 'eligible' của task '{tid_label}' bị rỗng.")
+                    errors.append(f"The 'eligible' list of task '{tid_label}' is empty.")
                 eligible_set = frozenset(eligible_list)
             else:
                 raw_eligible = raw_t["eligible"]
                 if not isinstance(raw_eligible, (list, tuple, set, frozenset)):
                     errors.append(
-                        f"Trường 'eligible' của task '{tid_label}' phải là danh sách mã robot."
+                        f"Field 'eligible' of task '{tid_label}' must be a list of robot ids."
                     )
                     eligible_set = frozenset()
                 elif len(raw_eligible) == 0:
-                    errors.append(f"Danh sách 'eligible' của task '{tid_label}' không được rỗng.")
+                    errors.append(f"The 'eligible' list of task '{tid_label}' must not be empty.")
                     eligible_set = frozenset()
                 else:
                     valid_elig: set[str] = set()
                     for rid in raw_eligible:
                         if not isinstance(rid, str) or rid not in seen_robot_ids:
                             errors.append(
-                                f"Robot '{rid}' trong 'eligible' của task '{tid_label}' "
-                                "không tồn tại."
+                                f"Robot '{rid}' in 'eligible' of task '{tid_label}' does not exist."
                             )
                         else:
                             valid_elig.add(rid)
@@ -458,16 +458,16 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                     or not (_is_int(raw_window[0]) and _is_int(raw_window[1]))
                 ):
                     errors.append(
-                        f"Cửa sổ 'window' của task '{tid_label}' phải gồm 2 số nguyên [e_t, l_t], "
-                        f"nhận được {raw_window!r}."
+                        f"The 'window' of task '{tid_label}' must be 2 integers [e_t, l_t], "
+                        f"got {raw_window!r}."
                     )
                     window_pair = (1, m)
                 else:
                     e_t, l_t = raw_window[0], raw_window[1]
                     if e_t < 1 or (m > 0 and l_t > m) or e_t > l_t:
                         errors.append(
-                            f"Cửa sổ 'window' [{e_t}, {l_t}] của task '{tid_label}' không hợp lệ "
-                            f"(yêu cầu 1 ≤ e_t ≤ l_t ≤ {m})."
+                            f"The 'window' [{e_t}, {l_t}] of task '{tid_label}' is invalid "
+                            f"(1 ≤ e_t ≤ l_t ≤ {m} is required)."
                         )
                     window_pair = (e_t, l_t)
 
@@ -478,7 +478,7 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                 raw_after = raw_t["after"]
                 if not isinstance(raw_after, (list, tuple)):
                     errors.append(
-                        f"Trường 'after' của task '{tid_label}' phải là danh sách mã task."
+                        f"Field 'after' of task '{tid_label}' must be a list of task ids."
                     )
                     after_tuple = ()
                 else:
@@ -486,17 +486,14 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                     for dep in raw_after:
                         if not isinstance(dep, str):
                             errors.append(
-                                f"Phần tử trong 'after' của task '{tid_label}' phải là chuỗi, "
-                                f"nhận được {dep!r}."
+                                f"An item in 'after' of task '{tid_label}' must be a string, "
+                                f"got {dep!r}."
                             )
                         elif dep == tid:
-                            errors.append(
-                                f"Task '{tid_label}' không thể tự phụ thuộc vào chính nó "
-                                "trong 'after'."
-                            )
+                            errors.append(f"Task '{tid_label}' cannot depend on itself in 'after'.")
                         elif dep not in seen_task_ids:
                             errors.append(
-                                f"Task '{dep}' trong 'after' của task '{tid_label}' không tồn tại."
+                                f"Task '{dep}' in 'after' of task '{tid_label}' does not exist."
                             )
                         else:
                             valid_after.append(dep)
@@ -615,7 +612,7 @@ def loads(text: str) -> Instance:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise InstanceError(f"Chuỗi JSON không hợp lệ: {exc}") from exc
+        raise InstanceError(f"Invalid JSON: {exc}") from exc
     return from_dict(data)
 
 

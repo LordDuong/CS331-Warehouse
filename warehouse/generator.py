@@ -35,9 +35,9 @@ def _check_probability(value: float, name: str, *, strict_upper: bool = False) -
     """Kiểm tra một tham số xác suất nằm trong [0, 1] (hoặc [0, 1) nếu ``strict_upper``)."""
     if strict_upper:
         if not (0.0 <= value < 1.0):
-            raise ValueError(f"Tham số '{name}' phải nằm trong [0, 1), nhận được {value!r}.")
+            raise ValueError(f"Parameter '{name}' must be in [0, 1), got {value!r}.")
     elif not (0.0 <= value <= 1.0):
-        raise ValueError(f"Tham số '{name}' phải nằm trong [0, 1], nhận được {value!r}.")
+        raise ValueError(f"Parameter '{name}' must be in [0, 1], got {value!r}.")
 
 
 def random_grid(
@@ -55,7 +55,7 @@ def random_grid(
     - ngược lại gán ``'.'`` (ô thường).
     """
     if rows < 1 or cols < 1:
-        raise ValueError(f"Kích thước lưới phải nguyên dương, nhận được ({rows}, {cols}).")
+        raise ValueError(f"The grid size must be positive, got ({rows}, {cols}).")
     _check_probability(density, "density")
     _check_probability(slow_ratio, "slow_ratio")
 
@@ -129,7 +129,7 @@ def _search_case_with_min_dist(
 ) -> tuple[tuple[str, ...], Cell, Cell]:
     """Sinh một ca tìm đường với khoảng cách Manhattan tối thiểu ``min_dist``."""
     if size < 2:
-        raise ValueError(f"Kích thước lưới phải ≥ 2, nhận được {size}.")
+        raise ValueError(f"The grid size must be ≥ 2, got {size}.")
     _check_probability(density, "density", strict_upper=True)
 
     rng = random.Random(seed)
@@ -149,7 +149,7 @@ def _search_case_with_min_dist(
                 return grid_rows, start, goal
 
     raise ValueError(
-        f"Không thể sinh ca tìm đường hợp lệ sau {_MAX_GENERATION_ATTEMPTS} lần thử "
+        f"Could not generate a valid search case after {_MAX_GENERATION_ATTEMPTS} attempts "
         f"(seed={seed}, size={size}, density={density}, weighted={weighted})."
     )
 
@@ -176,7 +176,7 @@ def walled_case(seed: int, size: int) -> tuple[tuple[str, ...], Cell, Cell]:
     ô xuất phát không kề đích và giữ nguyên là ô thường ``'.'``.
     """
     if size < 3:
-        raise ValueError(f"Kích thước lưới cho walled_case phải ≥ 3, nhận được {size}.")
+        raise ValueError(f"The grid size for walled_case must be ≥ 3, got {size}.")
 
     grid_rows, start, goal = _search_case_with_min_dist(
         seed,
@@ -219,13 +219,13 @@ def base_instance(
     điều kiện và tính sẵn sàng của robot được sinh tất định từ ``random.Random(seed)``.
     """
     if size < 2:
-        raise ValueError(f"Kích thước lưới 'size' phải ≥ 2, nhận được {size}.")
+        raise ValueError(f"The grid size 'size' must be ≥ 2, got {size}.")
     if n_tasks < 1:
-        raise ValueError(f"Số task 'n_tasks' phải ≥ 1, nhận được {n_tasks}.")
+        raise ValueError(f"The number of tasks 'n_tasks' must be ≥ 1, got {n_tasks}.")
     if n_robots < 1:
-        raise ValueError(f"Số robot 'n_robots' phải ≥ 1, nhận được {n_robots}.")
+        raise ValueError(f"The number of robots 'n_robots' must be ≥ 1, got {n_robots}.")
     if n_slots < 1:
-        raise ValueError(f"Số slot 'n_slots' phải ≥ 1, nhận được {n_slots}.")
+        raise ValueError(f"The number of slots 'n_slots' must be ≥ 1, got {n_slots}.")
     _check_probability(density, "density", strict_upper=True)
     _check_probability(slow_ratio, "slow_ratio", strict_upper=True)
     _check_probability(precedence_p, "precedence_p")
@@ -249,8 +249,8 @@ def base_instance(
 
     if grid_rows is None:
         raise ValueError(
-            f"Không thể sinh lưới có ít nhất {needed_normal} ô thường liên thông sau "
-            f"{_MAX_GENERATION_ATTEMPTS} lần thử (seed={seed}, size={size}, density={density})."
+            f"Could not generate a grid with at least {needed_normal} connected normal cells after "
+            f"{_MAX_GENERATION_ATTEMPTS} attempts (seed={seed}, size={size}, density={density})."
         )
 
     chosen = rng.sample(normal_cells, needed_normal)
@@ -280,7 +280,9 @@ def base_instance(
         out_leg = legs[("depot", tid)]
         back_leg = legs[(tid, "depot")]
         if out_leg.time is None or back_leg.time is None:
-            raise ValueError(f"Task '{tid}' không liên thông với depot trong thành phần lớn nhất.")
+            raise ValueError(
+                f"Task '{tid}' is not connected to the depot in the largest component."
+            )
         round_trips.append(out_leg.time + back_leg.time)
 
     # Mỗi slot L_j = max_rt + randint(0, 4) để mọi task vừa mọi slot về độ dài (ARCHITECTURE §5.8).
@@ -369,8 +371,9 @@ def small_energy_instance(seed: int) -> Instance:
 
     if grid_rows is None:
         raise ValueError(
-            f"Không thể sinh lưới 6×6 có ít nhất {needed_normal} ô thường liên thông sau "
-            f"{_MAX_GENERATION_ATTEMPTS} lần thử (seed={seed})."
+            f"Could not generate a 6×6 grid with at least {needed_normal} connected normal cells "
+            "after "
+            f"{_MAX_GENERATION_ATTEMPTS} attempts (seed={seed})."
         )
 
     chosen = rng.sample(normal_cells, needed_normal)
@@ -402,7 +405,9 @@ def small_energy_instance(seed: int) -> Instance:
         out_leg = legs[("depot", tid)]
         back_leg = legs[(tid, "depot")]
         if out_leg.time is None or back_leg.time is None:
-            raise ValueError(f"Task '{tid}' không liên thông với depot trong thành phần lớn nhất.")
+            raise ValueError(
+                f"Task '{tid}' is not connected to the depot in the largest component."
+            )
         round_trips.append(out_leg.time + back_leg.time)
 
     min_rt = min(round_trips)
@@ -490,7 +495,7 @@ def energy_search_case(seed: int, size: int, n_stations: int) -> tuple[Instance,
     """
     if not _is_exact_int(n_stations) or n_stations < 0:
         raise ValueError(
-            f"Số trạm sạc 'n_stations' phải là số nguyên ≥ 0, nhận được {n_stations!r}."
+            f"The number of stations 'n_stations' must be an integer ≥ 0, got {n_stations!r}."
         )
 
     grid_rows, start, goal = search_case(seed, size, _ENERGY_SEARCH_DENSITY, True)
@@ -502,8 +507,8 @@ def energy_search_case(seed: int, size: int, n_stations: int) -> tuple[Instance,
     ]
     if len(free_normals) < n_stations:
         raise ValueError(
-            f"Không đủ ô thường trống trong thành phần lớn nhất để đặt {n_stations} trạm sạc "
-            f"(chỉ còn {len(free_normals)} ô trống, seed={seed}, size={size})."
+            f"Not enough free normal cells in the largest component for {n_stations} stations "
+            f"(only {len(free_normals)} free cells left, seed={seed}, size={size})."
         )
 
     station_rng = random.Random(seed * _STATION_SEED_MULT + _SEARCH_STATION_SEED_OFFSET)
@@ -568,7 +573,7 @@ def energy_instance(
     """
     if not _is_exact_int(n_stations) or n_stations < 0:
         raise ValueError(
-            f"Số trạm sạc 'n_stations' phải là số nguyên ≥ 0, nhận được {n_stations!r}."
+            f"The number of stations 'n_stations' must be an integer ≥ 0, got {n_stations!r}."
         )
     if (
         isinstance(b_max_factor, bool)
@@ -577,14 +582,14 @@ def energy_instance(
         or b_max_factor <= 0.0
     ):
         raise ValueError(
-            f"Hệ số pin 'b_max_factor' phải là số thực hữu hạn > 0, nhận được {b_max_factor!r}."
+            f"The battery factor 'b_max_factor' must be a finite number > 0, got {b_max_factor!r}."
         )
     if not _is_exact_int(rho) or rho < 1:
-        raise ValueError(f"Tốc độ sạc 'rho' phải là số nguyên ≥ 1, nhận được {rho!r}.")
+        raise ValueError(f"The charging rate 'rho' must be an integer ≥ 1, got {rho!r}.")
     if not _is_exact_int(mu) or mu < 0:
-        raise ValueError(f"Pin dự trữ 'mu' phải là số nguyên ≥ 0, nhận được {mu!r}.")
+        raise ValueError(f"The battery reserve 'mu' must be an integer ≥ 0, got {mu!r}.")
     if not isinstance(refill, bool):
-        raise ValueError(f"Cờ 'refill' phải là kiểu bool, nhận được {refill!r}.")
+        raise ValueError(f"The 'refill' flag must be a bool, got {refill!r}.")
 
     base = base_instance(
         seed,
@@ -607,8 +612,8 @@ def energy_instance(
     ]
     if len(free_normals) < n_stations:
         raise ValueError(
-            f"Không đủ ô thường trống trong thành phần lớn nhất để đặt {n_stations} trạm sạc "
-            f"(chỉ còn {len(free_normals)} ô trống, seed={seed}, size={size})."
+            f"Not enough free normal cells in the largest component for {n_stations} stations "
+            f"(only {len(free_normals)} free cells left, seed={seed}, size={size})."
         )
 
     station_rng = random.Random(seed * _STATION_SEED_MULT + _ENERGY_STATION_SEED_OFFSET)
@@ -623,7 +628,7 @@ def energy_instance(
         back_leg = legs[(task.id, "depot")]
         if out_leg.energy is None or back_leg.energy is None:
             raise ValueError(
-                f"Task '{task.id}' không liên thông với depot trong thành phần lớn nhất."
+                f"Task '{task.id}' is not connected to the depot in the largest component."
             )
         round_trips.append(out_leg.energy + back_leg.energy)
 
@@ -632,7 +637,7 @@ def energy_instance(
     b_max = max(1, round(b_max_factor * mean_rt * tasks_per_robot))
     if b_max < mu:
         raise ValueError(
-            f"Dung lượng pin tính được B_max={b_max} nhỏ hơn pin dự trữ mu={mu} "
+            f"The computed capacity B_max={b_max} is below the reserve mu={mu} "
             f"(seed={seed}, b_max_factor={b_max_factor})."
         )
 

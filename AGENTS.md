@@ -73,6 +73,8 @@ formula — the spec states every formula you need (§6–§10).
   `search` (ARCHITECTURE C16; events `push`, `expand`, `skip`). With `trace=None` every result must stay
   identical (regression tests);
   nothing else in the frozen files may change.
+  **Exception (MS18, approved by the user, 22/12/2026):** the text of messages, titles and notes in the
+  frozen files was translated to English; no logic changed.
 - **R12 — Dependencies.** Use only what `pyproject.toml` declares. Ask before adding any package.
 - **R13 — Terminal safety.** Never run `git commit`, `git push`, `git reset`, `git checkout`/`switch`
   of other branches, `git clean`, or `rm -rf`. Never write outside the repository. No network access
@@ -83,7 +85,14 @@ formula — the spec states every formula you need (§6–§10).
 ## 4. Language
 
 - Identifiers, file names, status strings, CSV columns: **English**.
-- Docstrings, comments, UI text, user-facing error messages: **Vietnamese**.
+- Docstrings, comments, the Streamlit UI (`ui/tab_*.py`, `ui/*_panel.py`, …) and CLI output: **Vietnamese**.
+- **English** (since 22/12/2026, the defence is in English): everything the web page shows, that is
+  `web/index.html`, `web/js/`, `web/content/`, all messages and demo texts produced by `warehouse/`,
+  `web/bridge.py`, `ui/validation.py`, `ui/timeline.py` and `ui/leg_quality.py`, plus every chart in
+  `results/`. `tests/test_web_static.py` enforces this.
+- **Display names:** *Standard* = the spec's "Base"; *Extended* = the spec's "Base + pin"; *Exp 3* =
+  module `exp2p_energy_csp` (spec "Exp 2+"); *Exp 4* = module `exp3p_battery` (spec "Exp 3+").
+  Identifiers, file names, mode values (`"base"`, `"energy"`) and CSV columns keep their old names.
 - Every public function's docstring says what it computes and cites the spec section it implements,
   e.g. `"""Hàm chuyển pin F_a (đặc tả §8.2). ..."""`.
 - Hand-off notes: English.
@@ -118,7 +127,7 @@ warehouse/battery.py        activities, F_a, feasibility, bounds                
 warehouse/search_energy.py  search on (cell, battery)                                  M2
 warehouse/scheduling_energy.py  battery CSP, BATTERY_OK                                M5
 ui/                         Streamlit components; ui/draw.py is pure matplotlib        M8
-experiments/                Exp 1, 2, 2+, 3+ → results/                               M7
+experiments/                Exp 1, 2, 3, 4 → results/                               M7
 web/                        HTML/JS demo page; bridge.py = JSON API run by Pyodide; build.py  M8 (MS15)
 tests/                      pytest; brute_force.py and schedule_validator.py are independent oracles
 data/                       instance JSON files

@@ -15,7 +15,7 @@ def main() -> None:
 
     ctx = sidebar()
 
-    base_tab, energy_tab = st.tabs(["Base — đề bài", "Base + pin"])
+    base_tab, energy_tab = st.tabs(["Standard — đề bài", "Extended"])
     with base_tab:
         tab_base.render(ctx)
     with energy_tab:

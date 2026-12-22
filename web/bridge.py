@@ -34,22 +34,27 @@ from warehouse.search_energy import energy_search
 
 _ALGO_ORDER: tuple[str, ...] = ALGO_ORDER
 
-_STATUS_VI: dict[str, str] = {
-    "solved": "Khả thi",
-    "infeasible": "Vô nghiệm",
-    "timeout": "Hết thời gian",
+_STATUS_LABELS: dict[str, str] = {
+    "solved": "Feasible",
+    "infeasible": "Infeasible",
+    "timeout": "Time limit reached",
 }
 
-_MODE_VI: dict[str, str] = {
-    "direct": "đi thẳng (direct)",
-    "pre": "sạc trước",
-    "post": "sạc sau",
+_MODE_LABELS: dict[str, str] = {
+    "direct": "direct",
+    "pre": "charge before",
+    "post": "charge after",
 }
 
 
 def _dumps(payload: dict[str, Any]) -> str:
-    """Tuần tự hóa từ điển kết quả sang chuỗi JSON giữ nguyên tiếng Việt (MS15 §4.2)."""
+    """Tuần tự hóa từ điển kết quả sang chuỗi JSON giữ nguyên ký tự Unicode (MS15 §4.2)."""
     return json.dumps(payload, ensure_ascii=False)
+
+
+def _count(n: int, noun: str) -> str:
+    """Ghép số lượng với danh từ tiếng Anh, thêm "s" khi khác 1."""
+    return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 
 
 def _error(message: str) -> str:
@@ -60,7 +65,7 @@ def _error(message: str) -> str:
 def _to_cell(raw: Any, label: str) -> Cell:
     """Chuyển tọa độ ``[row, col]`` từ JSON sang tuple ``(int, int)`` trước khi gọi lõi."""
     if not isinstance(raw, (list, tuple)) or len(raw) != 2:
-        raise ValueError(f"Tọa độ {label} phải là cặp [hàng, cột], nhận được {raw!r}.")
+        raise ValueError(f"Coordinate {label} must be a [row, column] pair, got {raw!r}.")
     r, c = raw[0], raw[1]
     if (
         isinstance(r, bool)
@@ -68,7 +73,7 @@ def _to_cell(raw: Any, label: str) -> Cell:
         or not isinstance(r, int)
         or not isinstance(c, int)
     ):
-        raise ValueError(f"Tọa độ {label} phải gồm hai số nguyên, nhận được {raw!r}.")
+        raise ValueError(f"Coordinate {label} must be two integers, got {raw!r}.")
     return (r, c)
 
 
@@ -117,7 +122,7 @@ def check_instance(instance_json: str) -> str:
     except InstanceError as exc:
         return _error(str(exc))
     except Exception as exc:  # noqa: BLE001
-        return _error(f"Lỗi kiểm tra instance: {exc}")
+        return _error(f"Instance validation error: {exc}")
 
 
 def _build_events(instance: Instance, mode: str, plan_obj: Plan) -> dict[str, list[dict[str, Any]]]:
@@ -235,18 +240,20 @@ def _build_events(instance: Instance, mode: str, plan_obj: Plan) -> dict[str, li
 
 
 def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[str, str]]:
-    """Tạo danh sách câu giải thích tiếng Việt tất định cho bảng 'Vì sao?' (MS15 §4.2.2)."""
+    """Tạo danh sách câu giải thích tiếng Anh tất định cho bảng 'Vì sao?' (MS15 §4.2.2)."""
     items: list[dict[str, str]] = []
 
-    status_vi = _STATUS_VI.get(plan_obj.status, plan_obj.status)
+    status_label = _STATUS_LABELS.get(plan_obj.status, plan_obj.status)
     calls = int(plan_obj.stats.get("calls", 0))
     backtracks = int(plan_obj.stats.get("backtracks", 0))
     items.append(
         {
             "kind": "summary",
             "text": (
-                f"{len(instance.tasks)} task, {len(instance.robots)} robot, {instance.m} slot — "
-                f"{status_vi}; CSP gọi {calls} lần, {backtracks} lần quay lui"
+                f"{_count(len(instance.tasks), 'task')}, {_count(len(instance.robots), 'robot')}, "
+                f"{_count(instance.m, 'slot')} — "
+                f"{status_label}; the CSP solver made {_count(calls, 'call')} and "
+                f"{_count(backtracks, 'backtrack')}"
             ),
         }
     )
@@ -260,28 +267,28 @@ def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[s
                 e_t, l_t = task.window
                 if mode == "base":
                     text = (
-                        f"{task.id} → {row.robot}, slot {row.slot}: đi-về {duration} phút ≤ "
-                        f"slot {slot_len} phút; cửa sổ [{e_t}, {l_t}]; {row.robot} được phép"
+                        f"{task.id} → {row.robot}, slot {row.slot}: round trip {duration} min ≤ "
+                        f"slot {slot_len} min; window [{e_t}, {l_t}]; {row.robot} is eligible"
                     )
                 else:
                     if row.mode == "direct":
-                        mode_desc = _MODE_VI["direct"]
+                        mode_desc = _MODE_LABELS["direct"]
                     else:
-                        mode_label = _MODE_VI.get(row.mode, row.mode)
+                        mode_label = _MODE_LABELS.get(row.mode, row.mode)
                         mode_desc = (
-                            f"{mode_label} tại trạm {row.station} ({row.mode})"
+                            f"{mode_label} at station {row.station} ({row.mode})"
                             if row.station is not None
                             else row.mode
                         )
                     charge_desc = (
-                        f", sạc {row.charge_minutes} phút"
+                        f", charging {row.charge_minutes} min"
                         if row.charge_minutes > 0
-                        else ", không sạc"
+                        else ", no charging"
                     )
                     text = (
                         f"{task.id} → {row.robot}, slot {row.slot} ({mode_desc}): "
-                        f"tổng {duration} phút ≤ slot {slot_len} phút; cửa sổ [{e_t}, {l_t}]; "
-                        f"pin {row.battery_start} → {row.battery_end}{charge_desc}"
+                        f"total {duration} min ≤ slot {slot_len} min; window [{e_t}, {l_t}]; "
+                        f"battery {row.battery_start} → {row.battery_end}{charge_desc}"
                     )
                 items.append({"kind": "assignment", "text": text})
             elif row.activity == "charge":
@@ -289,9 +296,9 @@ def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[s
                     {
                         "kind": "charge",
                         "text": (
-                            f"{row.robot}, slot {row.slot}: chỉ sạc tại trạm {row.station} "
-                            f"(sạc {row.charge_minutes} phút, tổng {duration} phút ≤ "
-                            f"slot {slot_len} phút; pin {row.battery_start} → {row.battery_end})"
+                            f"{row.robot}, slot {row.slot}: charge only at station {row.station} "
+                            f"(charging {row.charge_minutes} min, total {duration} min ≤ "
+                            f"slot {slot_len} min; battery {row.battery_start} → {row.battery_end})"
                         ),
                     }
                 )
@@ -306,7 +313,7 @@ def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[s
 
         if diag.code in ("task_domain_empty", "task_time_or_base"):
             all_slots_desc = ", ".join(
-                f"Slot {j} dài {instance.slots[j - 1]} phút" for j in range(1, instance.m + 1)
+                f"Slot {j} is {instance.slots[j - 1]} min" for j in range(1, instance.m + 1)
             )
             for tid in diag.tasks:
                 task = instance.task(tid)
@@ -314,7 +321,7 @@ def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[s
                 e_t, l_t = task.window
                 if rt is None:
                     text = (
-                        f"{tid}: không có đường đi giữa depot và ô lấy hàng "
+                        f"{tid}: no path between the depot and the pickup cell "
                         f"({task.pickup[0]}, {task.pickup[1]})"
                     )
                 else:
@@ -323,21 +330,21 @@ def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[s
                     if len(win_slots) == 1 and short_slots:
                         j = short_slots[0]
                         text = (
-                            f"{tid}: đi-về {rt} phút, nhưng Slot {j} chỉ dài "
-                            f"{instance.slots[j - 1]} phút (các slot: {all_slots_desc})"
+                            f"{tid}: round trip {rt} min, but Slot {j} is only "
+                            f"{instance.slots[j - 1]} min long (slots: {all_slots_desc})"
                         )
                     elif short_slots and len(short_slots) == len(win_slots):
                         short_desc = ", ".join(
-                            f"Slot {j} chỉ dài {instance.slots[j - 1]} phút" for j in short_slots
+                            f"Slot {j} is only {instance.slots[j - 1]} min" for j in short_slots
                         )
                         text = (
-                            f"{tid}: đi-về {rt} phút, dài hơn mọi slot trong cửa sổ "
-                            f"[{e_t}, {l_t}] ({short_desc}; các slot: {all_slots_desc})"
+                            f"{tid}: round trip {rt} min, longer than every slot in the window "
+                            f"[{e_t}, {l_t}] ({short_desc}; slots: {all_slots_desc})"
                         )
                     else:
                         text = (
-                            f"{tid}: đi-về {rt} phút, cửa sổ [{e_t}, {l_t}] "
-                            f"(các slot: {all_slots_desc})"
+                            f"{tid}: round trip {rt} min, window [{e_t}, {l_t}] "
+                            f"(slots: {all_slots_desc})"
                         )
                 items.append({"kind": "reason", "text": text})
 
@@ -347,12 +354,12 @@ def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[s
 def _validate_plan_params(mode: str, time_limit_s: float) -> float:
     """Kiểm tra ``mode`` và ``time_limit_s`` dùng chung cho ``plan`` và so sánh 5 thuật toán."""
     if mode not in ("base", "energy"):
-        raise ValueError(f"Chế độ lập lịch không hợp lệ: '{mode}'. Chọn 'base' hoặc 'energy'.")
+        raise ValueError(f"Invalid planning mode: '{mode}'. Choose 'base' or 'energy'.")
     if isinstance(time_limit_s, bool) or not isinstance(time_limit_s, (int, float)):
-        raise ValueError(f"Giới hạn thời gian phải là số thực, nhận được {time_limit_s!r}.")
+        raise ValueError(f"The time limit must be a real number, got {time_limit_s!r}.")
     limit = float(time_limit_s)
     if not math.isfinite(limit) or limit < 0.0:
-        raise ValueError(f"Giới hạn thời gian phải hữu hạn và ≥ 0, nhận được {time_limit_s!r}.")
+        raise ValueError(f"The time limit must be finite and ≥ 0, got {time_limit_s!r}.")
     return limit
 
 
@@ -416,7 +423,7 @@ def plan(
         limit = _validate_plan_params(mode, time_limit_s)
         if algo not in ALGORITHMS:
             valid = ", ".join(_ALGO_ORDER)
-            return _error(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
+            return _error(f"Invalid search algorithm: '{algo}'. Choose one of: {valid}.")
 
         instance = instance_io.loads(instance_json)
 
@@ -554,11 +561,11 @@ def compare_plan_algorithms(
 def _compare_search_impl(case_data: dict[str, Any], with_trace: bool) -> dict[str, Any]:
     """Chạy cả 5 thuật toán trên một ca tìm đường và kiểm tra nhất quán khi bật trace."""
     if not isinstance(case_data, dict):
-        raise ValueError("Dữ liệu ca tìm đường phải là một đối tượng JSON (dict).")
+        raise ValueError("The search case must be a JSON object (dict).")
 
     raw_grid = case_data.get("grid")
     if not isinstance(raw_grid, list) or not raw_grid:
-        raise ValueError("Trường 'grid' của ca tìm đường phải là danh sách chuỗi không rỗng.")
+        raise ValueError("The 'grid' field of the search case must be a non-empty list of strings.")
     terrain = case_data.get("terrain", instance_io.DEFAULT_TERRAIN)
     cost = case_data.get("cost", instance_io.DEFAULT_COST)
     start = _to_cell(case_data.get("start"), "start")
@@ -592,7 +599,7 @@ def _compare_search_impl(case_data: dict[str, Any], with_trace: bool) -> dict[st
                 or traced.expanded != plain.expanded
             ):
                 raise RuntimeError(
-                    f"Kết quả tìm đường có trace không khớp lần chạy thường ở thuật toán '{algo}'."
+                    f"The traced search result differs from the normal run for algorithm '{algo}'."
                 )
             entry["trace"] = trace_events
         results[algo] = entry
@@ -610,7 +617,7 @@ def compare_search(case_json: str, with_trace: bool) -> str:
         case_data = json.loads(case_json)
         return _dumps(_compare_search_impl(case_data, bool(with_trace)))
     except json.JSONDecodeError as exc:
-        return _error(f"Chuỗi JSON ca tìm đường không hợp lệ: {exc}")
+        return _error(f"Invalid search case JSON: {exc}")
     except Exception as exc:  # noqa: BLE001
         return _error(str(exc))
 
@@ -633,15 +640,15 @@ def random_search_case(
         if walled_b:
             grid_rows, start, goal = generator.walled_case(seed_i, size_i)
             label = (
-                f"Kho ngẫu nhiên {size_i}×{size_i} — đích bị vây kín "
-                f"(seed={seed_i}, cố định mật độ=0.2, có trọng số)"
+                f"Random warehouse {size_i}×{size_i} — walled-in goal "
+                f"(seed={seed_i}, fixed density=0.2, weighted)"
             )
         else:
             grid_rows, start, goal = generator.search_case(seed_i, size_i, density_f, weighted_b)
-            cost_desc = "chi phí không đều (15% ô chậm)" if weighted_b else "chi phí đều"
+            cost_desc = "non-uniform cost (15% slow cells)" if weighted_b else "uniform cost"
             label = (
-                f"Kho ngẫu nhiên {size_i}×{size_i} "
-                f"(seed={seed_i}, mật độ={density_f:g}, {cost_desc})"
+                f"Random warehouse {size_i}×{size_i} "
+                f"(seed={seed_i}, density={density_f:g}, {cost_desc})"
             )
 
         return _dumps(
@@ -697,7 +704,7 @@ def random_instance(
                 n_stations=stations_i,
             )
         else:
-            return _error(f"Loại instance không hợp lệ: '{kind}'. Chọn 'base' hoặc 'energy'.")
+            return _error(f"Invalid instance type: '{kind}'. Choose 'base' or 'energy'.")
 
         return _dumps({"ok": True, "instance": instance_io.to_dict(inst)})
     except Exception as exc:  # noqa: BLE001

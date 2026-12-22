@@ -1,10 +1,10 @@
-# Bảng kết quả Exp 2+ — Xếp lịch CSP Base + pin (3 phương pháp)
+# Bảng kết quả Exp 3 — Xếp lịch CSP Extended (3 phương pháp)
 
 - **Nguồn dữ liệu:** `results/exp2p_energy_csp_summary.csv` (lệnh tái lập: `uv run python -m experiments.exp2p_energy_csp --seed 0`).
 - **Biểu đồ kèm theo:** [`exp2p_energy_csp_calls.png`](../../../results/exp2p_energy_csp_calls.png), [`exp2p_energy_csp_time.png`](../../../results/exp2p_energy_csp_time.png), [`exp2p_energy_csp_status.png`](../../../results/exp2p_energy_csp_status.png), [`exp2p_energy_csp_diagnosis.png`](../../../results/exp2p_energy_csp_diagnosis.png).
 - **Kiểm tra chéo (1,080 lượt giải trên 360 instance):** mâu thuẫn kết luận = `0`; tổng lượt timeout = `6`.
 
-## Bảng 2+a — Hiệu năng giải CSP Base + pin theo 4 họ cấu hình
+## Bảng 3a — Hiệu năng giải CSP Extended theo 4 họ cấu hình
 
 | Họ | Cấu hình (T / R / S / K) | Phương pháp | Khả thi | Vô nghiệm | Timeout | Trivial | Lời gọi (med / mean / max) | Backtrack (med) | Thời gian trung vị (ms) |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -45,9 +45,9 @@
 | Số trạm | 5T / 2R / 4S / 2K | Backtracking + MRV | 90.0% | 10.0% | 0.0% | 0.0% | 19.0 / 76.5 / 811 | 5.0 | 13.3751 |
 | Số trạm | 5T / 2R / 4S / 2K | Backtracking + MRV + FC | 90.0% | 10.0% | 0.0% | 0.0% | 14.0 / 29.9 / 214 | 0.0 | 5.6956 |
 
-## Bảng 2+b — Phân bố chẩn đoán vô nghiệm 5 bước (tham chiếu `bt_mrv_fc`)
+## Bảng 3b — Phân bố chẩn đoán vô nghiệm 5 bước (tham chiếu `bt_mrv_fc`)
 
-| Họ | Cấu hình (T / R / S / K) | Tổng vô nghiệm | B1: Thời gian/Base | B2: Pin task | B3: Base | B4: Thiếu trạm | B5: Chuỗi pin | Chưa kết luận |
+| Họ | Cấu hình (T / R / S / K) | Tổng vô nghiệm | B1: Thời gian/Standard | B2: Pin task | B3: Standard | B4: Thiếu trạm | B5: Chuỗi pin | Chưa kết luận |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Số task | 3T / 2R / 3S / 1K | 2 | 0 | 0 | 1 | 0 | 1 | 0 |
 | Số task | 4T / 2R / 3S / 1K | 12 | 0 | 2 | 1 | 0 | 9 | 0 |

@@ -134,14 +134,17 @@ def explain_base_infeasibility(instance: Instance, legs: LegTable, csp: CSP) -> 
     """
     empty_tasks = [task for task in instance.tasks if not csp.domains.get(task.id)]
     if empty_tasks:
-        lines: list[str] = ["Không thể xếp lịch: có task không còn cặp (robot, slot) hợp lệ."]
+        lines: list[str] = [
+            "No schedule is possible: some tasks have no valid (robot, slot) pair left."
+        ]
         for task in empty_tasks:
             rt = round_trip(legs, task.id)
             e_t, l_t = task.window
             if rt is None:
                 row, col = task.pickup
                 lines.append(
-                    f"- Task {task.id}: không có đường đi giữa depot và ô lấy hàng ({row}, {col})."
+                    f"- Task {task.id}: no path between the depot and the pickup cell ({row}, "
+                    f"{col})."
                 )
                 continue
 
@@ -153,16 +156,17 @@ def explain_base_infeasibility(instance: Instance, legs: LegTable, csp: CSP) -> 
             ]
             if not allowed_slots:
                 lines.append(
-                    f"- Task {task.id}: không có robot đủ điều kiện nào sẵn sàng "
-                    f"trong cửa sổ [{e_t}, {l_t}]."
+                    f"- Task {task.id}: no eligible robot is available "
+                    f"in the window [{e_t}, {l_t}]."
                 )
             else:
                 slots_desc = ", ".join(
-                    f"Slot {j} ({instance.slots[j - 1]} phút)" for j in allowed_slots
+                    f"Slot {j} ({instance.slots[j - 1]} min)" for j in allowed_slots
                 )
                 lines.append(
-                    f"- Task {task.id}: cần {rt} phút đi-về, dài hơn mọi slot dùng được "
-                    f"trong cửa sổ [{e_t}, {l_t}]: {slots_desc}."
+                    f"- Task {task.id}: the round trip takes {rt} min, longer than every usable "
+                    "slot "
+                    f"in the window [{e_t}, {l_t}]: {slots_desc}."
                 )
 
         return Diagnosis(
@@ -177,9 +181,9 @@ def explain_base_infeasibility(instance: Instance, legs: LegTable, csp: CSP) -> 
         step=None,
         tasks=(),
         message=(
-            "Mọi task đều có ít nhất một cặp (robot, slot) ứng viên, nhưng không thể "
-            "đồng thời thỏa mãn ràng buộc C1 (mỗi robot tối đa 1 task mỗi slot) và "
-            "C2 (thứ tự thực hiện giữa các task)."
+            "Every task has at least one candidate (robot, slot) pair, but constraints "
+            "C1 (at most 1 task per robot and slot) and "
+            "C2 (precedence between tasks) cannot be satisfied together."
         ),
     )
 
@@ -286,14 +290,14 @@ def plan_base(
             stats=stats,
         )
 
-    limit_desc = f"{time_limit_s:g}s" if time_limit_s is not None else "không giới hạn"
+    limit_desc = f"{time_limit_s:g}s" if time_limit_s is not None else "unlimited"
     timeout_diag = Diagnosis(
         code="inconclusive",
         step=None,
         tasks=(),
         message=(
-            f"Hết giới hạn thời gian ({limit_desc}); chưa kết luận được bài toán có lịch "
-            "khả thi hay vô nghiệm."
+            f"Time limit reached ({limit_desc}); it is not known yet whether the problem is "
+            "feasible or infeasible."
         ),
     )
     return Plan(
@@ -310,7 +314,7 @@ def with_slot_length(instance: Instance, slot: int, minutes: int) -> Instance:
     """Trả về bản sao Instance mới với độ dài slot ``slot`` (1-based) là ``minutes`` (§5.6)."""
     if not _is_int(slot) or not (1 <= slot <= instance.m):
         raise InstanceError(
-            f"Slot {slot!r} không hợp lệ; phải là số nguyên trong [1, {instance.m}]."
+            f"Slot {slot!r} is invalid; it must be an integer in [1, {instance.m}]."
         )
     slots_list = list(instance.slots)
     slots_list[slot - 1] = minutes
@@ -324,14 +328,14 @@ def with_cell(instance: Instance, cell: Cell, char: str) -> Instance:
         or len(cell) != 2
         or not (_is_int(cell[0]) and _is_int(cell[1]))
     ):
-        raise InstanceError(f"Tọa độ ô phải là cặp hai số nguyên (row, col), nhận được {cell!r}.")
+        raise InstanceError(f"A cell must be a pair of integers (row, col), got {cell!r}.")
     row, col = cell[0], cell[1]
     height = len(instance.grid)
     width = len(instance.grid[0]) if height > 0 else 0
     if not (0 <= row < height and 0 <= col < width):
-        raise InstanceError(f"Tọa độ ô ({row}, {col}) nằm ngoài phạm vi lưới {height}x{width}.")
+        raise InstanceError(f"Cell ({row}, {col}) is outside the {height}x{width} grid.")
     if not isinstance(char, str) or len(char) != 1:
-        raise InstanceError(f"Ký tự địa hình phải là chuỗi đúng 1 ký tự, nhận được {char!r}.")
+        raise InstanceError(f"A terrain character must be a 1-character string, got {char!r}.")
 
     rows = list(instance.grid)
     rows[row] = rows[row][:col] + char + rows[row][col + 1 :]
@@ -345,17 +349,16 @@ def with_robot_availability(
 ) -> Instance:
     """Trả về bản sao Instance mới với tập slot sẵn sàng mới của ``robot_id`` (§5.6)."""
     if not any(r.id == robot_id for r in instance.robots):
-        raise InstanceError(f"Không tìm thấy robot '{robot_id}'.")
+        raise InstanceError(f"Robot '{robot_id}' not found.")
     if isinstance(slots, (str, bytes)) or not isinstance(slots, Iterable):
         raise InstanceError(
-            f"Danh sách slot sẵn sàng của robot '{robot_id}' phải là một tập hợp số nguyên."
+            f"The available slots of robot '{robot_id}' must be a collection of integers."
         )
     slot_list = list(slots)
     for slot_val in slot_list:
         if not _is_int(slot_val):
             raise InstanceError(
-                f"Slot trong 'available' của robot '{robot_id}' phải là số nguyên, "
-                f"nhận được {slot_val!r}."
+                f"A slot in 'available' of robot '{robot_id}' must be an integer, got {slot_val!r}."
             )
 
     new_robots = tuple(
@@ -375,32 +378,33 @@ def with_task(instance: Instance, task_id: str, **changes: Any) -> Instance:
     if unknown:
         allowed = ", ".join(sorted(_ALLOWED_TASK_KEYS))
         raise ValueError(
-            f"Tham số không hợp lệ cho with_task: {', '.join(unknown)}. Chỉ hỗ trợ: {allowed}."
+            f"Invalid arguments for with_task: {', '.join(unknown)}. Supported: {allowed}."
         )
 
     if not any(t.id == task_id for t in instance.tasks):
-        raise InstanceError(f"Không tìm thấy task '{task_id}'.")
+        raise InstanceError(f"Task '{task_id}' not found.")
 
     updates: dict[str, Any] = {}
     if "pickup" in changes:
         raw_pickup = changes["pickup"]
         if not isinstance(raw_pickup, (tuple, list)) or len(raw_pickup) != 2:
             raise InstanceError(
-                f"Tọa độ pickup của task '{task_id}' phải gồm đúng 2 phần tử [hàng, cột], "
-                f"nhận được {raw_pickup!r}."
+                f"The pickup cell of task '{task_id}' must have exactly 2 items [row, column], "
+                f"got {raw_pickup!r}."
             )
         updates["pickup"] = (raw_pickup[0], raw_pickup[1])
 
     if "eligible" in changes:
         raw_eligible = changes["eligible"]
         if isinstance(raw_eligible, (str, bytes)) or not isinstance(raw_eligible, Iterable):
-            raise InstanceError(f"Trường 'eligible' của task '{task_id}' phải là tập hợp mã robot.")
+            raise InstanceError(
+                f"Field 'eligible' of task '{task_id}' must be a collection of robot ids."
+            )
         elig_list = list(raw_eligible)
         for rid in elig_list:
             if not isinstance(rid, str):
                 raise InstanceError(
-                    f"Mã robot trong 'eligible' của task '{task_id}' phải là chuỗi, "
-                    f"nhận được {rid!r}."
+                    f"A robot id in 'eligible' of task '{task_id}' must be a string, got {rid!r}."
                 )
         updates["eligible"] = frozenset(elig_list)
 
@@ -408,15 +412,15 @@ def with_task(instance: Instance, task_id: str, **changes: Any) -> Instance:
         raw_window = changes["window"]
         if not isinstance(raw_window, (tuple, list)) or len(raw_window) != 2:
             raise InstanceError(
-                f"Cửa sổ 'window' của task '{task_id}' phải gồm đúng 2 phần tử [e_t, l_t], "
-                f"nhận được {raw_window!r}."
+                f"The 'window' of task '{task_id}' must have exactly 2 items [e_t, l_t], "
+                f"got {raw_window!r}."
             )
         updates["window"] = (raw_window[0], raw_window[1])
 
     if "after" in changes:
         raw_after = changes["after"]
         if isinstance(raw_after, (str, bytes)) or not isinstance(raw_after, Iterable):
-            raise InstanceError(f"Trường 'after' của task '{task_id}' phải là danh sách mã task.")
+            raise InstanceError(f"Field 'after' of task '{task_id}' must be a list of task ids.")
         updates["after"] = tuple(raw_after)
 
     new_tasks = tuple(replace(t, **updates) if t.id == task_id else t for t in instance.tasks)
@@ -432,7 +436,7 @@ def _leg_path(legs: LegTable, u: str, v: str) -> tuple[Cell, ...]:
     """Lấy đường đi của chặng ``(u, v)`` từ bảng chặng; báo lỗi nếu chặng không tồn tại."""
     leg = legs.get((u, v))
     if leg is None or not leg.found or not leg.path:
-        raise ValueError(f"Không tìm thấy đường đi hợp lệ cho chặng ({u!r}, {v!r}).")
+        raise ValueError(f"No valid path found for leg ({u!r}, {v!r}).")
     return leg.path
 
 
@@ -440,7 +444,7 @@ def _leg_time(legs: LegTable, u: str, v: str) -> int:
     """Lấy thời gian di chuyển (phút) của chặng ``(u, v)`` từ bảng chặng."""
     leg = legs.get((u, v))
     if leg is None or leg.time is None:
-        raise ValueError(f"Không tìm thấy thời gian hợp lệ cho chặng ({u!r}, {v!r}).")
+        raise ValueError(f"No valid time found for leg ({u!r}, {v!r}).")
     return leg.time
 
 
@@ -484,7 +488,7 @@ def _build_energy_route(act: Activity, legs: LegTable) -> Route:
             charge_at=len(p_dk) - 1,
         )
 
-    raise ValueError(f"Loại hoạt động không hợp lệ: {act.kind!r}.")
+    raise ValueError(f"Invalid activity kind: {act.kind!r}.")
 
 
 def diagnose_detail(
@@ -515,8 +519,8 @@ def diagnose_detail(
             step=1,
             tasks=empty_step1,
             message=(
-                f"Bước 1 — Thiếu thời gian hoặc vi phạm ràng buộc Base của riêng task "
-                f"({tasks_desc}): không còn giá trị hợp lệ sau lọc U1–U2."
+                f"Step 1 — Not enough time, or a Standard constraint of a single task is violated "
+                f"({tasks_desc}): no valid value is left after filtering with U1–U2."
             ),
             no_stations=False,
         )
@@ -531,8 +535,9 @@ def diagnose_detail(
             step=2,
             tasks=empty_step2,
             message=(
-                f"Bước 2 — Task {tasks_desc} cần nhiều pin hơn khả năng dù có sạc "
-                "(miền chỉ rỗng sau lọc pin U3)."
+                f"Step 2 — Task {tasks_desc}: needs more battery than is possible, even with "
+                "charging "
+                "(the domain only becomes empty after the battery filter U3)."
             ),
             no_stations=False,
         )
@@ -545,8 +550,8 @@ def diagnose_detail(
             step=None,
             tasks=(),
             message=(
-                "Hết thời gian khi kiểm tra nới lỏng ở bước 3 (giải Base): "
-                "chưa kết luận được nguyên nhân vô nghiệm."
+                "Time limit reached while checking the relaxation in step 3 (solving Standard): "
+                "the cause of infeasibility is not known yet."
             ),
             no_stations=False,
         )
@@ -556,8 +561,9 @@ def diagnose_detail(
             step=3,
             tasks=(),
             message=(
-                "Bước 3 — Nguyên nhân thuộc Base (thời gian, thứ tự hoặc ràng buộc robot): "
-                "bỏ toàn bộ ràng buộc pin vẫn vô nghiệm."
+                "Step 3 — The cause is in the Standard problem (time, precedence or robot "
+                "constraints): "
+                "it is still infeasible without any battery constraint."
             ),
             no_stations=False,
         )
@@ -577,8 +583,9 @@ def diagnose_detail(
                 step=None,
                 tasks=(),
                 message=(
-                    "Hết thời gian khi kiểm tra nới lỏng ở bước 4 (bỏ ràng buộc trạm C4): "
-                    "chưa kết luận được nguyên nhân vô nghiệm."
+                    "Time limit reached while checking the relaxation in step 4 (without "
+                    "constraint C4): "
+                    "the cause of infeasibility is not known yet."
                 ),
                 no_stations=False,
             )
@@ -588,8 +595,9 @@ def diagnose_detail(
                 step=4,
                 tasks=(),
                 message=(
-                    "Bước 4 — Thiếu trạm sạc: các robot tranh nhau cùng một trạm trong cùng slot "
-                    "(bỏ ràng buộc trạm C4 thì tìm được lịch khả thi)."
+                    "Step 4 — Not enough charging stations: robots compete for the same station "
+                    "in a slot "
+                    "(a feasible schedule exists once the station constraint C4 is dropped)."
                 ),
                 no_stations=False,
             )
@@ -598,13 +606,14 @@ def diagnose_detail(
     no_stations = not active_stations
     if no_stations:
         message = (
-            "Bước 5 — Thiếu pin theo chuỗi slot và không có trạm sạc nào đang hoạt động "
-            "(mỗi chuyến đơn lẻ hợp lệ nhưng tổng chuỗi slot vượt dung lượng pin)."
+            "Step 5 — Not enough battery across the slots, and no charging station is active "
+            "(each single trip is valid, but the whole chain of slots exceeds the battery "
+            "capacity)."
         )
     else:
         message = (
-            "Bước 5 — Thiếu pin theo chuỗi slot: từng chuyến đơn lẻ đều hợp lệ nhưng "
-            "không đủ pin xuyên suốt các slot kể cả khi bỏ giới hạn tranh trạm."
+            "Step 5 — Not enough battery across the slots: each single trip is valid, but "
+            "the battery cannot last through all slots, even without the station limit."
         )
     return Diagnosis(
         code="chain_battery",
@@ -646,10 +655,11 @@ def plan_energy(
     """
     if algo not in ALGORITHMS:
         valid = ", ".join(ALGORITHMS)
-        raise ValueError(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
+        raise ValueError(f"Invalid search algorithm: '{algo}'. Choose one of: {valid}.")
     if not instance.energy_enabled or instance.energy is None:
         raise ValueError(
-            "Instance chưa bật chế độ pin (instance.energy phải khác None và enabled=True)."
+            "The battery mode of this instance is off (instance.energy must be set and "
+            "enabled=True)."
         )
 
     t_legs0 = time.perf_counter()
@@ -766,14 +776,14 @@ def plan_energy(
             stats=stats,
         )
 
-    limit_desc = f"{time_limit_s:g}s" if time_limit_s is not None else "không giới hạn"
+    limit_desc = f"{time_limit_s:g}s" if time_limit_s is not None else "unlimited"
     timeout_diag = Diagnosis(
         code="inconclusive",
         step=None,
         tasks=(),
         message=(
-            f"Hết giới hạn thời gian ({limit_desc}); chưa kết luận được bài toán có lịch "
-            "khả thi hay vô nghiệm."
+            f"Time limit reached ({limit_desc}); it is not known yet whether the problem is "
+            "feasible or infeasible."
         ),
         no_stations=False,
     )
@@ -846,20 +856,20 @@ def activity_segments(
 
     if row.activity == "task" and row.mode == "pre":
         if row.task_id is None or row.station is None:
-            raise ValueError("Dòng task chế độ 'pre' phải có cả task_id và station.")
+            raise ValueError("A task row in 'pre' mode needs both task_id and station.")
         t_before = _leg_time(legs, "depot", row.station)
     elif row.activity == "task" and row.mode == "post":
         if row.task_id is None or row.station is None:
-            raise ValueError("Dòng task chế độ 'post' phải có cả task_id và station.")
+            raise ValueError("A task row in 'post' mode needs both task_id and station.")
         t_before = _leg_time(legs, "depot", row.task_id) + _leg_time(legs, row.task_id, row.station)
     elif row.activity == "charge":
         if row.station is None:
-            raise ValueError("Dòng hoạt động 'charge' phải có station.")
+            raise ValueError("A 'charge' activity row needs a station.")
         t_before = _leg_time(legs, "depot", row.station)
     else:
         raise ValueError(
-            f"Tổ hợp activity={row.activity!r}, mode={row.mode!r} "
-            "không hợp lệ cho activity_segments."
+            f"The combination activity={row.activity!r}, mode={row.mode!r} "
+            "is not valid for activity_segments."
         )
 
     t1 = row.start + t_before
@@ -887,10 +897,10 @@ def with_battery(
     """
     if not instance.energy_enabled:
         raise InstanceError(
-            "Instance chưa bật chế độ pin; không thể chỉnh sửa B_max hoặc b0 của robot."
+            "The battery mode of this instance is off; B_max and b0 cannot be edited."
         )
     if robot_id is not None and not any(r.id == robot_id for r in instance.robots):
-        raise InstanceError(f"Không tìm thấy robot '{robot_id}'.")
+        raise InstanceError(f"Robot '{robot_id}' not found.")
 
     new_robots = []
     for r in instance.robots:
@@ -911,13 +921,14 @@ def with_battery(
 def with_station_active(instance: Instance, station_id: str, active: bool) -> Instance:
     """Trả về bản sao Instance mới với trạng thái bật/tắt mới của trạm ``station_id`` (§5.6)."""
     if instance.energy is None:
-        raise InstanceError("Instance chưa có cấu hình pin ('energy') nên không có trạm sạc.")
+        raise InstanceError(
+            "The instance has no battery configuration ('energy'), so it has no stations."
+        )
     if not any(s.id == station_id for s in instance.energy.stations):
-        raise InstanceError(f"Không tìm thấy trạm sạc '{station_id}'.")
+        raise InstanceError(f"Charging station '{station_id}' not found.")
     if not isinstance(active, bool):
         raise InstanceError(
-            f"Trạng thái 'active' của trạm sạc '{station_id}' phải là kiểu bool, "
-            f"nhận được {active!r}."
+            f"The 'active' state of charging station '{station_id}' must be a bool, got {active!r}."
         )
 
     new_stations = tuple(
@@ -929,17 +940,19 @@ def with_station_active(instance: Instance, station_id: str, active: bool) -> In
 def with_station_cell(instance: Instance, station_id: str, cell: Cell) -> Instance:
     """Trả về bản sao Instance mới với tọa độ ô mới của trạm sạc ``station_id`` (§5.6)."""
     if instance.energy is None:
-        raise InstanceError("Instance chưa có cấu hình pin ('energy') nên không có trạm sạc.")
+        raise InstanceError(
+            "The instance has no battery configuration ('energy'), so it has no stations."
+        )
     if not any(s.id == station_id for s in instance.energy.stations):
-        raise InstanceError(f"Không tìm thấy trạm sạc '{station_id}'.")
+        raise InstanceError(f"Charging station '{station_id}' not found.")
     if (
         not isinstance(cell, (tuple, list))
         or len(cell) != 2
         or not (_is_int(cell[0]) and _is_int(cell[1]))
     ):
         raise InstanceError(
-            f"Tọa độ trạm sạc '{station_id}' phải là cặp hai số nguyên (row, col), "
-            f"nhận được {cell!r}."
+            f"The cell of charging station '{station_id}' must be a pair of integers (row, col), "
+            f"got {cell!r}."
         )
 
     new_cell: Cell = (cell[0], cell[1])
@@ -952,9 +965,11 @@ def with_station_cell(instance: Instance, station_id: str, cell: Cell) -> Instan
 def with_refill(instance: Instance, on: bool) -> Instance:
     """Trả về bản sao Instance mới với cờ ``refill`` (pin đầy lại mỗi slot) mới (§5.6)."""
     if instance.energy is None:
-        raise InstanceError("Instance chưa có cấu hình pin ('energy') nên không thể chỉnh refill.")
+        raise InstanceError(
+            "The instance has no battery configuration ('energy'); refill cannot be edited."
+        )
     if not isinstance(on, bool):
-        raise InstanceError(f"Cờ 'refill' phải là kiểu bool, nhận được {on!r}.")
+        raise InstanceError(f"The 'refill' flag must be a bool, got {on!r}.")
 
     return _revalidate(replace(instance, energy=replace(instance.energy, refill=on)))
 
@@ -967,7 +982,9 @@ def with_charge_params(
 ) -> Instance:
     """Trả về bản sao Instance mới với tốc độ sạc ``rho`` và/hoặc pin dự trữ ``mu`` mới (§5.6)."""
     if instance.energy is None:
-        raise InstanceError("Instance chưa có cấu hình pin ('energy') nên không thể chỉnh rho/mu.")
+        raise InstanceError(
+            "The instance has no battery configuration ('energy'); rho/mu cannot be edited."
+        )
 
     new_rho = instance.energy.rho if rho is None else rho
     new_mu = instance.energy.mu if mu is None else mu

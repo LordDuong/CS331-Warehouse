@@ -77,7 +77,7 @@ class Instance:
     def slot_start(self, j: int) -> int:
         """Tính thời điểm bắt đầu T_j = L_1 + ... + L_{j-1} của slot j (đặc tả §4)."""
         if j < 1 or j > self.m:
-            raise ValueError(f"Slot {j} không hợp lệ; phải nằm trong khoảng [1, {self.m}].")
+            raise ValueError(f"Slot {j} is invalid; it must be in the range [1, {self.m}].")
         return sum(self.slots[: j - 1])
 
     def slot_end(self, j: int) -> int:
@@ -89,14 +89,14 @@ class Instance:
         for r in self.robots:
             if r.id == id:
                 return r
-        raise KeyError(f"Không tìm thấy robot '{id}'.")
+        raise KeyError(f"Robot '{id}' not found.")
 
     def task(self, id: str) -> Task:
         """Tra cứu task theo mã định danh (đặc tả §14.2)."""
         for t in self.tasks:
             if t.id == id:
                 return t
-        raise KeyError(f"Không tìm thấy task '{id}'.")
+        raise KeyError(f"Task '{id}' not found.")
 
     @property
     def energy_enabled(self) -> bool:
@@ -120,7 +120,7 @@ class Instance:
             for s in self.energy.stations:
                 if s.id == point_id:
                     return s.cell
-        raise KeyError(f"Không tìm thấy điểm '{point_id}'.")
+        raise KeyError(f"Point '{point_id}' not found.")
 
 
 @dataclass(frozen=True)

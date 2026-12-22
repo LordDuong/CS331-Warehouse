@@ -174,7 +174,7 @@ def test_precedence_cycle_is_allowed_by_loader() -> None:
 def test_reject_non_rectangular_grid() -> None:
     data = _valid_energy_dict()
     data["grid"] = ["....", "...", "...."]
-    with pytest.raises(InstanceError, match="hình chữ nhật"):
+    with pytest.raises(InstanceError, match="not rectangular"):
         from_dict(data)
 
 
@@ -202,14 +202,14 @@ def test_reject_pickup_on_slow_cell() -> None:
 def test_reject_station_on_depot() -> None:
     data = _valid_energy_dict()
     data["energy"]["stations"][0]["cell"] = [0, 0]
-    with pytest.raises(InstanceError, match="trùng ô depot"):
+    with pytest.raises(InstanceError, match="must not be on the depot cell"):
         from_dict(data)
 
 
 def test_reject_station_on_shelf() -> None:
     data = _valid_energy_dict()
     data["energy"]["stations"][0]["cell"] = [1, 1]
-    with pytest.raises(InstanceError, match="trạm sạc.*shelf"):
+    with pytest.raises(InstanceError, match="charging station.*shelf"):
         from_dict(data)
 
 
@@ -244,7 +244,7 @@ def test_reject_unknown_robot_in_eligible() -> None:
 def test_reject_empty_eligible() -> None:
     data = _valid_energy_dict()
     data["tasks"][0]["eligible"] = []
-    with pytest.raises(InstanceError, match="eligible.*rỗng"):
+    with pytest.raises(InstanceError, match="eligible.*empty"):
         from_dict(data)
 
 
@@ -258,49 +258,49 @@ def test_reject_unknown_task_in_after() -> None:
 def test_reject_task_after_itself() -> None:
     data = _valid_energy_dict()
     data["tasks"][0]["after"] = ["A"]
-    with pytest.raises(InstanceError, match="tự phụ thuộc"):
+    with pytest.raises(InstanceError, match="depend on itself"):
         from_dict(data)
 
 
 def test_reject_duplicate_task_id() -> None:
     data = _valid_energy_dict()
     data["tasks"].append({"id": "A", "pickup": [2, 2]})
-    with pytest.raises(InstanceError, match="Trùng mã định danh task 'A'"):
+    with pytest.raises(InstanceError, match="Duplicate task id 'A'"):
         from_dict(data)
 
 
 def test_reject_task_id_depot() -> None:
     data = _valid_energy_dict()
     data["tasks"][1]["id"] = "depot"
-    with pytest.raises(InstanceError, match="không được là 'depot'"):
+    with pytest.raises(InstanceError, match="must not be 'depot'"):
         from_dict(data)
 
 
 def test_reject_task_id_equals_station_id() -> None:
     data = _valid_energy_dict()
     data["tasks"][1]["id"] = "K"
-    with pytest.raises(InstanceError, match="trùng với mã định danh trạm sạc"):
+    with pytest.raises(InstanceError, match="is the same as charging station id"):
         from_dict(data)
 
 
 def test_reject_duplicate_robot_id() -> None:
     data = _valid_energy_dict()
     data["robots"].append({"id": "R1", "available": [1], "B_max": 20, "b0": 20})
-    with pytest.raises(InstanceError, match="Trùng mã định danh robot 'R1'"):
+    with pytest.raises(InstanceError, match="Duplicate robot id 'R1'"):
         from_dict(data)
 
 
 def test_reject_b0_greater_than_b_max() -> None:
     data = _valid_energy_dict()
     data["robots"][0]["b0"] = 25
-    with pytest.raises(InstanceError, match="lớn hơn B_max"):
+    with pytest.raises(InstanceError, match="greater than B_max"):
         from_dict(data)
 
 
 def test_reject_b0_less_than_mu() -> None:
     data = _valid_energy_dict()
     data["robots"][0]["b0"] = 1
-    with pytest.raises(InstanceError, match="nhỏ hơn mức dự trữ mu"):
+    with pytest.raises(InstanceError, match="below the reserve mu"):
         from_dict(data)
 
 
@@ -321,7 +321,7 @@ def test_reject_mu_negative() -> None:
 def test_reject_slot_length_zero() -> None:
     data = _valid_energy_dict()
     data["slots"] = [10, 0, 14]
-    with pytest.raises(InstanceError, match="Độ dài slot 2"):
+    with pytest.raises(InstanceError, match="length of slot 2"):
         from_dict(data)
 
 
@@ -335,14 +335,14 @@ def test_reject_available_slot_out_of_range() -> None:
 def test_reject_cell_out_of_bounds() -> None:
     data = _valid_energy_dict()
     data["tasks"][0]["pickup"] = [5, 0]
-    with pytest.raises(InstanceError, match="ngoài phạm vi lưới"):
+    with pytest.raises(InstanceError, match="outside the .* grid"):
         from_dict(data)
 
 
 def test_reject_cell_with_three_numbers() -> None:
     data = _valid_energy_dict()
     data["depot"] = [0, 0, 1]
-    with pytest.raises(InstanceError, match="2 số nguyên"):
+    with pytest.raises(InstanceError, match="2 integers"):
         from_dict(data)
 
 

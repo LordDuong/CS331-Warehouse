@@ -26,7 +26,7 @@ export class GlossaryController {
   async load(url = "content/glossary.json") {
     const resp = await fetch(url, { cache: "no-store" });
     if (!resp.ok) {
-      throw new Error(`Không tải được từ điển thuật ngữ (${url}, HTTP ${resp.status}).`);
+      throw new Error(`Could not load the glossary (${url}, HTTP ${resp.status}).`);
     }
     this.glossary = await resp.json();
     return this.glossary;
@@ -50,15 +50,15 @@ export class GlossaryController {
     const drawer = document.createElement("aside");
     drawer.id = "glossary-drawer";
     drawer.className = "glossary-drawer hidden";
-    drawer.setAttribute("aria-label", "Giải thích thuật ngữ");
+    drawer.setAttribute("aria-label", "Glossary");
     drawer.innerHTML = `
       <div class="glossary-drawer-head">
-        <h3 id="glossary-drawer-title">Thuật ngữ</h3>
-        <button id="glossary-drawer-close" type="button" class="btn btn-xs" aria-label="Đóng">✕ Đóng</button>
+        <h3 id="glossary-drawer-title">Glossary</h3>
+        <button id="glossary-drawer-close" type="button" class="btn btn-xs" aria-label="Close">✕ Close</button>
       </div>
       <div id="glossary-drawer-body" class="glossary-drawer-body"></div>
       <div class="glossary-drawer-foot muted">
-        Mẹo: rê chuột lên bất kỳ nhãn gạch chấm nào để xem tóm tắt nhanh, bấm để mở giải thích đầy đủ.
+        Tip: hover over any dotted label for a short summary, or click it for the full explanation.
       </div>
     `;
     drawer.querySelector("#glossary-drawer-close").addEventListener("click", () => this.closeDrawer());
@@ -107,7 +107,7 @@ export class GlossaryController {
 
   _showTooltip(target, entry) {
     const tip = this._tooltip;
-    tip.innerHTML = `<strong>${escapeHtml(entry.title)}</strong><div>${escapeHtml(entry.short)}</div><div class="tip-hint">Bấm để xem chi tiết</div>`;
+    tip.innerHTML = `<strong>${escapeHtml(entry.title)}</strong><div>${escapeHtml(entry.short)}</div><div class="tip-hint">Click for details</div>`;
     tip.classList.remove("hidden");
 
     const rect = target.getBoundingClientRect();
@@ -139,18 +139,18 @@ export class GlossaryController {
     body.innerHTML = `
       <p class="glossary-short">${escapeHtml(entry.short)}</p>
       <div class="glossary-section">
-        <h4>Giải thích dễ hiểu</h4>
+        <h4>In plain words</h4>
         <p>${escapeHtml(entry.long)}</p>
       </div>
       ${
         entry.example
           ? `<div class="glossary-example">
-               <h4>Ví dụ trên kho mẫu</h4>
+               <h4>Example on the sample warehouse</h4>
                <p>${escapeHtml(entry.example)}</p>
              </div>`
           : ""
       }
-      <div class="glossary-key-tag muted mono">Khóa: ${escapeHtml(key)}</div>
+      <div class="glossary-key-tag muted mono">Key: ${escapeHtml(key)}</div>
     `;
     this._backdrop.classList.remove("hidden");
     this._drawer.classList.remove("hidden");

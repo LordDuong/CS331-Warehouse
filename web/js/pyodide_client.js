@@ -3,7 +3,7 @@
  */
 
 export class CancelledError extends Error {
-  constructor(message = "Đã dừng tác vụ Python theo yêu cầu người dùng.") {
+  constructor(message = "The Python task was stopped at your request.") {
     super(message);
     this.name = "CancelledError";
     this.cancelled = true;
@@ -94,13 +94,13 @@ export class PyodideClient {
           if (msg.ok) {
             entry.resolve(msg.result);
           } else {
-            entry.reject(new Error(msg.error || "Lỗi không xác định."));
+            entry.reject(new Error(msg.error || "Unknown error."));
           }
         }
       };
 
       worker.onerror = (err) => {
-        const message = err && err.message ? err.message : "Lỗi Web Worker không xác định.";
+        const message = err && err.message ? err.message : "Unknown Web Worker error.";
         this._state = "error";
         this._emitStatus({ error: message });
         for (const [, entry] of this._pending) {
@@ -116,7 +116,7 @@ export class PyodideClient {
 
   async call(fn, ...args) {
     if (!this._worker || !this._readyPromise) {
-      throw new Error("Worker chưa được khởi động.");
+      throw new Error("The worker has not been started.");
     }
     await this._readyPromise;
 

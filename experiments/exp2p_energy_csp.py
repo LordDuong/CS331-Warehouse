@@ -1,4 +1,4 @@
-"""Experiment 2+ — So sánh các phương pháp giải CSP Base + pin (đặc tả §8.7, §14.4, §16.2).
+"""Experiment 3 — So sánh các phương pháp giải CSP Base + pin (đặc tả §8.7, §14.4, §16.2).
 
 Chạy ``bt``, ``bt_mrv`` và ``bt_mrv_fc`` (cộng ``mac`` nếu MS13 đã bật trong ``warehouse.csp``)
 trên cùng các instance Base + pin 10×10 (``b_max_factor = 1.0``) theo 4 họ:
@@ -70,11 +70,11 @@ METHOD_COLORS: dict[str, str] = {method: PALETTE[idx] for idx, method in enumera
 
 FAMILY_ORDER: tuple[str, ...] = ("tasks", "robots", "slots", "stations")
 _FAMILY_CODES: dict[str, int] = {"tasks": 1, "robots": 2, "slots": 3, "stations": 4}
-_FAMILY_TITLES_VI: dict[str, str] = {
-    "tasks": "Số task (2 robot, 1 trạm)",
-    "robots": "Số robot (5 task, 1 trạm)",
-    "slots": "Số slot (5 task, 2 robot, 1 trạm)",
-    "stations": "Số trạm sạc (5 task, 2 robot, 4 slot)",
+_FAMILY_TITLES: dict[str, str] = {
+    "tasks": "Number of tasks (2 robots, 1 station)",
+    "robots": "Number of robots (5 tasks, 1 station)",
+    "slots": "Number of slots (5 tasks, 2 robots, 1 station)",
+    "stations": "Number of stations (5 tasks, 2 robots, 4 slots)",
 }
 _FAMILY_PREFIX: dict[str, str] = {
     "tasks": "T",
@@ -91,13 +91,13 @@ ENERGY_DIAG_CODES: tuple[str, ...] = (
     "chain_battery",
     "inconclusive",
 )
-DIAG_LABELS_VI: dict[str, str] = {
-    "task_time_or_base": "B1: Thời gian/Base (task)",
-    "task_battery": "B2: Thiếu pin (task)",
-    "base_infeasible": "B3: Vô nghiệm Base",
-    "station_shortage": "B4: Thiếu trạm sạc",
-    "chain_battery": "B5: Thiếu pin theo chuỗi",
-    "inconclusive": "Chưa kết luận (timeout)",
+DIAG_LABELS: dict[str, str] = {
+    "task_time_or_base": "S1: Time / Standard (task)",
+    "task_battery": "S2: Battery too small (task)",
+    "base_infeasible": "S3: Standard infeasible",
+    "station_shortage": "S4: Station shortage",
+    "chain_battery": "S5: Battery short across slots",
+    "inconclusive": "Inconclusive (timeout)",
 }
 DIAG_COLORS: dict[str, str] = {
     "task_time_or_base": "#94A3B8",
@@ -126,7 +126,7 @@ def _instance_seed(
     n_slots: int,
     idx: int,
 ) -> int:
-    """Tính seed tất định cho một instance Exp 2+ (không phụ thuộc ``n_stations`` để ghép cặp)."""
+    """Tính seed tất định cho một instance Exp 3 (không phụ thuộc ``n_stations`` để ghép cặp)."""
     fam_code = _FAMILY_CODES[family]
     return (
         base_seed * 10_000_000
@@ -160,7 +160,7 @@ def _configs(quick: bool) -> list[tuple[str, int, int, int, int]]:
 
 
 def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
-    """Chạy Experiment 2+ cho các phương pháp CSP Base + pin (đặc tả §16.2, MS11 §4.3).
+    """Chạy Experiment 3 cho các phương pháp CSP Base + pin (đặc tả §16.2, MS11 §4.3).
 
     Bảng chặng (``build_leg_table`` bằng A*), CSP (``build_energy_csp``) và chẩn đoán nguyên nhân
     vô nghiệm (``diagnose_detail`` bằng ``bt_mrv_fc``) đều được chạy một lần mỗi instance ngoài
@@ -253,7 +253,7 @@ def _family_value_series(df: pd.DataFrame) -> pd.Series:
 
 
 def summarize(df: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp Exp 2+ theo ``(family, family_value, algo_or_method)`` (MS11 §4.3, §8).
+    """Tổng hợp Exp 3 theo ``(family, family_value, algo_or_method)`` (MS11 §4.3, §8).
 
     Gắn thêm ``status_disagreements``, ``diagnosis_distribution`` và
     ``non_mixed_family_values`` vào ``summary.attrs``.
@@ -340,7 +340,7 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def plot(df: pd.DataFrame) -> list[Figure]:
-    """Vẽ 4 biểu đồ Exp 2+: lời gọi trung vị, thời gian trung vị, trạng thái và chẩn đoán (§4.3)."""
+    """Vẽ 4 biểu đồ Exp 3: lời gọi trung vị, thời gian trung vị, trạng thái và chẩn đoán (§4.3)."""
     summary = summarize(df)
     families = [f for f in FAMILY_ORDER if f in set(summary["family"])]
     methods = [m for m in METHOD_ORDER if m in set(summary["algo_or_method"])]
@@ -377,15 +377,15 @@ def plot(df: pd.DataFrame) -> list[Figure]:
         else:
             ax.set_yscale("log")
         ax.set_xticks(vals, [str(v) for v in vals])
-        ax.set_xlabel(_FAMILY_TITLES_VI[family])
-        ax.set_ylabel("Trung vị số lời gọi (thang log)")
-        ax.set_title(f"Họ {family}", fontsize=10.5, fontweight="bold")
+        ax.set_xlabel(_FAMILY_TITLES[family])
+        ax.set_ylabel("Median recursive calls (log scale)")
+        ax.set_title(f"Family: {family}", fontsize=10.5, fontweight="bold")
         style_axes(ax)
     for extra_idx in range(n_fams, nrows * ncols):
         axes_calls_raw[extra_idx // ncols][extra_idx % ncols].set_visible(False)
     axes_calls_raw[0][0].legend(frameon=False, fontsize=8.5, loc="upper left")
     fig_calls.suptitle(
-        "Exp 2+ — Trung vị số lời gọi đệ quy CSP có pin theo từng họ tham số",
+        "Exp 3 — Median recursive calls of the battery-aware CSP by parameter family",
         fontsize=12,
         y=0.99,
     )
@@ -415,15 +415,15 @@ def plot(df: pd.DataFrame) -> list[Figure]:
                 )
         ax.set_yscale("log")
         ax.set_xticks(vals, [str(v) for v in vals])
-        ax.set_xlabel(_FAMILY_TITLES_VI[family])
-        ax.set_ylabel("Trung vị thời gian giải (ms, thang log)")
-        ax.set_title(f"Họ {family}", fontsize=10.5, fontweight="bold")
+        ax.set_xlabel(_FAMILY_TITLES[family])
+        ax.set_ylabel("Median solving time (ms, log scale)")
+        ax.set_title(f"Family: {family}", fontsize=10.5, fontweight="bold")
         style_axes(ax)
     for extra_idx in range(n_fams, nrows * ncols):
         axes_time_raw[extra_idx // ncols][extra_idx % ncols].set_visible(False)
     axes_time_raw[0][0].legend(frameon=False, fontsize=8.5, loc="upper left")
     fig_time.suptitle(
-        "Exp 2+ — Trung vị thời gian giải CSP có pin theo từng họ tham số",
+        "Exp 3 — Median solving time of the battery-aware CSP by parameter family",
         fontsize=12,
         y=0.99,
     )
@@ -465,7 +465,7 @@ def plot(df: pd.DataFrame) -> list[Figure]:
             solved_vals,
             width=0.78,
             color=STATUS_COLORS["solved"],
-            label="Khả thi (solved)",
+            label="Feasible",
         )
         ax.bar(
             positions,
@@ -473,7 +473,7 @@ def plot(df: pd.DataFrame) -> list[Figure]:
             width=0.78,
             bottom=solved_vals,
             color=STATUS_COLORS["infeasible"],
-            label="Vô nghiệm (infeasible)",
+            label="Infeasible",
         )
         ax.bar(
             positions,
@@ -481,17 +481,17 @@ def plot(df: pd.DataFrame) -> list[Figure]:
             width=0.78,
             bottom=bottoms_to,
             color=STATUS_COLORS["timeout"],
-            label="Hết thời gian (timeout)",
+            label="Timeout",
         )
         ax.set_ylim(0.0, 1.05)
         ax.set_xticks(positions, tick_labels, fontsize=7.5)
-        ax.set_ylabel("Tỷ lệ trạng thái")
-        ax.set_title(_FAMILY_TITLES_VI[family], fontsize=10.5, fontweight="bold")
+        ax.set_ylabel("Share of statuses")
+        ax.set_title(_FAMILY_TITLES[family], fontsize=10.5, fontweight="bold")
         style_axes(ax)
     for extra_idx in range(n_fams, nrows * ncols):
         axes_st_raw[extra_idx // ncols][extra_idx % ncols].set_visible(False)
     handles, labels = axes_st_raw[0][0].get_legend_handles_labels()
-    fig_status.suptitle("Exp 2+ — Phân bố trạng thái giải CSP có pin", fontsize=12, y=0.99)
+    fig_status.suptitle("Exp 3 — Solving status of the battery-aware CSP", fontsize=12, y=0.99)
     fig_status.legend(
         handles,
         labels,
@@ -524,13 +524,13 @@ def plot(df: pd.DataFrame) -> list[Figure]:
             width=0.62,
             bottom=bottoms,
             color=DIAG_COLORS[code],
-            label=DIAG_LABELS_VI[code],
+            label=DIAG_LABELS[code],
         )
         bottoms = [b + c for b, c in zip(bottoms, counts, strict=True)]
     ax_diag.set_xticks(x_pos, x_labels, fontsize=8.5)
-    ax_diag.set_ylabel("Số instance vô nghiệm (bt_mrv_fc)")
+    ax_diag.set_ylabel("Infeasible instances (bt_mrv_fc)")
     ax_diag.set_title(
-        "Exp 2+ — Phân bố nguyên nhân vô nghiệm theo chẩn đoán 5 bước",
+        "Exp 3 — Causes of infeasibility by the 5-step diagnosis",
         fontsize=11.5,
         fontweight="bold",
     )
@@ -543,10 +543,10 @@ def plot(df: pd.DataFrame) -> list[Figure]:
 
 
 def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Điểm vào dòng lệnh: chạy Exp 2+, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
+    """Điểm vào dòng lệnh: chạy Exp 3, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
     args = parse_args(
         argv,
-        description="Experiment 2+ — So sánh các phương pháp giải CSP Base + pin.",
+        description="Experiment 3 — So sánh các phương pháp giải CSP Extended.",
     )
     t0 = time.perf_counter()
     raw_df = run(quick=args.quick, seed=args.seed)
@@ -566,7 +566,7 @@ def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]
     non_mixed = summary_df.attrs["non_mixed_family_values"]
 
     mode_label = "nhanh (quick)" if args.quick else "đầy đủ (full)"
-    print(f"[Exp 2+ — {mode_label}] Hoàn thành sau {elapsed_s:.2f}s ({len(raw_df)} lượt giải).")
+    print(f"[Exp 3 — {mode_label}] Hoàn thành sau {elapsed_s:.2f}s ({len(raw_df)} lượt giải).")
     print(f"  CSV: {raw_path.name}, {sum_path.name}")
     print(f"  PNG: {', '.join(p.name for p in fig_paths)}")
     print(

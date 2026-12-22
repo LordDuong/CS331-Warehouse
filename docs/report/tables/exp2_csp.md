@@ -1,4 +1,4 @@
-# Bảng kết quả Exp 2 — Xếp lịch CSP Base (3 phương pháp)
+# Bảng kết quả Exp 2 — Xếp lịch CSP Standard (3 phương pháp)
 
 - **Nguồn dữ liệu:** `results/exp2_csp_summary.csv` (lệnh tái lập: `uv run python -m experiments.exp2_csp --seed 0`).
 - **Biểu đồ kèm theo:** [`exp2_csp_calls.png`](../../../results/exp2_csp_calls.png), [`exp2_csp_time.png`](../../../results/exp2_csp_time.png), [`exp2_csp_status.png`](../../../results/exp2_csp_status.png).

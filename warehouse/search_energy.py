@@ -50,17 +50,17 @@ def _validate_inputs(
     """Kiểm tra tham số đầu vào và trích xuất ``(B, rho, mu)`` (đặc tả §7, ARCHITECTURE C1)."""
     if algo not in ALGORITHMS:
         valid = ", ".join(ALGORITHMS)
-        raise ValueError(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
+        raise ValueError(f"Invalid search algorithm: '{algo}'. Choose one of: {valid}.")
 
     if instance.energy is None:
-        raise ValueError("Instance không có cấu hình pin (instance.energy là None).")
+        raise ValueError("The instance has no battery configuration (instance.energy is None).")
 
     rho = instance.energy.rho
     mu = instance.energy.mu
     if not _is_exact_int(rho) or rho < 1:
-        raise ValueError(f"Tốc độ sạc rho phải là số nguyên ≥ 1, nhận được {rho!r}.")
+        raise ValueError(f"The charging rate rho must be an integer ≥ 1, got {rho!r}.")
     if not _is_exact_int(mu) or mu < 0:
-        raise ValueError(f"Mức pin dự trữ mu phải là số nguyên ≥ 0, nhận được {mu!r}.")
+        raise ValueError(f"The battery reserve mu must be an integer ≥ 0, got {mu!r}.")
 
     if b_max is not None:
         b_cap: int | None = b_max
@@ -71,14 +71,14 @@ def _validate_inputs(
 
     if b_cap is None or not _is_exact_int(b_cap) or b_cap < 0:
         raise ValueError(
-            "Không xác định được dung lượng pin B_max hợp lệ "
-            "(cần truyền b_max hoặc khai báo robots[0].B_max)."
+            "Could not determine a valid battery capacity B_max "
+            "(pass b_max or set robots[0].B_max)."
         )
 
     if not _is_exact_int(b_start) or not (mu <= b_start <= b_cap):
         raise ValueError(
-            f"Pin đầu b_start={b_start!r} không hợp lệ; "
-            f"phải là số nguyên thỏa μ={mu} ≤ b_start ≤ B={b_cap}."
+            f"Invalid initial battery b_start={b_start!r}; "
+            f"it must be an integer with μ={mu} ≤ b_start ≤ B={b_cap}."
         )
 
     return b_cap, rho, mu

@@ -388,7 +388,7 @@ def test_all_five_diagnosis_steps_and_timeout(energy_instance: Instance) -> None
     assert p1.diagnosis.code == "task_time_or_base"
     assert p1.diagnosis.tasks == ("A", "D")
     assert not p1.diagnosis.no_stations
-    assert "thiếu thời gian" in p1.diagnosis.message.lower()
+    assert "not enough time" in p1.diagnosis.message.lower()
     assert diagnose(step1_inst, p1.legs, "bt_mrv_fc", 10) == p1.diagnosis.message
 
     # Bước 2: B_max = 15 -> A và D chỉ rỗng sau U3.
@@ -398,7 +398,7 @@ def test_all_five_diagnosis_steps_and_timeout(energy_instance: Instance) -> None
     assert p2.diagnosis.step == 2
     assert p2.diagnosis.code == "task_battery"
     assert p2.diagnosis.tasks == ("A", "D")
-    assert "cần nhiều pin hơn khả năng" in p2.diagnosis.message.lower()
+    assert "needs more battery than is possible" in p2.diagnosis.message.lower()
 
     # Bước 3: Base vô nghiệm (1 robot, 1 slot, 2 task đủ thời gian và pin).
     step3_inst = from_dict(
@@ -420,7 +420,7 @@ def test_all_five_diagnosis_steps_and_timeout(energy_instance: Instance) -> None
     assert p3.diagnosis.step == 3
     assert p3.diagnosis.code == "base_infeasible"
     assert p3.diagnosis.tasks == ()
-    assert "base" in p3.diagnosis.message.lower()
+    assert "standard" in p3.diagnosis.message.lower()
 
     # Bước 4: thiếu trạm sạc (energy-6a).
     step4_inst = with_battery(energy_instance, b0=22, robot_id="R2")
@@ -429,7 +429,7 @@ def test_all_five_diagnosis_steps_and_timeout(energy_instance: Instance) -> None
     assert p4.diagnosis.step == 4
     assert p4.diagnosis.code == "station_shortage"
     assert p4.diagnosis.tasks == ()
-    assert "thiếu trạm sạc" in p4.diagnosis.message.lower()
+    assert "not enough charging stations" in p4.diagnosis.message.lower()
 
     # Bước 5 (no_stations=True): energy-4.
     step5_no_st = with_station_active(energy_instance, "K", False)
@@ -438,7 +438,7 @@ def test_all_five_diagnosis_steps_and_timeout(energy_instance: Instance) -> None
     assert p5a.diagnosis.step == 5
     assert p5a.diagnosis.code == "chain_battery"
     assert p5a.diagnosis.no_stations is True
-    assert "không có trạm sạc nào" in p5a.diagnosis.message.lower()
+    assert "no charging station is active" in p5a.diagnosis.message.lower()
 
     # Bước 5 (no_stations=False): station-x3 (K bật nhưng quá xa).
     step5_with_st = with_station_cell(with_cell(energy_instance, (0, 4), "."), "K", (0, 4))
@@ -447,7 +447,7 @@ def test_all_five_diagnosis_steps_and_timeout(energy_instance: Instance) -> None
     assert p5b.diagnosis.step == 5
     assert p5b.diagnosis.code == "chain_battery"
     assert p5b.diagnosis.no_stations is False
-    assert "thiếu pin theo chuỗi slot" in p5b.diagnosis.message.lower()
+    assert "not enough battery across the slots" in p5b.diagnosis.message.lower()
 
     # Timeout trong quá trình nới lỏng (bước 3/4) trả về inconclusive.
     timeout_diag = diagnose_detail(step4_inst, p4.legs, "bt_mrv_fc", 0)

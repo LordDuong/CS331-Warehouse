@@ -39,12 +39,12 @@ def collect_bundle_entries(root: Path | None = None) -> list[tuple[str, Path]]:
     for ui_name in _UI_PURE_FILES:
         ui_path = ui_dir / ui_name
         if not ui_path.is_file():
-            raise FileNotFoundError(f"Thiếu tệp thuần bắt buộc trong ui/: {ui_path}")
+            raise FileNotFoundError(f"Missing required pure module in ui/: {ui_path}")
         entries.append((f"ui/{ui_name}", ui_path))
 
     bridge_path = base / "web" / "bridge.py"
     if not bridge_path.is_file():
-        raise FileNotFoundError(f"Thiếu tệp cầu nối web/bridge.py: {bridge_path}")
+        raise FileNotFoundError(f"Missing bridge file web/bridge.py: {bridge_path}")
     entries.append(("bridge.py", bridge_path))
 
     data_dir = base / "data"
@@ -114,19 +114,19 @@ def build_bundle(out_dir: Path | None = None, root: Path | None = None) -> dict[
 def main(argv: list[str] | None = None) -> int:
     """Điểm vào dòng lệnh: ``uv run python web/build.py [thư_mục_đích]`` (MS15 §4.2.3)."""
     parser = argparse.ArgumentParser(
-        description="Đóng gói lõi Python và dữ liệu JSON thành web/bundle/py.zip cho Pyodide.",
+        description="Bundle the Python core and JSON data into web/bundle/py.zip for Pyodide.",
     )
     parser.add_argument(
         "out_dir",
         nargs="?",
         default=None,
-        help="Thư mục đích ghi py.zip và manifest.json (mặc định: web/bundle).",
+        help="Output folder for py.zip and manifest.json (default: web/bundle).",
     )
     args = parser.parse_args(argv)
     target = Path(args.out_dir) if args.out_dir is not None else None
     manifest = build_bundle(target)
     print(
-        f"Đã đóng gói {len(manifest['files'])} tệp vào py.zip "
+        f"Packed {len(manifest['files'])} files into py.zip "
         f"(sha256={manifest['py_zip_sha256'][:12]}..., Pyodide {manifest['pyodide_version']})."
     )
     return 0

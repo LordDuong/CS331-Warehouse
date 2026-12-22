@@ -66,9 +66,9 @@ _ACTIVITY_VI: dict[str, str] = {
 }
 
 _DIAGNOSIS_CODE_INFO: dict[str, tuple[int | None, str]] = {
-    "task_time_or_base": (1, "thiếu thời gian hoặc vi phạm ràng buộc Base"),
+    "task_time_or_base": (1, "thiếu thời gian hoặc vi phạm ràng buộc Standard"),
     "task_battery": (2, "thiếu pin cho riêng task"),
-    "base_infeasible": (3, "nguyên nhân thuộc Base"),
+    "base_infeasible": (3, "nguyên nhân thuộc Standard"),
     "station_shortage": (4, "thiếu trạm sạc"),
     "chain_battery": (5, "thiếu pin theo chuỗi slot"),
     "inconclusive": (None, "hết thời gian — chưa kết luận"),
@@ -667,7 +667,7 @@ def _render_station_and_data_editor(instance: Instance) -> None:
                     else:
                         if loaded.energy is None or not loaded.energy.enabled:
                             st.error(
-                                "Tab Base + pin yêu cầu instance có khối 'energy' đang bật "
+                                "Tab Extended yêu cầu instance có khối 'energy' đang bật "
                                 "(enabled: true) cho phần pin và trạm sạc. Instance cũ được giữ "
                                 "nguyên."
                             )
@@ -1007,9 +1007,9 @@ def render(ctx: Context) -> None:
     active_step_id: str | None = st.session_state.get(_ACTIVE_STEP_KEY)
 
     # 1. Tiêu đề và giải thích ngắn mô hình pin
-    st.subheader("Base + pin — Lập kế hoạch có pin và trạm sạc")
+    st.subheader("Extended — Lập kế hoạch có pin và trạm sạc")
     st.markdown(
-        "Mở rộng **Base + pin** gán dung lượng pin hữu hạn cho từng robot: pin **mang qua các "
+        "Mở rộng **Extended** gán dung lượng pin hữu hạn cho từng robot: pin **mang qua các "
         "slot** (trừ khi bật *refill*), các **trạm sạc đặt tách khỏi depot** (mỗi trạm chỉ phục vụ "
         "tối đa 1 robot trong cùng một slot), và thời gian đi tới trạm cộng với số phút sạc được "
         "tính trực tiếp vào độ dài slot."
@@ -1088,9 +1088,7 @@ def render(ctx: Context) -> None:
     # 4. Kết quả lịch: trạng thái, chẩn đoán 5 bước, thống kê, bảng thời gian biểu, Gantt, pin
     st.markdown("### Kết quả lịch")
     if plan.status == "solved":
-        st.success(
-            "**Khả thi** — Đã tìm thấy thời gian biểu thỏa mãn toàn bộ ràng buộc Base + pin."
-        )
+        st.success("**Khả thi** — Đã tìm thấy thời gian biểu thỏa mãn toàn bộ ràng buộc Extended.")
     elif plan.status == "infeasible":
         if plan.diagnosis is not None:
             diag = plan.diagnosis
@@ -1192,6 +1190,6 @@ def render(ctx: Context) -> None:
     st.divider()
     _render_energy_path_query(instance, instance_json)
 
-    # 9. Mục Thí nghiệm Exp 2+, Exp 3+ (đặc tả §15, §16.2)
-    with st.expander("Thí nghiệm (Exp 2+, Exp 3+)", expanded=False):
+    # 9. Mục Thí nghiệm Exp 3, Exp 4 (đặc tả §15, §16.2)
+    with st.expander("Thí nghiệm (Exp 3, Exp 4)", expanded=False):
         render_energy_experiments()

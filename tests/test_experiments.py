@@ -1,4 +1,4 @@
-"""Kiểm thử khung thí nghiệm Exp 1, 2, 2+, 3+, run_all và giao diện thí nghiệm (MS05 & MS11)."""
+"""Kiểm thử khung thí nghiệm Exp 1, 2, 3, 4, run_all và giao diện thí nghiệm (MS05 & MS11)."""
 
 from __future__ import annotations
 
@@ -147,7 +147,7 @@ def test_tab1_experiments_quick_button_smoke() -> None:
 
 @pytest.fixture(scope="module")
 def exp3p_quick() -> pd.DataFrame:
-    """Một lần chạy nhanh Exp 3+ (seed 0) dùng chung cho các kiểm thử bên dưới."""
+    """Một lần chạy nhanh Exp 4 (seed 0) dùng chung cho các kiểm thử bên dưới."""
     return exp3p_battery.run(quick=True, seed=0)
 
 
@@ -197,7 +197,7 @@ def test_exp2p_quick_schema_determinism_agreement_and_diagnosis() -> None:
 def test_exp3p_part_a_schema_determinism_and_demo_checkpoints(
     exp3p_quick: pd.DataFrame,
 ) -> None:
-    """Exp 3+ Phần A: đúng cột chuẩn, tất định và khớp tuyệt đối các mốc demo (MS11 §5)."""
+    """Exp 4 Phần A: đúng cột chuẩn, tất định và khớp tuyệt đối các mốc demo (MS11 §5)."""
     df1 = exp3p_quick
     df2 = exp3p_battery.run(quick=True, seed=0)
 
@@ -227,7 +227,7 @@ def test_exp3p_part_a_schema_determinism_and_demo_checkpoints(
     }
     for inst_id, exp_status in expected_demo.items():
         sub = df_a[df_a["instance_id"] == inst_id]
-        assert not sub.empty, f"Thiếu dòng mốc demo '{inst_id}' trong Exp 3+."
+        assert not sub.empty, f"Thiếu dòng mốc demo '{inst_id}' trong Exp 4."
         assert (sub["status"] == exp_status).all(), (
             f"Mốc '{inst_id}' kỳ vọng {exp_status}, nhận {list(sub['status'])}."
         )
@@ -244,7 +244,7 @@ def test_exp3p_part_a_schema_determinism_and_demo_checkpoints(
 def test_exp3p_part_a_instances_are_base_feasible_and_track_skipped(
     exp3p_quick: pd.DataFrame,
 ) -> None:
-    """Mọi instance ngẫu nhiên của Exp 3+ Phần A đều Base-feasible; ghi nhận lượt bỏ qua."""
+    """Mọi instance ngẫu nhiên của Exp 4 Phần A đều Base-feasible; ghi nhận lượt bỏ qua."""
     df3 = exp3p_quick
     rand3 = df3[(df3["part"] == "A") & (df3["case"] == "random")]
     assert not rand3.empty
@@ -253,7 +253,7 @@ def test_exp3p_part_a_instances_are_base_feasible_and_track_skipped(
         legs = build_leg_table(inst, "astar")
         base_res = solve(build_base_csp(inst, legs), "bt_mrv_fc", time_limit_s=2.0)
         assert base_res.status == "solved", (
-            f"Exp 3+ giữ lại instance không Base-feasible (seed={raw_seed})."
+            f"Exp 4 giữ lại instance không Base-feasible (seed={raw_seed})."
         )
 
     sum3 = exp3p_battery.summarize(df3)
@@ -269,14 +269,16 @@ def test_exp3p_part_a_instances_are_base_feasible_and_track_skipped(
     )
 
 
-def test_exp3p_parts_b_to_e_schema_invariants_and_plots(exp3p_quick: pd.DataFrame) -> None:
-    """Exp 3+ nhanh: đúng cột, 0 timeout, thỏa bất biến Phần B–E và đủ 6 biểu đồ."""
+def test_exp3p_parts_b_c_schema_invariants_and_plots(exp3p_quick: pd.DataFrame) -> None:
+    """Exp 4 nhanh: đúng cột, 0 timeout, thỏa bất biến Phần B–C và đủ 4 biểu đồ."""
     df1 = exp3p_quick
 
     assert not df1.empty
     assert list(df1.columns) == [*COMMON_COLUMNS, *exp3p_battery.EXTRA_COLUMNS]
     assert set(df1["part"].unique()) == set(exp3p_battery.PARTS)
-    assert (df1["status"] != "timeout").all(), "Exp 3+ bản nhanh không được có timeout."
+    assert set(exp3p_battery.PARTS) == {"A", "B", "C"}
+    assert exp3p_battery.CHART_NAMES == ("threshold", "hardness", "fleet", "sharing")
+    assert (df1["status"] != "timeout").all(), "Exp 4 bản nhanh không được có timeout."
 
     # Phần B: dừng ở lần solved đầu tiên, α tăng dần, base_infeasible không có α, s=1 >= s=0
     df_b = df1[df1["part"] == "B"]
@@ -321,40 +323,6 @@ def test_exp3p_parts_b_to_e_schema_invariants_and_plots(exp3p_quick: pd.DataFram
         (1, 2),
     }
 
-    # Phần D: không có station_cell là depot, pickup hay ô không phải '.'; có dòng cơ sở stations=0
-    df_d = df1[df1["part"] == "D"]
-    assert not df_d.empty
-    for sd, grp in df_d.groupby("seed", sort=True):
-        assert (grp["stations"] == 0).sum() == 1
-        inst = energy_instance(
-            int(sd),
-            size=10,
-            n_tasks=4,
-            n_robots=2,
-            n_slots=3,
-            n_stations=1,
-            eligibility_p=0.0,
-            window_p=0.0,
-            precedence_p=0.0,
-            unavailable_p=0.0,
-        )
-        forbidden = {inst.depot, *(t.pickup for t in inst.tasks)}
-        for cell_str in grp.loc[grp["stations"] == 1, "station_cell"]:
-            rr, cc = (int(x) for x in str(cell_str).split(","))
-            assert (rr, cc) not in forbidden
-            assert inst.grid[rr][cc] == "."
-
-    # Phần E: UCS == A* về status và extra_minutes == 0; BFS/DFS/Greedy extra_minutes >= 0
-    df_e = df1[df1["part"] == "E"]
-    assert not df_e.empty
-    for (_sd, _alpha), grp in df_e.groupby(["seed", "alpha"], sort=True):
-        by_algo = grp.set_index("algo_or_method")
-        assert by_algo.loc["ucs", "status"] == by_algo.loc["astar", "status"]
-        assert int(by_algo.loc["ucs", "extra_minutes"]) == 0
-        assert int(by_algo.loc["astar", "extra_minutes"]) == 0
-        for sub_algo in ("bfs", "dfs", "greedy"):
-            assert int(by_algo.loc[sub_algo, "extra_minutes"]) >= 0
-
     figs = exp3p_battery.plot(df1)
     assert len(figs) == len(exp3p_battery.CHART_NAMES)
     assert all(isinstance(fig, Figure) for fig in figs)
@@ -389,14 +357,14 @@ def test_tab2_experiments_quick_button_smoke() -> None:
 
     at.button(key="exp_energy_quick").click().run()
     assert not at.exception
-    assert any("Exp 3+" in msg.value for msg in at.success)
+    assert any("Exp 4" in msg.value for msg in at.success)
     quick_dir = results_dir(quick=True)
     for mod in (exp2p_energy_csp, exp3p_battery):
         assert (quick_dir / f"{mod.NAME}_summary.csv").exists()
 
 
 def test_run_all_only_exp3p_quick_does_not_rewrite_other_csvs() -> None:
-    """run_all --only exp3p_battery --quick ghi README có Exp 3+ và không đụng CSV các Exp khác."""
+    """run_all --only exp3p_battery --quick ghi README có Exp 4 và không đụng CSV các Exp khác."""
     quick_dir = results_dir(quick=True)
     # Bảo đảm có ít nhất một CSV của module khác để kiểm chứng mtime không đổi.
     exp1_raw = quick_dir / f"{exp1_search.NAME}_raw.csv"
@@ -414,7 +382,7 @@ def test_run_all_only_exp3p_quick_does_not_rewrite_other_csvs() -> None:
         assert p.stat().st_mtime_ns == before, f"--only đã ghi đè ngoài phạm vi lên {p.name}."
 
     readme_text = (quick_dir / "README.md").read_text(encoding="utf-8")
-    assert "Exp 3+" in readme_text
+    assert "Exp 4" in readme_text
     assert (quick_dir / f"{exp3p_battery.NAME}_summary.csv").exists()
 
 
@@ -424,11 +392,10 @@ def test_exp3p_extract_highlights_upper_bound_and_dynamic_params() -> None:
         [
             {"part": "B", "n_tasks": 5, "n_slots": 3, "robots": 2, "stations": 0, "alpha": 3.0},
             {"part": "B", "n_tasks": 5, "n_slots": 3, "robots": 2, "stations": 1, "alpha": 2.5},
-            {"part": "D", "n_tasks": 4, "n_slots": 3, "robots": 2, "stations": 1, "alpha": 2.0},
         ]
     )
     summary_df = pd.DataFrame()
-    summary_df.attrs["skipped_base_infeasible"] = {"A": 0, "B": 0, "C": 0, "D": 0, "E": 0}
+    summary_df.attrs["skipped_base_infeasible"] = {"A": 0, "B": 0, "C": 0}
     summary_df.attrs["part_b"] = pd.DataFrame(
         [
             {
@@ -448,19 +415,9 @@ def test_exp3p_extract_highlights_upper_bound_and_dynamic_params() -> None:
         ]
     )
     summary_df.attrs["part_c"] = pd.DataFrame()
-    summary_df.attrs["part_d_detour"] = pd.DataFrame(
-        [
-            {"group": "detour: [0.00, 3.00]", "share_solved": 0.5, "_hi": 3.0},
-            {"group": "detour: [3.50, 9.00]", "share_solved": 0.0, "_hi": 9.0},
-        ]
-    )
-    summary_df.attrs["part_e"] = pd.DataFrame()
-
     highlights = run_all._extract_highlights(exp3p_battery.NAME, raw_df, summary_df)
     part_b_line = next(line for line in highlights if "task /" in line)
-    part_d_line = next(line for line in highlights if line.startswith("Phần D"))
 
     assert "5 task / 3 slot" in part_b_line
     assert "`3.00×` (0 trạm)" in part_b_line
     assert "`≤2.50×` (1 trạm)" in part_b_line
-    assert "α=2" in part_d_line

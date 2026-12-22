@@ -84,7 +84,7 @@ def test_round_trip_table_unreachable_and_feasible_slots_cycle() -> None:
     assert feasible_slots(cycle_inst, legs_c) == {"T1": [], "T2": []}
 
 
-_EMPTY_DOMAIN_HEADER = "Không thể xếp lịch: có task không còn cặp (robot, slot) hợp lệ."
+_EMPTY_DOMAIN_HEADER = "No schedule is possible: some tasks have no valid (robot, slot) pair left."
 
 
 def _assert_empty_domain_format(message: str, expected_tasks: int) -> None:
@@ -113,11 +113,13 @@ def test_slot_1_15_infeasible_all_methods(base_instance: Instance, method: str) 
     assert plan.diagnosis.step is None
     assert plan.diagnosis.tasks == ("A", "D")
     expected_message = (
-        "Không thể xếp lịch: có task không còn cặp (robot, slot) hợp lệ.\n"
-        "- Task A: cần 16 phút đi-về, dài hơn mọi slot dùng được trong cửa sổ [1, 1]: "
-        "Slot 1 (15 phút).\n"
-        "- Task D: cần 16 phút đi-về, dài hơn mọi slot dùng được trong cửa sổ [1, 2]: "
-        "Slot 1 (15 phút), Slot 2 (12 phút)."
+        "No schedule is possible: some tasks have no valid (robot, slot) pair left.\n"
+        "- Task A: the round trip takes 16 min, longer than every usable slot "
+        "in the window [1, 1]: "
+        "Slot 1 (15 min).\n"
+        "- Task D: the round trip takes 16 min, longer than every usable slot "
+        "in the window [1, 2]: "
+        "Slot 1 (15 min), Slot 2 (12 min)."
     )
     assert plan.diagnosis.message == expected_message
     _assert_empty_domain_format(plan.diagnosis.message, expected_tasks=2)
@@ -205,9 +207,9 @@ def test_explain_base_infeasibility_unreachable_availability_and_pairwise() -> N
     _assert_empty_domain_format(diag1.message, expected_tasks=1)
     assert (
         diag1.message.splitlines()[1]
-        == "- Task T1: không có đường đi giữa depot và ô lấy hàng (0, 2)."
+        == "- Task T1: no path between the depot and the pickup cell (0, 2)."
     )
-    assert "không có đường" in diag1.message.lower()
+    assert "no path" in diag1.message.lower()
 
     # 2. Không có robot đủ điều kiện sẵn sàng trong cửa sổ
     no_avail_inst = from_dict(
@@ -227,9 +229,9 @@ def test_explain_base_infeasibility_unreachable_availability_and_pairwise() -> N
     _assert_empty_domain_format(diag2.message, expected_tasks=1)
     assert (
         diag2.message.splitlines()[1]
-        == "- Task T1: không có robot đủ điều kiện nào sẵn sàng trong cửa sổ [1, 1]."
+        == "- Task T1: no eligible robot is available in the window [1, 1]."
     )
-    assert "sẵn sàng" in diag2.message.lower()
+    assert "available" in diag2.message.lower()
 
     # 3. Xung đột ràng buộc đôi C1/C2 khi mọi miền đều khác rỗng
     conflict_inst = from_dict(

@@ -6,10 +6,9 @@ import { WarehouseWorkspace } from "./editor.js";
 import { ExperimentsView } from "./experiments_view.js";
 import { GlossaryController } from "./explain.js";
 import { PyodideClient } from "./pyodide_client.js";
-import { QaView } from "./qa_view.js";
 import { SearchReplayView } from "./search_replay.js";
 
-const TABS = ["base", "energy", "search", "experiments", "qa"];
+const TABS = ["base", "energy", "search", "experiments"];
 const METHOD_EXPLAIN = {
   bt: "method_bt",
   bt_mrv: "method_mrv",
@@ -45,17 +44,17 @@ function updateStatusUi({ state, source, version, loadMs, busy, error }) {
 
   if (state === "loading") {
     statusPillEl.className = "status-pill status-loading";
-    statusTextEl.textContent = "Đang khởi động Pyodide...";
+    statusTextEl.textContent = "Starting Pyodide...";
     loadingWrapEl.classList.remove("hidden");
     return;
   }
 
   if (state === "error") {
     statusPillEl.className = "status-pill status-error";
-    statusTextEl.textContent = "Lỗi Pyodide";
+    statusTextEl.textContent = "Pyodide error";
     loadingWrapEl.classList.add("hidden");
     if (error) {
-      globalErrEl.textContent = `Không khởi động được Python trong trình duyệt: ${error}`;
+      globalErrEl.textContent = `Could not start Python in the browser: ${error}`;
       globalErrEl.classList.remove("hidden");
     }
     return;
@@ -65,10 +64,10 @@ function updateStatusUi({ state, source, version, loadMs, busy, error }) {
     pyodideReady = true;
     loadingWrapEl.classList.add("hidden");
     globalErrEl.classList.add("hidden");
-    const srcLabel = source === "offline" ? "bản offline" : "CDN";
+    const srcLabel = source === "offline" ? "offline copy" : "CDN";
     if (busy) {
       statusPillEl.className = "status-pill status-busy";
-      statusTextEl.textContent = `Đang tính Python (${srcLabel})...`;
+      statusTextEl.textContent = `Running Python (${srcLabel})...`;
     } else {
       statusPillEl.className = "status-pill status-ready";
       const sec = typeof loadMs === "number" ? ` · ${(loadMs / 1000).toFixed(1)}s` : "";
@@ -111,52 +110,6 @@ const searchView = new SearchReplayView({
 
 const experimentsView = new ExperimentsView({
   container: document.getElementById("view-experiments"),
-});
-
-async function handleShowPreset(show) {
-  if (!show || !show.view) return;
-  switchTab(show.view);
-
-  if (show.view === "base") {
-    if (show.step) {
-      await workspaces.base.applyDemoStep(show.step);
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    return;
-  }
-
-  if (show.view === "energy") {
-    if (show.step) {
-      await workspaces.energy.applyDemoStep(show.step);
-    }
-    if (typeof show.energyLayer === "boolean") {
-      await workspaces.energy.setEnergyLayer(show.energyLayer);
-    }
-    if (show.runEnergyPath) {
-      await workspaces.energy.runEnergyPath();
-    } else {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-    return;
-  }
-
-  if (show.view === "search" && pyodideReady) {
-    await searchView.showPreset(show.preset || {});
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    return;
-  }
-
-  if (show.view === "experiments") {
-    await experimentsView.ensureLoaded();
-    if (show.exp) {
-      experimentsView.scrollToExperiment(show.exp);
-    }
-  }
-}
-
-const qaView = new QaView({
-  container: document.getElementById("view-qa"),
-  onShowPreset: handleShowPreset,
 });
 
 function pauseAllAnimations() {
@@ -226,11 +179,11 @@ syncMethodExplainKey();
 
 stopBtnEl.addEventListener("click", async () => {
   loadingFillEl.style.width = "10%";
-  loadingTextEl.textContent = "Đang khởi động lại Web Worker Pyodide...";
+  loadingTextEl.textContent = "Restarting the Pyodide Web Worker...";
   try {
     await client.stopAndRestart();
   } catch (err) {
-    globalErrEl.textContent = `Lỗi khởi động lại Worker: ${err.message || err}`;
+    globalErrEl.textContent = `Could not restart the worker: ${err.message || err}`;
     globalErrEl.classList.remove("hidden");
   }
 });
@@ -254,25 +207,9 @@ window.addEventListener("keydown", (ev) => {
   }
 });
 
-async function loadStaticContent() {
-  const results = await Promise.allSettled([
-    glossary.load("content/glossary.json"),
-    fetch("content/tour.json", { cache: "no-store" }).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
-    }),
-    qaView.load("content/qa.json"),
-  ]);
-
-  if (results[1].status === "fulfilled" && results[1].value) {
-    workspaces.base.setTourEntries(results[1].value.base || []);
-    workspaces.energy.setTourEntries(results[1].value.energy || []);
-  }
-}
-
 // Khởi động song song nội dung giải thích tĩnh và Pyodide Worker
 async function bootstrap() {
-  const contentPromise = loadStaticContent();
+  const contentPromise = glossary.load("content/glossary.json").catch(() => null);
   try {
     const readyInfo = await client.start();
     const catalog = await client.call("demo_catalog");
@@ -288,12 +225,11 @@ async function bootstrap() {
       workspaces,
       searchView,
       experimentsView,
-      qaView,
       glossary,
       switchTab,
     };
   } catch (err) {
-    globalErrEl.textContent = `Không thể nạp dữ liệu ban đầu: ${err.message || err}`;
+    globalErrEl.textContent = `Could not load the initial data: ${err.message || err}`;
     globalErrEl.classList.remove("hidden");
   }
 }

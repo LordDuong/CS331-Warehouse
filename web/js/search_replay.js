@@ -25,7 +25,7 @@ function escapeHtml(value) {
 
 function formatMs(ms) {
   const val = Number(ms || 0);
-  return val < 0.1 ? "< 0,1 ms" : `${val.toFixed(3)} ms`;
+  return val < 0.1 ? "< 0.1 ms" : `${val.toFixed(3)} ms`;
 }
 
 /**
@@ -240,47 +240,42 @@ export class SearchReplayView {
       <div class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Tìm đường từng bước — So sánh 5 thuật toán (Module 1)</h2>
-            <p class="card-subtitle">
-              Quan sát trực tiếp thứ tự mở rộng (<span data-explain="closed">closed</span>),
-              hàng đợi biên (<span data-explain="frontier">frontier</span>) và chi phí tối ưu
-              (<span data-explain="optimal">optimal</span>) chạy trên chính mã <code>warehouse/search.py</code>.
-            </p>
+            <h2 class="card-title">Step-by-Step Search</h2>
           </div>
           <div style="display:flex; gap:8px; align-items:center;">
             <label class="inline-field">
               <input id="search-src-current" type="radio" name="search-source" value="current" checked>
-              Kho hiện tại (Tab 1)
+              Current warehouse (Tab 1)
             </label>
             <label class="inline-field">
               <input id="search-src-random" type="radio" name="search-source" value="random">
-              Kho ngẫu nhiên (Exp 1)
+              Random warehouse (Exp 1)
             </label>
           </div>
         </div>
 
         <div id="search-current-panel" class="random-panel">
-          <label class="inline-field">Điểm đầu (S)
+          <label class="inline-field">Start (S)
             <select id="search-start-select" style="width:auto;"></select>
           </label>
-          <label class="inline-field">Điểm đích (G)
+          <label class="inline-field">Goal (G)
             <select id="search-goal-select" style="width:auto;"></select>
           </label>
-          <button id="search-pick-start" type="button" class="btn btn-xs">🎯 Bấm ô chọn S</button>
-          <button id="search-pick-goal" type="button" class="btn btn-xs">🎯 Bấm ô chọn G</button>
-          <button id="search-run-current" type="button" class="btn btn-primary btn-sm">▶ Chạy lại từ Tab 1</button>
+          <button id="search-pick-start" type="button" class="btn btn-xs">🎯 Pick S on the map</button>
+          <button id="search-pick-goal" type="button" class="btn btn-xs">🎯 Pick G on the map</button>
+          <button id="search-run-current" type="button" class="btn btn-primary btn-sm">▶ Reload from Tab 1</button>
           <span id="search-pick-hint" class="muted"></span>
         </div>
 
         <div id="search-random-panel" class="random-panel hidden">
-          <label class="inline-field">Kích thước
+          <label class="inline-field">Size
             <select id="search-rand-size" style="width:auto;">
               <option value="10">10 × 10</option>
               <option value="20" selected>20 × 20</option>
               <option value="50">50 × 50</option>
             </select>
           </label>
-          <label class="inline-field">Mật độ vật cản
+          <label class="inline-field">Obstacle density
             <select id="search-rand-density" style="width:auto;">
               <option value="0.1">0.1</option>
               <option value="0.2" selected>0.2</option>
@@ -288,22 +283,16 @@ export class SearchReplayView {
             </select>
           </label>
           <label class="inline-field">
-            <input id="search-rand-weighted" type="checkbox" checked> Chi phí không đều (15% ô chậm)
+            <input id="search-rand-weighted" type="checkbox" checked> Non-uniform cost (15% slow cells)
           </label>
           <label class="inline-field">
-            <input id="search-rand-walled" type="checkbox"> Đích bị vây kín
+            <input id="search-rand-walled" type="checkbox"> Walled-in goal
           </label>
           <label class="inline-field">Seed
             <input id="search-rand-seed" type="number" min="0" value="0" style="width:82px;">
           </label>
-          <button id="search-rand-gen" type="button" class="btn btn-primary btn-sm">🎲 Sinh kho ngẫu nhiên</button>
-          <button id="search-rand-next" type="button" class="btn btn-sm">Seed kế tiếp</button>
-          <div class="muted" style="flex-basis:100%;">
-            Nhập đúng <code>seed</code>, kích thước, mật độ vật cản và loại chi phí từ một dòng trong
-            <code>results/exp1_search_raw.csv</code> sẽ dựng lại chính xác ca thí nghiệm Exp 1 đó.
-            Ví dụ: <code>100100</code> = 10 × 10, chi phí đều, mật độ 0.1.
-            Với chế độ <em>đích bị vây kín</em>, thử <code>105000</code>.
-          </div>
+          <button id="search-rand-gen" type="button" class="btn btn-primary btn-sm">🎲 Generate warehouse</button>
+          <button id="search-rand-next" type="button" class="btn btn-sm">Next seed</button>
         </div>
 
         <div id="search-error-box" class="alert alert-error hidden"></div>
@@ -313,43 +302,46 @@ export class SearchReplayView {
         <div class="search-toolbar">
           <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
             <label class="inline-field">
-              <input id="search-compare-toggle" type="checkbox" checked> So sánh 2 thuật toán song song
+              <input id="search-compare-toggle" type="checkbox" checked> Compare 2 algorithms side by side
             </label>
-            <label class="inline-field">Thuật toán 1
+            <label class="inline-field">Algorithm 1
               <select id="search-algo-left" style="width:auto;">${algoOptions}</select>
             </label>
-            <label class="inline-field" id="search-algo-right-wrap">Thuật toán 2
+            <label class="inline-field" id="search-algo-right-wrap">Algorithm 2
               <select id="search-algo-right" style="width:auto;">${algoOptions}</select>
             </label>
           </div>
           <div class="search-legend">
-            <span class="legend-item"><span class="swatch-box" style="background:#BAE6FD;"></span><span data-explain="frontier">Frontier (đã đẩy)</span></span>
-            <span class="legend-item"><span class="swatch-box" style="background:#60A5FA;"></span><span data-explain="closed">Closed (đã mở)</span></span>
-            <span class="legend-item"><span class="swatch-box" style="background:#FFFFFF;border:2px solid #EA580C;"></span>Ô vừa mở</span>
-            <span class="legend-item"><span class="swatch-box" style="background:#15803D;"></span>Đường đi</span>
+            <span class="legend-item"><span class="swatch-box" style="background:#BAE6FD;"></span><span data-explain="frontier">Frontier (pushed)</span></span>
+            <span class="legend-item"><span class="swatch-box" style="background:#60A5FA;"></span><span data-explain="closed">Closed (expanded)</span></span>
+            <span class="legend-item"><span class="swatch-box" style="background:#FFFFFF;border:2px solid #EA580C;"></span>Just expanded</span>
+            <span class="legend-item"><span class="swatch-box" style="background:#15803D;"></span>Path</span>
           </div>
         </div>
 
         <div class="anim-bar" style="margin:10px 0 14px;">
           <div class="anim-controls-left">
-            <button id="search-btn-play" type="button" class="btn btn-primary btn-sm">▶ Chạy</button>
-            <button id="search-btn-prev" type="button" class="btn btn-sm">−1 bước</button>
-            <button id="search-btn-next" type="button" class="btn btn-sm">+1 bước</button>
-            <button id="search-btn-reset" type="button" class="btn btn-sm">⏮ Đầu</button>
-            <button id="search-btn-end" type="button" class="btn btn-sm">⏭ Cuối</button>
-            <label class="inline-field">Tốc độ
+            <button id="search-btn-play" type="button" class="btn btn-primary btn-sm">▶ Play</button>
+            <button id="search-btn-prev" type="button" class="btn btn-sm">−1 step</button>
+            <button id="search-btn-next" type="button" class="btn btn-sm">+1 step</button>
+            <button id="search-btn-reset" type="button" class="btn btn-sm">⏮ Start</button>
+            <button id="search-btn-end" type="button" class="btn btn-sm">⏭ End</button>
+            <label class="inline-field">Speed
               <select id="search-speed" style="width:auto;">
-                <option value="2">2 bước/s</option>
-                <option value="6">6 bước/s</option>
-                <option value="12" selected>12 bước/s</option>
-                <option value="35">35 bước/s</option>
-                <option value="120">120 bước/s</option>
+                <option value="0.25">0.25 steps/s</option>
+                <option value="0.5">0.5 steps/s</option>
+                <option value="1">1 step/s</option>
+                <option value="2">2 steps/s</option>
+                <option value="6">6 steps/s</option>
+                <option value="12" selected>12 steps/s</option>
+                <option value="35">35 steps/s</option>
+                <option value="120">120 steps/s</option>
               </select>
             </label>
           </div>
           <div class="anim-scrubber-wrap">
             <input id="search-scrubber" type="range" min="0" max="0" step="1" value="0">
-            <span id="search-step-readout" class="anim-time mono">Bước 0 / 0</span>
+            <span id="search-step-readout" class="anim-time mono">Step 0 / 0</span>
           </div>
         </div>
 
@@ -381,11 +373,11 @@ export class SearchReplayView {
       </div>
 
       <div class="card">
-        <h3 class="card-title" style="margin-bottom:8px;">Bảng so sánh đủ 5 thuật toán</h3>
+        <h3 class="card-title" style="margin-bottom:8px;">All 5 algorithms compared</h3>
         <div id="search-compare-table" class="data-table-wrap"></div>
         <p class="muted" style="margin:8px 0 0;">
-          Lưu ý: đồng hồ trình duyệt (<code>perf_counter</code>) có độ phân giải thô ở mức 0,1 ms;
-          để so sánh tốc độ chính xác, hãy xem Exp 1 / Exp 2 (chạy trên CPython, <code>results/</code>) trong tab <strong>Thí nghiệm</strong>.
+          Note: the browser clock (<code>perf_counter</code>) only resolves about 0.1 ms;
+          for accurate timing see Exp 1 / Exp 2 (run on CPython, <code>results/</code>) in the <strong>Experiments</strong> tab.
         </p>
       </div>
     `;
@@ -516,9 +508,9 @@ export class SearchReplayView {
     this._el("search-pick-goal").classList.toggle("active-tool", this.clickTarget === "goal");
     const hint = this._el("search-pick-hint");
     if (this.clickTarget === "start") {
-      hint.textContent = "Hãy bấm vào một ô trên bản đồ để đặt điểm xuất phát S.";
+      hint.textContent = "Click a cell on the map to place the start S.";
     } else if (this.clickTarget === "goal") {
-      hint.textContent = "Hãy bấm vào một ô trên bản đồ để đặt điểm đích G.";
+      hint.textContent = "Click a cell on the map to place the goal G.";
     } else {
       hint.textContent = "";
     }
@@ -547,7 +539,7 @@ export class SearchReplayView {
       if (!matched) {
         const customOpt = document.createElement("option");
         customOpt.value = `cell:${currentCell[0]},${currentCell[1]}`;
-        customOpt.textContent = `Ô [${currentCell[0]}, ${currentCell[1]}]`;
+        customOpt.textContent = `Cell [${currentCell[0]}, ${currentCell[1]}]`;
         sel.appendChild(customOpt);
         sel.value = customOpt.value;
       } else {
@@ -614,7 +606,7 @@ export class SearchReplayView {
       start: [...this.currentStartCell],
       goal: [...this.currentGoalCell],
     };
-    const label = `Kho hiện tại (${inst.name || "Base"}): [${searchCase.start[0]}, ${searchCase.start[1]}] → [${searchCase.goal[0]}, ${searchCase.goal[1]}]`;
+    const label = `Current warehouse (${inst.name || "Standard"}): [${searchCase.start[0]}, ${searchCase.start[1]}] → [${searchCase.goal[0]}, ${searchCase.goal[1]}]`;
     return this._runCase(searchCase, label);
   }
 
@@ -649,45 +641,12 @@ export class SearchReplayView {
     try {
       const res = await this.client.call("random_search_case", size, density, weighted, seed, walled);
       this.randomCase = res.case;
-      this.randomLabel = res.label || `Kho ngẫu nhiên ${size}×${size} (seed=${seed})`;
+      this.randomLabel = res.label || `Random warehouse ${size}×${size} (seed=${seed})`;
       return this._runCase(this.randomCase, this.randomLabel);
     } catch (err) {
       if (err instanceof CancelledError || err.cancelled) return null;
       this._showError(err.message || String(err));
       return null;
-    }
-  }
-
-  /**
-   * Mở sẵn một ca minh họa (dùng bởi nút "Xem trên trang" ở tab Hỏi đáp bảo vệ).
-   */
-  async showPreset(preset = {}) {
-    if (preset.leftAlgo && ALGO_ORDER.includes(preset.leftAlgo)) {
-      this.leftAlgo = preset.leftAlgo;
-      this._el("search-algo-left").value = this.leftAlgo;
-    }
-    if (preset.rightAlgo && ALGO_ORDER.includes(preset.rightAlgo)) {
-      this.rightAlgo = preset.rightAlgo;
-      this._el("search-algo-right").value = this.rightAlgo;
-    }
-    if (preset.random) {
-      this.source = "random";
-      this._el("search-src-random").checked = true;
-      this._el("search-current-panel").classList.add("hidden");
-      this._el("search-random-panel").classList.remove("hidden");
-      await this.generateRandomCase(false, preset.random);
-    } else {
-      this.source = "current";
-      this._el("search-src-current").checked = true;
-      this._el("search-current-panel").classList.remove("hidden");
-      this._el("search-random-panel").classList.add("hidden");
-      await this.syncFromBaseAndRun({
-        startCell: preset.start || null,
-        goalCell: preset.goal || null,
-      });
-    }
-    if (preset.jumpToEnd) {
-      this.setStep(this.maxSteps);
     }
   }
 
@@ -729,7 +688,7 @@ export class SearchReplayView {
   setStep(idx) {
     this.stepIndex = Math.max(0, Math.min(this.maxSteps, Math.floor(idx)));
     this._el("search-scrubber").value = String(this.stepIndex);
-    this._el("search-step-readout").textContent = `Bước ${this.stepIndex} / ${this.maxSteps}`;
+    this._el("search-step-readout").textContent = `Step ${this.stepIndex} / ${this.maxSteps}`;
     this._renderFrames();
   }
 
@@ -745,7 +704,7 @@ export class SearchReplayView {
     this.playing = true;
     this._lastTs = null;
     this._accSteps = 0;
-    this._el("search-btn-play").textContent = "⏸ Tạm dừng";
+    this._el("search-btn-play").textContent = "⏸ Pause";
     this._rafId = requestAnimationFrame((ts) => this._tick(ts));
   }
 
@@ -757,13 +716,14 @@ export class SearchReplayView {
     }
     this._lastTs = null;
     const btn = this._el("search-btn-play");
-    if (btn) btn.textContent = "▶ Chạy";
+    if (btn) btn.textContent = "▶ Play";
   }
 
   _tick(ts) {
     if (!this.playing) return;
     if (this._lastTs === null) this._lastTs = ts;
-    const dt = Math.min(0.1, (ts - this._lastTs) / 1000);
+    // Bù tối đa 0.1 s hoặc đúng một bước mỗi khung hình: mức chậm vẫn đúng nhịp khi máy bị lag.
+    const dt = Math.min(Math.max(0.1, 1 / this.speed), (ts - this._lastTs) / 1000);
     this._lastTs = ts;
     this._accSteps += dt * this.speed;
 
@@ -798,12 +758,12 @@ export class SearchReplayView {
     const { frame } = meta;
     this._el(`search-${side}-title`).textContent = ALGO_LABELS[algo] || algo;
     this._el(`search-${side}-counters`).textContent =
-      `Mở rộng: ${frame.expands}/${res.expanded} · Frontier: ${frame.frontierSize} · Sự kiện: ${frame.limit}/${(res.trace || []).length}`;
+      `Expanded: ${frame.expands}/${res.expanded} · Frontier: ${frame.frontierSize} · Events: ${frame.limit}/${(res.trace || []).length}`;
 
     const finalEl = this._el(`search-${side}-final`);
     finalEl.textContent = res.found
-      ? `Kết quả cuối: Tìm thấy · ${res.moves} bước · Chi phí ${res.cost} phút · Mở rộng ${res.expanded} node · ${formatMs(res.time_ms)}`
-      : `Kết quả cuối: Không tìm thấy đường · Mở rộng ${res.expanded} node · ${formatMs(res.time_ms)}`;
+      ? `Final result: found · ${res.moves} moves · cost ${res.cost} min · ${res.expanded} nodes expanded · ${formatMs(res.time_ms)}`
+      : `Final result: no path · ${res.expanded} nodes expanded · ${formatMs(res.time_ms)}`;
   }
 
   _renderComparisonTable() {
@@ -820,11 +780,11 @@ export class SearchReplayView {
       if (!res) return "";
       let optStr = "—";
       if (res.found && res.cost !== null && ucsCost !== null) {
-        optStr = res.cost === ucsCost ? "✓" : `✗ (+${res.cost - ucsCost} phút)`;
+        optStr = res.cost === ucsCost ? "✓" : `✗ (+${res.cost - ucsCost} min)`;
       }
       return `<tr>
         <td><strong>${escapeHtml(ALGO_LABELS[algo] || algo)}</strong></td>
-        <td>${res.found ? "Có" : "Không"}</td>
+        <td>${res.found ? "Yes" : "No"}</td>
         <td class="mono">${res.found && res.moves !== null ? res.moves : "—"}</td>
         <td class="mono">${res.found && res.cost !== null ? res.cost : "—"}</td>
         <td>${escapeHtml(optStr)}</td>
@@ -834,13 +794,13 @@ export class SearchReplayView {
     }).join("");
 
     wrap.innerHTML = `<table class="data-table"><thead><tr>
-      <th>Thuật toán</th>
-      <th>Tìm thấy</th>
-      <th><span data-explain="moves">Số bước</span></th>
-      <th><span data-explain="cost">Chi phí (phút)</span></th>
-      <th><span data-explain="optimal">Tối ưu</span></th>
-      <th><span data-explain="expanded">Node mở rộng</span></th>
-      <th><span data-explain="time_ms">Thời gian (ms)</span></th>
+      <th>Algorithm</th>
+      <th>Found</th>
+      <th><span data-explain="moves">Moves</span></th>
+      <th><span data-explain="cost">Cost (min)</span></th>
+      <th><span data-explain="optimal">Optimal</span></th>
+      <th><span data-explain="expanded">Expanded nodes</span></th>
+      <th><span data-explain="time_ms">Time (ms)</span></th>
     </tr></thead><tbody>${rowsHtml}</tbody></table>`;
   }
 

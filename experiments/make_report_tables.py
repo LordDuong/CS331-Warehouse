@@ -1,7 +1,7 @@
 """Chuyển các file CSV tóm tắt thí nghiệm thành bảng Markdown cho báo cáo (MS12 §4.3, MS17).
 
 Đọc 4 file ``results/exp*_summary.csv`` (cùng ``raw.csv`` nếu có để trích số liệu kiểm tra
-chéo và các mốc kiểm chứng demo của Exp 3+) rồi xuất 4 tệp Markdown tương ứng vào
+chéo và các mốc kiểm chứng demo của Exp 4) rồi xuất 4 tệp Markdown tương ứng vào
 ``docs/report/tables/``. Chỉ tạo bảng số liệu và ghi chú nguồn/cấu hình, không viết văn bản
 phân tích (phần phân tích do nhóm thực hiện theo đặc tả §16.3 và §19).
 
@@ -132,7 +132,7 @@ def _load_optional_raw(results_path: Path, exp_name: str) -> pd.DataFrame | None
 def format_exp1_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
     """Tạo nội dung Markdown cho bảng kết quả Exp 1 — Tìm đường Base (đề bài §Exp 1, §16.2)."""
     lines: list[str] = [
-        "# Bảng kết quả Exp 1 — Tìm đường trên lưới Base (5 thuật toán)",
+        "# Bảng kết quả Exp 1 — Tìm đường trên lưới Standard (5 thuật toán)",
         "",
         "- **Nguồn dữ liệu:** `results/exp1_search_summary.csv` (lệnh tái lập: "
         "`uv run python -m experiments.exp1_search --seed 0`).",
@@ -202,7 +202,7 @@ def format_exp1_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = No
 def format_exp2_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
     """Tạo nội dung Markdown cho bảng kết quả Exp 2 — Xếp lịch CSP Base (đề bài §Exp 2, §16.2)."""
     lines: list[str] = [
-        "# Bảng kết quả Exp 2 — Xếp lịch CSP Base (3 phương pháp)",
+        "# Bảng kết quả Exp 2 — Xếp lịch CSP Standard (3 phương pháp)",
         "",
         "- **Nguồn dữ liệu:** `results/exp2_csp_summary.csv` (lệnh tái lập: "
         "`uv run python -m experiments.exp2_csp --seed 0`).",
@@ -288,9 +288,9 @@ def format_exp2_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = No
 
 
 def format_exp2p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
-    """Tạo nội dung Markdown cho bảng kết quả Exp 2+ — CSP Base + pin (§16.2)."""
+    """Tạo nội dung Markdown cho bảng kết quả Exp 3 — CSP Base + pin (§16.2)."""
     lines: list[str] = [
-        "# Bảng kết quả Exp 2+ — Xếp lịch CSP Base + pin (3 phương pháp)",
+        "# Bảng kết quả Exp 3 — Xếp lịch CSP Extended (3 phương pháp)",
         "",
         "- **Nguồn dữ liệu:** `results/exp2p_energy_csp_summary.csv` (lệnh tái lập: "
         "`uv run python -m experiments.exp2p_energy_csp --seed 0`).",
@@ -364,7 +364,7 @@ def format_exp2p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
             ]
         )
 
-    lines.append("## Bảng 2+a — Hiệu năng giải CSP Base + pin theo 4 họ cấu hình")
+    lines.append("## Bảng 3a — Hiệu năng giải CSP Extended theo 4 họ cấu hình")
     lines.append("")
     lines.append(_md_table(perf_headers, perf_rows, perf_align))
     lines.append("")
@@ -378,9 +378,9 @@ def format_exp2p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
         "Họ",
         "Cấu hình (T / R / S / K)",
         "Tổng vô nghiệm",
-        "B1: Thời gian/Base",
+        "B1: Thời gian/Standard",
         "B2: Pin task",
-        "B3: Base",
+        "B3: Standard",
         "B4: Thiếu trạm",
         "B5: Chuỗi pin",
         "Chưa kết luận",
@@ -422,7 +422,7 @@ def format_exp2p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
         ]
     )
 
-    lines.append("## Bảng 2+b — Phân bố chẩn đoán vô nghiệm 5 bước (tham chiếu `bt_mrv_fc`)")
+    lines.append("## Bảng 3b — Phân bố chẩn đoán vô nghiệm 5 bước (tham chiếu `bt_mrv_fc`)")
     lines.append("")
     lines.append(_md_table(diag_headers, diag_rows, diag_align))
     lines.append("")
@@ -431,17 +431,17 @@ def format_exp2p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
 
 
 def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = None) -> str:
-    """Tạo nội dung Markdown cho bảng kết quả Exp 3+ — Pin, đội robot và trạm sạc (§16.2).
+    """Tạo nội dung Markdown cho bảng kết quả Exp 4 — Pin, đội robot và trạm sạc (§16.2).
 
-    Bảng 3+a/3+b lấy từ Phần A (ngưỡng ``B_max`` và mốc demo), bảng 3+c từ Phần B (quy mô
-    đội robot). Các phần C–E được trình bày bằng biểu đồ.
+    Bảng 4a/4b lấy từ Phần A (ngưỡng ``B_max`` và mốc demo), bảng 4c từ Phần B (quy mô
+    đội robot). Phần C được trình bày bằng biểu đồ.
     """
     charts = ", ".join(
         f"[`{exp3p_battery.NAME}_{c}.png`](../../../results/{exp3p_battery.NAME}_{c}.png)"
         for c in exp3p_battery.CHART_NAMES
     )
     lines: list[str] = [
-        "# Bảng kết quả Exp 3+ — Ngưỡng pin, đội robot, trạm sạc và thuật toán chặng",
+        "# Bảng kết quả Exp 4 — Ngưỡng pin, đội robot và trạm sạc",
         "",
         "- **Nguồn dữ liệu:** `results/exp3p_battery_summary.csv` (lệnh tái lập: "
         "`uv run python -m experiments.exp3p_battery --seed 0`).",
@@ -456,7 +456,7 @@ def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
         n_kept = int(raw_a[raw_a["case"] == "random"]["seed"].nunique())
         lines.append(
             f"- **Kiểm tra chéo ({len(raw_df):,} dòng thô):** Phần A giữ `{n_kept}` instance "
-            f"Base-feasible; số lượt rút Base-infeasible bị bỏ qua theo phần = `{skipped}`; "
+            f"Standard-feasible; số lượt rút Standard-infeasible bị bỏ qua = `{skipped}`; "
             f"mâu thuẫn kết luận (Phần A) = `{disag}`; đỉnh khó nhất (`bt_mrv_fc`) tại "
             f"`α = {hardest}`."
         )
@@ -494,7 +494,7 @@ def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
             ]
         )
 
-    lines.append("## Bảng 3+a — Tỷ lệ khả thi và chi phí giải theo hệ số ngưỡng `α`")
+    lines.append("## Bảng 4a — Tỷ lệ khả thi và chi phí giải theo hệ số ngưỡng `α`")
     lines.append("")
     lines.append(_md_table(headers, rows, align))
     lines.append("")
@@ -542,7 +542,7 @@ def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
                     ]
                 )
 
-            lines.append("## Bảng 3+b — Các mốc kiểm chứng trên instance demo (đặc tả §12.2)")
+            lines.append("## Bảng 4b — Các mốc kiểm chứng trên instance demo (đặc tả §12.2)")
             lines.append("")
             lines.append(_md_table(cp_headers, cp_rows, cp_align))
             lines.append("")
@@ -557,7 +557,7 @@ def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
             "Số robot (k)",
             "Số trạm (s)",
             "Số kho",
-            "Vô nghiệm Base",
+            "Vô nghiệm Standard",
             "Khả thi (α ≤ 4.0)",
             "Trung vị min α",
             "P90 min α",
@@ -595,7 +595,7 @@ def format_exp3p_table(summary_df: pd.DataFrame, raw_df: pd.DataFrame | None = N
                 ]
             )
         lines.append(
-            "## Bảng 3+c — Phần B: dung lượng pin tối thiểu (min α) theo số robot và số trạm"
+            "## Bảng 4c — Phần B: dung lượng pin tối thiểu (min α) theo số robot và số trạm"
         )
         lines.append("")
         lines.append(_md_table(headers, rows, align))

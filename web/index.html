@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mô phỏng Robot Kho Hàng Thông Minh — Base + pin</title>
+  <title>Smart Warehouse Robot Simulator</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -11,14 +11,14 @@
     <div class="brand">
       <div class="brand-icon" aria-hidden="true">🤖</div>
       <div>
-        <h1 class="brand-title">Mô phỏng Robot Kho Hàng Thông Minh</h1>
-        <p class="brand-subtitle">Base + pin · Tìm đường &amp; Lập lịch CSP bằng Python thật qua Pyodide</p>
+        <h1 class="brand-title">Smart Warehouse Robot Simulator</h1>
+        <p class="brand-subtitle">Standard &amp; Extended · Path search and CSP scheduling, running real Python via Pyodide</p>
       </div>
     </div>
 
     <div class="global-controls">
       <label class="ctrl-group" for="global-algo">
-        <span data-explain="heuristic">Tìm đường</span>
+        <span data-explain="heuristic">Path search</span>
         <select id="global-algo">
           <option value="astar" selected>A*</option>
           <option value="ucs">UCS</option>
@@ -29,7 +29,7 @@
       </label>
 
       <label class="ctrl-group" for="global-method">
-        <span id="global-method-label" data-explain="method_fc">Phương pháp CSP</span>
+        <span id="global-method-label" data-explain="method_fc">CSP method</span>
         <select id="global-method">
           <option value="bt_mrv_fc" selected>Backtracking + MRV + FC</option>
           <option value="bt_mrv">Backtracking + MRV</option>
@@ -38,18 +38,18 @@
       </label>
 
       <label class="ctrl-group ctrl-slider" for="global-time-limit">
-        <span>Giới hạn CSP: <strong id="global-time-limit-val">10s</strong></span>
+        <span>CSP time limit: <strong id="global-time-limit-val">10s</strong></span>
         <input id="global-time-limit" type="range" min="1" max="60" step="1" value="10">
       </label>
 
       <button id="btn-stop-worker" type="button" class="btn btn-danger btn-sm" disabled
-              title="Dừng phép tính đang chạy và khởi động lại Web Worker (giữ nguyên kho đang sửa)">
-        ⏹ Dừng
+              title="Stop the running computation and restart the Web Worker (your warehouse edits are kept)">
+        ⏹ Stop
       </button>
 
       <div id="pyodide-status" class="status-pill status-loading" role="status" aria-live="polite">
         <span class="status-dot"></span>
-        <span id="pyodide-status-text">Đang khởi động Pyodide...</span>
+        <span id="pyodide-status-text">Starting Pyodide...</span>
       </div>
     </div>
   </header>
@@ -58,31 +58,27 @@
     <div class="loading-bar-track">
       <div id="loading-bar-fill" class="loading-bar-fill" style="width: 6%"></div>
     </div>
-    <div id="loading-bar-text" class="loading-bar-text">Đang khởi tạo Web Worker và tải Pyodide 314.0.8...</div>
+    <div id="loading-bar-text" class="loading-bar-text">Starting the Web Worker and loading Pyodide 314.0.8...</div>
   </div>
 
   <div id="global-error-banner" class="alert alert-error hidden" role="alert"></div>
 
-  <nav id="tab-nav" class="tab-nav" role="tablist" aria-label="Các chế độ xem">
+  <nav id="tab-nav" class="tab-nav" role="tablist" aria-label="Views">
     <button id="tab-btn-base" type="button" class="tab-btn active" role="tab"
             aria-selected="true" data-tab="base">
-      1. Kho &amp; lịch Base
+      1. Standard
     </button>
     <button id="tab-btn-energy" type="button" class="tab-btn" role="tab"
             aria-selected="false" data-tab="energy">
-      2. Base + pin
+      2. Extended
     </button>
     <button id="tab-btn-search" type="button" class="tab-btn" role="tab"
             aria-selected="false" data-tab="search">
-      3. Tìm đường từng bước
+      3. Step-by-Step Search
     </button>
     <button id="tab-btn-experiments" type="button" class="tab-btn" role="tab"
             aria-selected="false" data-tab="experiments">
-      4. Thí nghiệm
-    </button>
-    <button id="tab-btn-qa" type="button" class="tab-btn" role="tab"
-            aria-selected="false" data-tab="qa">
-      5. Hỏi đáp bảo vệ
+      4. Experiments
     </button>
   </nav>
 
@@ -95,7 +91,6 @@
 
     <section id="view-experiments" class="view-panel hidden" role="tabpanel" aria-labelledby="tab-btn-experiments"></section>
 
-    <section id="view-qa" class="view-panel hidden" role="tabpanel" aria-labelledby="tab-btn-qa"></section>
   </main>
 
   <script type="module" src="js/app.js"></script>

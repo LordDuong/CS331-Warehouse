@@ -522,9 +522,9 @@ def render(ctx: Context) -> None:
     highlight_cells: tuple[Cell, ...] = st.session_state.get(_HIGHLIGHT_KEY, ())
 
     # 1. Tiêu đề và giới thiệu ngắn (2 câu)
-    st.subheader("Base — Lập kế hoạch kho hàng (Đề bài)")
+    st.subheader("Standard — Lập kế hoạch kho hàng (Đề bài)")
     st.markdown(
-        "Bài toán Base kết hợp tìm đường đi ngắn nhất trên lưới kho có kệ hàng và ô chậm "
+        "Bài toán Standard kết hợp tìm đường đi ngắn nhất trên lưới kho có kệ hàng và ô chậm "
         "với bài toán thỏa mãn ràng buộc (CSP) để phân công từng task lấy hàng cho một cặp "
         "(robot, slot). "
         "Mọi thời gian đi-về đều được tính trực tiếp từ bộ tìm đường và hệ thống chứng minh "
@@ -574,7 +574,7 @@ def render(ctx: Context) -> None:
     # 4. Kết quả: nhãn trạng thái, thông điệp chẩn đoán và thống kê
     st.markdown("### Kết quả")
     if plan.status == "solved":
-        st.success("**Khả thi** — Đã tìm thấy thời gian biểu thỏa mãn toàn bộ ràng buộc Base.")
+        st.success("**Khả thi** — Đã tìm thấy thời gian biểu thỏa mãn toàn bộ ràng buộc Standard.")
     elif plan.status == "infeasible":
         if plan.diagnosis is not None and plan.diagnosis.message:
             st.error(f"**Vô nghiệm (đã chứng minh)**\n\n{plan.diagnosis.message}")

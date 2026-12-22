@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from ui.draw import ROUTE_COLORS
-from warehouse.demo import BASE_STEPS, ENERGY_STEPS
+from warehouse.demo import BASE_STEPS, ENERGY_CHECKPOINTS, ENERGY_STEPS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = REPO_ROOT / "web"
@@ -79,8 +79,12 @@ REQUIRED_GLOSSARY_KEYS = frozenset(
         "check_6",
     }
 )
-VALID_MEMBERS = frozenset({"TV1", "TV2", "TV3", "TV4", "TV5"})
-VALID_VIEWS = frozenset({"base", "energy", "search", "experiments", "qa"})
+# Chữ cái chỉ có trong tiếng Việt (có dấu); ký hiệu toán như τ, ρ, μ, b̄ không bị bắt nhầm.
+_VIETNAMESE_RE = re.compile(
+    r"[À-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯưẠ-ỹ]|\b(?:theo|trong|khi|kho|pin)\b"
+)
+_JS_COMMENT_RE = re.compile(r"/\*.*?\*/|(?<![:\"'])//[^\n]*", re.DOTALL)
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 
 ALLOWED_PYODIDE_CDN_PREFIX = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/"
 ALLOWED_PYODIDE_RELEASE_URL = "https://github.com/pyodide/pyodide/releases/tag/314.0.8"
@@ -139,7 +143,6 @@ def test_web_core_files_and_relative_references_exist() -> None:
         "experiments_view.js",
         "explain.js",
         "pyodide_client.js",
-        "qa_view.js",
         "results.js",
         "search_replay.js",
         "worker.js",
@@ -291,74 +294,11 @@ def test_glossary_has_all_required_keys_and_matches_all_data_explain_attrs() -> 
     assert not unknown, f"Khóa data-explain không tồn tại trong glossary.json: {unknown}"
 
 
-def test_tour_json_matches_demo_steps() -> None:
-    """``tour.json`` hợp lệ và phủ đủ 5 bước Base cùng 7 bước Base + pin."""
-    tour_path = CONTENT_DIR / "tour.json"
-    assert tour_path.is_file()
-    tour = json.loads(tour_path.read_text(encoding="utf-8"))
-
-    assert [item["step_id"] for item in tour["base"]] == [s.id for s in BASE_STEPS]
-    assert [item["step_id"] for item in tour["energy"]] == [s.id for s in ENERGY_STEPS]
-    for section in ("base", "energy"):
-        for item in tour[section]:
-            assert isinstance(item["title"], str) and item["title"].strip()
-            assert isinstance(item["point_at"], str) and item["point_at"].strip()
-
-
-def test_qa_json_schema_sources_and_members() -> None:
-    """``qa.json`` hợp lệ: nguồn tồn tại (không dùng ON-TAP-BAO-VE), thành viên TV1..TV5."""
-    qa_path = CONTENT_DIR / "qa.json"
-    assert qa_path.is_file()
-    entries = json.loads(qa_path.read_text(encoding="utf-8"))
-    assert isinstance(entries, list) and len(entries) >= 50
-
-    seen_ids: set[str] = set()
-    seen_members: set[str] = set()
-    valid_base_steps = {s.id for s in BASE_STEPS}
-    valid_energy_steps = {s.id for s in ENERGY_STEPS}
-
-    for item in entries:
-        for req in ("id", "member", "topic", "question", "answer", "source"):
-            val = item.get(req)
-            assert isinstance(val, str) and val.strip(), f"Mục Q&A {item!r} thiếu '{req}'."
-
-        assert item["id"] not in seen_ids, f"Trùng id Q&A: {item['id']}"
-        seen_ids.add(item["id"])
-
-        assert item["member"] in VALID_MEMBERS, f"Thành viên không hợp lệ: {item['member']}"
-        seen_members.add(item["member"])
-
-        source_file, _, anchor = item["source"].partition("#")
-        assert anchor, f"Nguồn Q&A {item['id']} thiếu anchor mục (#...): {item['source']}"
-        assert "ON-TAP-BAO-VE" not in source_file
-        assert not source_file.endswith("-handoff.md")
-        assert (REPO_ROOT / source_file).is_file(), f"Tệp nguồn Q&A không tồn tại: {source_file}"
-
-        show = item.get("show")
-        if show is not None:
-            assert isinstance(show, dict)
-            assert show.get("view") in VALID_VIEWS
-            if show["view"] == "base" and "step" in show:
-                assert show["step"] in valid_base_steps
-            if show["view"] == "energy" and "step" in show:
-                assert show["step"] in valid_energy_steps
-
-    assert seen_members == VALID_MEMBERS
-
-
-def test_ms17_q1_marks_part_a_upper_bounds() -> None:
-    """Kiểm thử hồi quy MS17-fix-1 (#1): mục Q&A ms17-q1 ghi rõ dấu cận trên ≤."""
-    entries = json.loads((CONTENT_DIR / "qa.json").read_text(encoding="utf-8"))
-    by_id = {item["id"]: item for item in entries}
-    assert "ms17-q1" in by_id
-    assert "≤" in by_id["ms17-q1"]["answer"]
-
-
 def test_experiments_view_references_existing_result_files() -> None:
     """Mọi đường dẫn ``bundle/results/...`` trong ``experiments_view.js`` đều tồn tại ở results/."""
     text = (WEB_DIR / "js" / "experiments_view.js").read_text(encoding="utf-8")
     refs = re.findall(r"""bundle/results/([A-Za-z0-9_.-]+)""", text)
-    assert len(refs) == 20  # 4 summary CSV + 16 PNG
+    assert len(refs) == 18  # 4 summary CSV + 14 PNG
     for name in refs:
         assert (REPO_ROOT / "results" / name).is_file(), (
             f"experiments_view.js tham chiếu tệp không tồn tại trong results/: {name}"
@@ -366,7 +306,7 @@ def test_experiments_view_references_existing_result_files() -> None:
 
 
 def test_search_replay_handles_skip_and_coarse_browser_timer() -> None:
-    """Kiểm thử hồi quy MS15-fix-2: xử lý ``skip`` trong frontier và định dạng ``< 0,1 ms``."""
+    """Kiểm thử hồi quy MS15-fix-2: xử lý ``skip`` trong frontier và định dạng ``< 0.1 ms``."""
     replay_text = (WEB_DIR / "js" / "search_replay.js").read_text(encoding="utf-8")
     results_text = (WEB_DIR / "js" / "results.js").read_text(encoding="utf-8")
 
@@ -376,8 +316,8 @@ def test_search_replay_handles_skip_and_coarse_browser_timer() -> None:
     assert re.search(r"pushes\s*-\s*expands\s*-\s*skips", replay_text), (
         "search_replay.js phải tính kích thước frontier bằng pushes - expands - skips."
     )
-    assert "< 0,1 ms" in replay_text, "search_replay.js phải hiển thị '< 0,1 ms' khi < 0.1 ms."
-    assert "< 0,1 ms" in results_text, "results.js phải hiển thị '< 0,1 ms' khi < 0.1 ms."
+    assert "< 0.1 ms" in replay_text, "search_replay.js phải hiển thị '< 0.1 ms' khi < 0.1 ms."
+    assert "< 0.1 ms" in results_text, "results.js phải hiển thị '< 0.1 ms' khi < 0.1 ms."
 
 
 def test_algo_matrix_json_schema() -> None:
@@ -403,3 +343,72 @@ def test_algo_matrix_json_schema() -> None:
         assert isinstance(cells, dict)
         for col in columns:
             assert col in cells and isinstance(cells[col], str) and cells[col].strip()
+
+
+def _vietnamese_lines(text: str) -> list[str]:
+    """Liệt kê các dòng còn chữ tiếng Việt trong ``text``."""
+    return [line.strip() for line in text.splitlines() if _VIETNAMESE_RE.search(line)]
+
+
+def _python_message_strings(path: Path) -> list[str]:
+    """Trích mọi hằng chuỗi không phải docstring của một tệp Python (gồm phần chữ của f-string)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+    }
+    return [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docstrings
+    ]
+
+
+def test_web_user_visible_text_is_english() -> None:
+    """Toàn bộ chữ hiển thị trên web là tiếng Anh: HTML, JS, nội dung JSON và thông báo Python."""
+    leftovers: dict[str, list[str]] = {}
+    for path in _iter_web_source_files():
+        if path.suffix == ".css":
+            continue
+        pattern = _JS_COMMENT_RE if path.suffix == ".js" else _HTML_COMMENT_RE
+        leftovers[path.name] = _vietnamese_lines(pattern.sub("", path.read_text(encoding="utf-8")))
+    for path in sorted(CONTENT_DIR.glob("*.json")):
+        leftovers[path.name] = _vietnamese_lines(path.read_text(encoding="utf-8"))
+    python_sources = [
+        *sorted((REPO_ROOT / "warehouse").glob("*.py")),
+        WEB_DIR / "bridge.py",
+        *(REPO_ROOT / "ui" / name for name in ("validation.py", "timeline.py", "leg_quality.py")),
+    ]
+    for path in python_sources:
+        leftovers[path.name] = [
+            text for text in _python_message_strings(path) if _VIETNAMESE_RE.search(text)
+        ]
+    assert {name: lines for name, lines in leftovers.items() if lines} == {}
+
+
+def test_web_has_four_tabs_with_standard_and_extended_names() -> None:
+    """Web có đúng 4 tab Standard, Extended, Step-by-Step Search, Experiments; không còn tên cũ."""
+    html_text = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    assert '<html lang="en">' in html_text
+    assert re.findall(r'data-tab="(\w+)"', html_text) == ["base", "energy", "search", "experiments"]
+    labels = re.findall(r'data-tab="\w+">\s*(.*?)\s*</button>', html_text)
+    assert labels == ["1. Standard", "2. Extended", "3. Step-by-Step Search", "4. Experiments"]
+    for path in _iter_web_source_files():
+        text = path.read_text(encoding="utf-8")
+        assert "Thuyết minh" not in text and "qa_view" not in text and "tour.json" not in text
+
+    for step in (*BASE_STEPS, *ENERGY_STEPS, *ENERGY_CHECKPOINTS):
+        assert not re.search(r"\bBase\b", f"{step.title} {step.note}")
+
+
+def test_search_replay_offers_speeds_slower_than_two_steps_per_second() -> None:
+    """Tab tìm đường từng bước có các mức chậm hơn 2 bước/giây (0.25, 0.5, 1)."""
+    text = (WEB_DIR / "js" / "search_replay.js").read_text(encoding="utf-8")
+    speeds = [float(v) for v in re.findall(r'<option value="([\d.]+)"[^>]*>[\d.]+ steps?/s', text)]
+    assert speeds == sorted(speeds)
+    assert [v for v in speeds if v < 2] == [0.25, 0.5, 1.0]

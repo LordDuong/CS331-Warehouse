@@ -54,30 +54,28 @@ def _validate_csp(csp: CSP, method: str) -> None:
     """Kiểm tra tính hợp lệ của phương pháp và cấu trúc CSP trước khi giải (ARCHITECTURE §5.4)."""
     if method not in METHODS:
         supported = ", ".join(METHODS)
-        raise ValueError(f"Phương pháp giải CSP không hợp lệ: {method!r}. Chỉ hỗ trợ: {supported}.")
+        raise ValueError(f"Invalid CSP method: {method!r}. Supported: {supported}.")
 
     seen: set[Var] = set()
     for var in csp.variables:
         if var in seen:
-            raise ValueError(f"Danh sách biến CSP chứa biến trùng lặp: {var!r}.")
+            raise ValueError(f"The CSP variable list contains a duplicate: {var!r}.")
         seen.add(var)
 
     for var in csp.variables:
         if var not in csp.domains:
-            raise ValueError(f"Biến CSP {var!r} chưa được khai báo miền giá trị.")
+            raise ValueError(f"CSP variable {var!r} has no declared domain.")
 
     for var_x, var_y, _fn in csp.binary_constraints:
         if var_x not in seen:
-            raise ValueError(f"Ràng buộc đôi tham chiếu biến không tồn tại trong CSP: {var_x!r}.")
+            raise ValueError(f"A binary constraint refers to an unknown CSP variable: {var_x!r}.")
         if var_y not in seen:
-            raise ValueError(f"Ràng buộc đôi tham chiếu biến không tồn tại trong CSP: {var_y!r}.")
+            raise ValueError(f"A binary constraint refers to an unknown CSP variable: {var_y!r}.")
 
     for scope, _fn in csp.global_checks:
         for var in scope:
             if var not in seen:
-                raise ValueError(
-                    f"Ràng buộc toàn cục tham chiếu biến không tồn tại trong CSP: {var!r}."
-                )
+                raise ValueError(f"A global constraint refers to an unknown CSP variable: {var!r}.")
 
 
 def solve(

@@ -75,7 +75,7 @@ def instance_route_case(instance: Instance, start: Cell, goal: Cell) -> RouteCas
 
     start_name = _cell_display_name(instance, start_cell)
     goal_name = _cell_display_name(instance, goal_cell)
-    warehouse_name = instance.name or "Base"
+    warehouse_name = instance.name or "Standard"
     label = f"Kho hiện tại ({warehouse_name}): {start_name} {start_cell} → {goal_name} {goal_cell}"
 
     return RouteCase(

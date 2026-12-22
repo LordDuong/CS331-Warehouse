@@ -273,7 +273,7 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     for ax, is_weighted, subtitle in zip(
         axes_exp,
         (False, True),
-        ("Chi phí đều (uniform)", "Chi phí không đều (weighted)"),
+        ("Uniform cost", "Weighted cost (slow cells)"),
         strict=True,
     ):
         sub = summary[summary["weighted"] == is_weighted]
@@ -295,12 +295,12 @@ def plot(df: pd.DataFrame) -> list[Figure]:
                 )
         ax.set_yscale("log")
         ax.set_xticks(x_positions, x_labels)
-        ax.set_xlabel("Kích thước lưới")
-        ax.set_ylabel("Số node mở rộng trung bình (thang log)")
+        ax.set_xlabel("Grid size")
+        ax.set_ylabel("Mean expanded nodes (log scale)")
         ax.set_title(subtitle, fontsize=11, fontweight="bold")
         style_axes(ax)
     axes_exp[0].legend(frameon=False, fontsize=9, loc="upper left")
-    fig_exp.suptitle("Exp 1 — Số node mở rộng trung bình theo thuật toán", fontsize=12, y=1.02)
+    fig_exp.suptitle("Exp 1 — Mean expanded nodes by algorithm", fontsize=12, y=1.02)
     fig_exp.tight_layout()
 
     # 2. Tỷ số chi phí trung bình so với UCS trên bản đồ có trọng số
@@ -334,12 +334,14 @@ def plot(df: pd.DataFrame) -> list[Figure]:
                     fontsize=8.0,
                 )
     ax_ratio.set_ylim(0.0, max_ratio * 1.2)
-    ax_ratio.axhline(1.0, color="#334155", linestyle=":", linewidth=1.2, label="Tối ưu (UCS = 1.0)")
+    ax_ratio.axhline(
+        1.0, color="#334155", linestyle=":", linewidth=1.2, label="Optimum (UCS = 1.0)"
+    )
     ax_ratio.set_xticks(x_positions, x_labels)
-    ax_ratio.set_xlabel("Kích thước lưới")
-    ax_ratio.set_ylabel("Tỷ số chi phí trung bình / chi phí UCS")
+    ax_ratio.set_xlabel("Grid size")
+    ax_ratio.set_ylabel("Mean cost / UCS cost")
     ax_ratio.set_title(
-        "Exp 1 — Tỷ số chi phí so với UCS (bản đồ có ô chậm)",
+        "Exp 1 — Cost ratio to UCS (maps with slow cells)",
         fontsize=11.5,
         fontweight="bold",
     )
@@ -352,7 +354,7 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     for ax, is_weighted, subtitle in zip(
         axes_time,
         (False, True),
-        ("Chi phí đều (uniform)", "Chi phí không đều (weighted)"),
+        ("Uniform cost", "Weighted cost (slow cells)"),
         strict=True,
     ):
         sub = summary[summary["weighted"] == is_weighted]
@@ -372,12 +374,12 @@ def plot(df: pd.DataFrame) -> list[Figure]:
                 )
         ax.set_yscale("log")
         ax.set_xticks(x_positions, x_labels)
-        ax.set_xlabel("Kích thước lưới")
-        ax.set_ylabel("Thời gian chạy trung bình (ms, thang log)")
+        ax.set_xlabel("Grid size")
+        ax.set_ylabel("Mean running time (ms, log scale)")
         ax.set_title(subtitle, fontsize=11, fontweight="bold")
         style_axes(ax)
     axes_time[0].legend(frameon=False, fontsize=9, loc="upper left")
-    fig_time.suptitle("Exp 1 — Thời gian chạy trung bình theo thuật toán", fontsize=12, y=1.02)
+    fig_time.suptitle("Exp 1 — Mean running time by algorithm", fontsize=12, y=1.02)
     fig_time.tight_layout()
 
     return [fig_exp, fig_ratio, fig_time]
@@ -387,7 +389,7 @@ def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]
     """Điểm vào dòng lệnh: chạy Exp 1, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
     args = parse_args(
         argv,
-        description="Experiment 1 — So sánh 5 thuật toán tìm đường trên lưới Base.",
+        description="Experiment 1 — So sánh 5 thuật toán tìm đường trên lưới Standard.",
     )
     t0 = time.perf_counter()
     raw_df = run(quick=args.quick, seed=args.seed)

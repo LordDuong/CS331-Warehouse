@@ -71,13 +71,13 @@ def _require_leg(legs: LegTable, u: str, v: str) -> tuple[int, int] | None:
 def _validate_non_negative(name: str, value: int) -> None:
     """Kiểm tra tham số nguyên không âm."""
     if value < 0:
-        raise ValueError(f"Tham số {name} phải ≥ 0, nhận được {value}.")
+        raise ValueError(f"Parameter {name} must be ≥ 0, got {value}.")
 
 
 def _validate_rho(rho: int) -> None:
     """Kiểm tra tốc độ sạc ρ là số nguyên dương (đặc tả §4)."""
     if rho < 1:
-        raise ValueError(f"Tốc độ sạc rho phải là số nguyên ≥ 1, nhận được {rho}.")
+        raise ValueError(f"Charging rate rho must be an integer ≥ 1, got {rho}.")
 
 
 def activity_cost(activity: Activity, legs: LegTable) -> ActivityCost | None:
@@ -96,12 +96,12 @@ def activity_cost(activity: Activity, legs: LegTable) -> ActivityCost | None:
     kind = activity.kind
     if kind == "idle":
         if activity.task is not None or activity.station is not None:
-            raise ValueError("Hoạt động 'idle' không được có task hoặc station.")
+            raise ValueError("Activity 'idle' cannot have a task or a station.")
         return ActivityCost(tau=0, e1=None, e2=0)
 
     if kind == "direct":
         if activity.task is None or activity.station is not None:
-            raise ValueError("Hoạt động 'direct' phải có task và không có station.")
+            raise ValueError("Activity 'direct' needs a task and no station.")
         p = activity.task
         d_p = _require_leg(legs, "depot", p)
         p_d = _require_leg(legs, p, "depot")
@@ -111,7 +111,7 @@ def activity_cost(activity: Activity, legs: LegTable) -> ActivityCost | None:
 
     if kind == "pre":
         if activity.task is None or activity.station is None:
-            raise ValueError("Hoạt động 'pre' phải có cả task và station.")
+            raise ValueError("Activity 'pre' needs both a task and a station.")
         p, k = activity.task, activity.station
         d_k = _require_leg(legs, "depot", k)
         k_p = _require_leg(legs, k, p)
@@ -126,7 +126,7 @@ def activity_cost(activity: Activity, legs: LegTable) -> ActivityCost | None:
 
     if kind == "post":
         if activity.task is None or activity.station is None:
-            raise ValueError("Hoạt động 'post' phải có cả task và station.")
+            raise ValueError("Activity 'post' needs both a task and a station.")
         p, k = activity.task, activity.station
         d_p = _require_leg(legs, "depot", p)
         p_k = _require_leg(legs, p, k)
@@ -141,7 +141,7 @@ def activity_cost(activity: Activity, legs: LegTable) -> ActivityCost | None:
 
     if kind == "charge":
         if activity.task is not None or activity.station is None:
-            raise ValueError("Hoạt động 'charge' phải có station và không có task.")
+            raise ValueError("Activity 'charge' needs a station and no task.")
         k = activity.station
         d_k = _require_leg(legs, "depot", k)
         k_d = _require_leg(legs, k, "depot")
@@ -149,7 +149,7 @@ def activity_cost(activity: Activity, legs: LegTable) -> ActivityCost | None:
             return None
         return ActivityCost(tau=d_k[0] + k_d[0], e1=d_k[1], e2=k_d[1])
 
-    raise ValueError(f"Loại hoạt động không hợp lệ: {kind!r}.")
+    raise ValueError(f"Invalid activity kind: {kind!r}.")
 
 
 def transition(
@@ -188,9 +188,9 @@ def transition(
 
     kind = activity.kind
     if kind not in _ALL_KINDS:
-        raise ValueError(f"Loại hoạt động không hợp lệ: {kind!r}.")
+        raise ValueError(f"Invalid activity kind: {kind!r}.")
     if kind in _STATION_KINDS and cost.e1 is None:
-        raise ValueError(f"Hoạt động có trạm '{kind}' yêu cầu cost.e1 khác None.")
+        raise ValueError(f"Activity '{kind}' uses a station and needs cost.e1 to be set.")
 
     if cost.tau > L:
         return Transition(

@@ -1,320 +1,320 @@
 {
   "moves": {
-    "title": "Số bước đi (moves)",
-    "short": "Tổng số lần robot bước sang một ô kề trên đường đi, không tính các phút đứng yên sạc pin.",
-    "long": "Mỗi bước di chuyển hợp lệ đưa robot từ ô hiện tại sang một trong 4 ô kề (lên, xuống, trái, phải) không phải kệ hàng. Số bước bằng số ô trên lộ trình trừ 1. Trên lưới có ô chậm (~), đường ít bước nhất chưa chắc là đường nhanh nhất theo phút.",
-    "example": "Trên kho mẫu từ depot (3, 4) tới A (7, 4): BFS đi 4 bước (nhưng tốn 12 phút qua 2 ô chậm), còn A* đi vòng 8 bước nhưng chỉ tốn 8 phút."
+    "title": "Number of moves (moves)",
+    "short": "How many times the robot steps into a neighbouring cell on its path; minutes spent charging do not count.",
+    "long": "Each legal move takes the robot from its cell to one of the 4 neighbours (up, down, left, right) that is not a shelf. The number of moves equals the number of cells on the route minus 1. On a grid with slow cells (~), the path with the fewest moves is not necessarily the fastest one in minutes.",
+    "example": "On the sample warehouse from the depot (3, 4) to A (7, 4), BFS takes 4 moves (but 12 minutes, through 2 slow cells), while A* detours with 8 moves and only 8 minutes."
   },
   "cost": {
-    "title": "Chi phí thời gian (cost)",
-    "short": "Tổng số phút di chuyển đi vào từng ô trên lộ trình (cộng thêm số phút sạc nếu là tìm đường có pin).",
-    "long": "Mô hình tính chi phí theo ô được bước vào: vào ô thường (.) tốn 1 phút, vào ô chậm (~) tốn 5 phút, còn ô xuất phát tốn 0 phút. Với bài toán tìm đường có pin (M2), mỗi phút dừng sạc tại trạm cộng thêm 1 phút vào tổng chi phí.",
-    "example": "Từ depot (3, 4) tới A (7, 4): A* và UCS tốn 8 phút; tìm đường có pin xuất phát với 5 pin (ghé trạm K sạc 7 phút) tốn tổng cộng 19 phút."
+    "title": "Time cost (cost)",
+    "short": "Total minutes spent entering the cells of the route (plus charging minutes in battery-aware path search).",
+    "long": "The cost is charged on the cell being entered: 1 minute for a normal cell (.), 5 minutes for a slow cell (~), and 0 minutes for the starting cell. In battery-aware path search, every minute of charging at a station adds 1 minute to the total cost.",
+    "example": "From the depot (3, 4) to A (7, 4), A* and UCS cost 8 minutes; the battery-aware search starting with battery 5 (charging 7 minutes at station K) costs 19 minutes in total."
   },
   "expanded": {
-    "title": "Số node mở rộng (expanded)",
-    "short": "Số lần thuật toán lấy một trạng thái hợp lệ ra khỏi hàng đợi biên (frontier) để xét tiếp, tính cả ô đích.",
-    "long": "Các trạng thái bị bỏ qua khi lấy ra (vì đã nằm trong tập đóng hoặc bị cắt tỉa trội) không được cộng vào expanded. Cả 5 thuật toán đều kiểm tra đích khi lấy ra nên con số này so sánh công bằng giữa các thuật toán. Node mở rộng càng ít nghĩa là thuật toán tốn ít công tìm kiếm hơn.",
-    "example": "Trên kho mẫu depot → A: Greedy mở rộng 5 node, DFS 7, BFS 11, A* 14 và UCS 21."
+    "title": "Expanded nodes (expanded)",
+    "short": "How many valid states the algorithm takes out of the frontier to examine, including the goal.",
+    "long": "States that are skipped when popped (already closed, or removed by dominance pruning) are not counted. All 5 algorithms test for the goal when a node is popped, so the comparison is fair. Fewer expanded nodes means less search work.",
+    "example": "On the sample warehouse, depot → A: Greedy expands 5 nodes, DFS 7, BFS 11, A* 14 and UCS 21."
   },
   "time_ms": {
-    "title": "Thời gian chạy (ms)",
-    "short": "Thời gian thực thi tính bằng mili-giây, chỉ đo quanh bản thân thuật toán tìm kiếm hoặc giải CSP.",
-    "long": "Hệ thống dùng bộ đếm độ phân giải cao perf_counter() ngay trước và sau thuật toán. Thời gian đọc JSON, dựng lưới, dựng bài toán CSP hay vẽ biểu đồ đều không tính vào chỉ số này để đánh giá đúng hiệu năng thuật toán. Trên trình duyệt, đồng hồ bị làm tròn thô ở mức 0,1 ms nên so sánh tốc độ chính xác dùng số liệu Exp 1/Exp 2 trên CPython.",
-    "example": "Cả lượt lập lịch (bảng chặng + CSP) trên kho mẫu mất khoảng 1–11 ms trong trình duyệt (kiến trúc sư đo)."
+    "title": "Running time (ms)",
+    "short": "Execution time in milliseconds, measured only around the search algorithm or the CSP solver itself.",
+    "long": "The system reads the high-resolution perf_counter() clock right before and right after the algorithm. Reading JSON, building the grid, building the CSP and drawing charts are not included, so the figure reflects the algorithm alone. In the browser the clock is rounded to about 0.1 ms, so use the CPython figures of Exp 1 and Exp 2 for accurate comparisons.",
+    "example": "A full planning run (leg table + CSP) on the sample warehouse takes about 1–11 ms in the browser."
   },
   "frontier": {
-    "title": "Biên tìm kiếm (frontier)",
-    "short": "Tập các ô đã được phát hiện và đẩy vào hàng đợi/ngăn xếp nhưng chưa được lấy ra mở rộng.",
-    "long": "Mỗi thuật toán quản lý frontier theo cấu trúc riêng: BFS dùng hàng đợi FIFO, DFS dùng ngăn xếp LIFO, còn UCS, Greedy và A* dùng hàng đợi ưu tiên (heap). Các mục trùng lặp hoặc đã nằm trong tập đóng sẽ bị loại bỏ (skip) khi lấy ra, nên kích thước frontier luôn bằng số lần đẩy trừ số lần mở rộng trừ số lần bỏ qua. Các ô frontier được tô màu xanh dương nhạt trong màn hình phát lại từng bước.",
-    "example": "Trên kho mẫu depot → A, A* thực hiện 19 lần đẩy (push), 14 lần mở rộng (expand) và 0 lần bỏ qua (skip), nên tại thời điểm kết thúc còn lại 5 phần tử trong frontier."
+    "title": "Search frontier (frontier)",
+    "short": "The cells that have been discovered and pushed into the queue or stack but not expanded yet.",
+    "long": "Each algorithm manages the frontier with its own structure: BFS uses a FIFO queue, DFS a LIFO stack, and UCS, Greedy and A* a priority queue (heap). Entries that are duplicates or already closed are skipped when popped, so the frontier size always equals pushes minus expansions minus skips. Frontier cells are light blue in the step-by-step replay.",
+    "example": "On the sample warehouse, depot → A: A* makes 19 pushes, 14 expansions and 0 skips, so 5 entries are left in the frontier when it stops."
   },
   "closed": {
-    "title": "Tập đóng (closed)",
-    "short": "Tập các ô đã được lấy ra mở rộng để thuật toán không quay lại xét trùng lặp.",
-    "long": "Nhờ ghi nhớ tập đóng (hoặc tập đã thăm), các thuật toán tìm đường luôn dừng trên lưới hữu hạn ngay cả khi không có lối đi. Trong màn hình phát lại từng bước, các ô đã mở rộng được tô xanh đậm hơn các ô frontier.",
-    "example": "Ở ca đích bị vây kín (seed 105000, lưới 10×10), cả 5 thuật toán đều phải mở rộng toàn bộ 68 ô đi được trong vùng liên thông trước khi kết luận không có đường."
+    "title": "Closed set (closed)",
+    "short": "The cells that have already been expanded, so the algorithm does not examine them again.",
+    "long": "Thanks to the closed (or visited) set, every search algorithm terminates on a finite grid even when there is no path. In the step-by-step replay, expanded cells are a darker blue than frontier cells.",
+    "example": "In the walled-in goal case (seed 105000, 10×10 grid), all 5 algorithms must expand all 68 reachable cells before concluding that there is no path."
   },
   "heuristic": {
-    "title": "Hàm ước lượng (heuristic h)",
-    "short": "Ước lượng lạc quan chi phí còn lại từ ô hiện tại tới đích: h(c) = khoảng cách Manhattan × τ nhỏ nhất.",
-    "long": "Vì mỗi bước di chuyển giảm khoảng cách Manhattan nhiều nhất 1 và tốn ít nhất τ nhỏ nhất (1 phút), hàm h không bao giờ ước lượng quá chi phí thật (chấp nhận được — admissible) và thỏa bất đẳng thức tam giác (nhất quán — consistent). Nhờ đó A* luôn tìm được đường đi rẻ nhất như UCS nhưng mở rộng ít ô hơn nhiều.",
-    "example": "Từ depot (3, 4) tới A (7, 4), khoảng cách Manhattan là 4 nên h = 4; A* chỉ mở rộng 14 node so với 21 node của UCS mà vẫn đạt đúng chi phí 8 phút."
+    "title": "Heuristic function (h)",
+    "short": "An optimistic estimate of the remaining cost from the current cell to the goal: h(c) = Manhattan distance × smallest τ.",
+    "long": "Each move reduces the Manhattan distance by at most 1 and costs at least the smallest τ (1 minute), so h never overestimates the true cost (it is admissible) and it satisfies the triangle inequality (it is consistent). A* therefore finds the cheapest path just like UCS, while expanding far fewer cells.",
+    "example": "From the depot (3, 4) to A (7, 4) the Manhattan distance is 4, so h = 4; A* expands only 14 nodes versus 21 for UCS and still reaches the optimal cost of 8 minutes."
   },
   "optimal": {
-    "title": "Tính tối ưu chi phí (optimal)",
-    "short": "Khả năng đảm bảo đường đi tìm được có tổng chi phí thời gian (phút) nhỏ nhất có thể.",
-    "long": "Trên lưới có ô chậm (~), chỉ UCS và A* (với heuristic hợp lệ) bảo đảm tối ưu theo phút. BFS chỉ tối ưu số bước nên dễ đi xuyên ô chậm, còn DFS và Greedy không bảo đảm tối ưu. Bảng so sánh lấy chi phí của UCS làm mốc tối ưu để đánh dấu ✓ hoặc ✗.",
-    "example": "Từ depot tới A, UCS và A* đạt 8 phút (✓), trong khi BFS tốn 12 phút (✗ +4 phút) vì đi xuyên hai ô chậm (5, 4) và (6, 4)."
+    "title": "Cost optimality (optimal)",
+    "short": "Whether the path found is guaranteed to have the smallest possible total time in minutes.",
+    "long": "On a grid with slow cells (~), only UCS and A* (with an admissible heuristic) guarantee the optimum in minutes. BFS only minimises moves, so it easily crosses slow cells, while DFS and Greedy guarantee nothing. The comparison table uses the UCS cost as the reference for ✓ or ✗.",
+    "example": "From the depot to A, UCS and A* reach 8 minutes (✓), while BFS takes 12 minutes (✗ +4 min) because it crosses two slow cells, (5, 4) and (6, 4)."
   },
   "round_trip": {
-    "title": "Chuyến đi-về (round trip)",
-    "short": "Tổng thời gian robot đi từ depot tới ô lấy hàng của task rồi quay trở về depot.",
-    "long": "Thời gian đi-về được tính trực tiếp từ bảng chặng: T(depot, task) + T(task, depot), không bao giờ gõ cứng. Để xếp được vào slot j, chuyến đi-về phải nhỏ hơn hoặc bằng độ dài L_j của slot đó.",
-    "example": "Trên kho mẫu (A*): đi-về của A = 16 phút, B = 12 phút, C = 8 phút và D = 16 phút; đặt kệ tại (6, 6) đẩy chuyến đi-về của A lên 20 phút."
+    "title": "Round trip",
+    "short": "Total time for a robot to go from the depot to the task's pickup cell and back to the depot.",
+    "long": "The round trip is computed directly from the leg table, T(depot, task) + T(task, depot), and is never hard-coded. To fit in slot j, the round trip must be no longer than the slot length L_j.",
+    "example": "On the sample warehouse (A*), the round trips are A = 16 minutes, B = 12, C = 8 and D = 16; placing a shelf at (6, 6) raises the round trip of A to 20 minutes."
   },
   "slot": {
-    "title": "Khung thời gian (slot)",
-    "short": "Một khoảng thời gian làm việc cố định có độ dài L_j phút, trong đó mỗi robot thực hiện tối đa một hoạt động.",
-    "long": "Các slot được đánh số từ 1 đến m và nối tiếp nhau theo thời gian (slot j bắt đầu ở T_j = L_1 + … + L_{j−1}). Ở đầu mỗi slot, robot xuất phát từ depot và phải hoàn thành chuyến đi (cộng thời gian sạc nếu có) để quay về depot trước khi slot kết thúc.",
-    "example": "Kho mẫu có 3 slot dài 16, 12 và 16 phút (tổng chân trời 44 phút), bắt đầu lần lượt tại phút 0, 16 và 28."
+    "title": "Time slot (slot)",
+    "short": "A fixed working period of L_j minutes in which each robot performs at most one activity.",
+    "long": "Slots are numbered from 1 to m and follow one another (slot j starts at T_j = L_1 + … + L_{j−1}). At the beginning of each slot the robot leaves the depot, and it must finish its trip (plus any charging) and be back at the depot before the slot ends.",
+    "example": "The sample warehouse has 3 slots of 16, 12 and 16 minutes (a 44-minute horizon), starting at minutes 0, 16 and 28."
   },
   "window": {
-    "title": "Cửa sổ thời gian (window [e, l])",
-    "short": "Khoảng slot từ e đến l mà một task được phép thực hiện.",
-    "long": "Mọi task đều có ràng buộc đơn U2 yêu cầu slot được gán phải nằm trong [e_t, l_t]. Nếu không có slot nào trong cửa sổ đủ dài cho chuyến đi-về (hoặc không có robot sẵn sàng), miền giá trị của task sẽ rỗng ngay trước khi tìm kiếm.",
-    "example": "Trên kho mẫu, task A có cửa sổ [1, 1] nên bắt buộc làm ở Slot 1; khi Slot 1 rút xuống 15 phút (< 16 phút), A rỗng miền ngay."
+    "title": "Time window [e, l] (window)",
+    "short": "The range of slots, from e to l, in which a task may be done.",
+    "long": "Every task has the unary constraint U2: its slot must lie in [e_t, l_t]. If no slot in the window is long enough for the round trip (or no robot is available), the task's domain is already empty before the search starts.",
+    "example": "On the sample warehouse, task A has the window [1, 1], so it must run in Slot 1; when Slot 1 is shortened to 15 minutes (< 16 minutes), the domain of A becomes empty at once."
   },
   "eligible": {
-    "title": "Robot đủ điều kiện (eligible)",
-    "short": "Tập các robot được phép đảm nhận một task cụ thể.",
-    "long": "Đây là ràng buộc đơn U1 lọc miền của từng task trước khi giải CSP. Một robot không nằm trong danh sách eligible của task sẽ không bao giờ được phân công làm task đó.",
-    "example": "Trên kho mẫu, task C chỉ cho phép R2 thực hiện (eligible = [R2]), trong khi A, B, D cho phép cả R1 và R2."
+    "title": "Eligible robots (eligible)",
+    "short": "The robots that are allowed to do a given task.",
+    "long": "This is the unary constraint U1, which filters each task's domain before the CSP is solved. A robot that is not in a task's eligible list is never assigned to it.",
+    "example": "On the sample warehouse, task C may only be done by R2 (eligible = [R2]), while A, B and D accept both R1 and R2."
   },
   "available": {
-    "title": "Slot sẵn sàng của robot (available)",
-    "short": "Các slot mà robot có mặt làm việc và không bị nghỉ.",
-    "long": "Nếu một robot nghỉ ở slot j, mọi giá trị (robot, j) đều bị loại khỏi miền của các task (U1) và robot chỉ có thể ở trạng thái nghỉ trong slot đó.",
-    "example": "Ở bước demo Base 4a, R1 chỉ sẵn sàng ở Slot 1 và Slot 3 (nghỉ Slot 2), nên lịch tự dời task B sang Slot 3 hoặc giao cho R2."
+    "title": "Available slots of a robot (available)",
+    "short": "The slots in which the robot is on duty.",
+    "long": "If a robot is off in slot j, every value (robot, j) is removed from the task domains (U1), and the robot can only be idle in that slot.",
+    "example": "In Standard step 4a, R1 is only available in Slot 1 and Slot 3 (off in Slot 2), so the plan moves task B to Slot 3 or gives it to R2."
   },
   "precedence": {
-    "title": "Thứ tự trước–sau (after / C2)",
-    "short": "Ràng buộc yêu cầu một task phải được làm ở slot lớn hơn hẳn mọi task tiền nhiệm của nó.",
-    "long": "Nếu task v liệt kê task u trong trường 'after', thì ràng buộc đôi C2 bắt buộc slot(u) < slot(v) (khác slot, dù có thể cùng hoặc khác robot). Chu trình thứ tự như A sau B và B sau A vẫn được bộ nạp chấp nhận nhưng CSP sẽ chứng minh vô nghiệm.",
-    "example": "Trên kho mẫu, B có after = [A]; vì A chỉ làm được ở Slot 1 nên B chỉ có thể xếp vào Slot 2 hoặc Slot 3."
+    "title": "Precedence (after / C2)",
+    "short": "A task must be done in a strictly later slot than all of its predecessors.",
+    "long": "If task v lists task u in its 'after' field, the binary constraint C2 requires slot(u) < slot(v) (different slots, with the same robot or different ones). A cycle such as A after B and B after A is accepted by the loader, but the CSP then proves that it is infeasible.",
+    "example": "On the sample warehouse, B has after = [A]; since A can only run in Slot 1, B can only go in Slot 2 or Slot 3."
   },
   "calls": {
-    "title": "Số lời gọi CSP (calls)",
-    "short": "Tổng số lần bộ giải bước vào hàm tìm kiếm đệ quy trong quá trình giải CSP.",
-    "long": "Chỉ số này đo kích thước cây tìm kiếm mà thuật toán đã duyệt qua. Nếu có biến bị rỗng miền ngay sau khi lọc đơn, bộ giải kết luận vô nghiệm ngay với calls = 0. Phương pháp dùng MRV và Forward Checking thường giảm mạnh số lời gọi so với Backtracking thuần.",
-    "example": "Trên kho mẫu Base, Backtracking + MRV + FC giải ra lịch chỉ với 5 lời gọi và 0 lần quay lui."
+    "title": "CSP calls (calls)",
+    "short": "How many times the solver enters its recursive search function.",
+    "long": "This measures the size of the search tree that was explored. If a variable's domain is already empty after unary filtering, the solver concludes \"infeasible\" immediately with calls = 0. MRV and Forward Checking usually need far fewer calls than plain Backtracking.",
+    "example": "On the Standard sample warehouse, Backtracking + MRV + FC finds a schedule in only 5 calls with 0 backtracks."
   },
   "backtracks": {
-    "title": "Số lần quay lui (backtracks)",
-    "short": "Số lần một lời gọi đệ quy khác gốc thử hết mọi giá trị mà không tìm được hướng đi tiếp nên phải lùi về cha.",
-    "long": "Theo quy ước C7, thất bại ở nút gốc không tính là một lần quay lui. Số lần quay lui phản ánh mức độ bộ giải đi vào ngõ cụt trước khi phát hiện mâu thuẫn.",
-    "example": "Trên kho mẫu Base, Backtracking thuần phải quay lui khi C lỡ chiếm chỗ (R2, 1) của D, còn MRV + FC đạt 0 lần quay lui."
+    "title": "Backtracks (backtracks)",
+    "short": "How many non-root recursive calls tried every value without success and returned to their parent.",
+    "long": "By convention C7, a failure at the root does not count as a backtrack. The number of backtracks shows how often the solver ran into a dead end before noticing the conflict.",
+    "example": "On the Standard sample warehouse, plain Backtracking has to backtrack when C takes the place (R2, 1) that D needs, while MRV + FC needs 0 backtracks."
   },
   "status_solved": {
-    "title": "Trạng thái: Khả thi (solved)",
-    "short": "Bộ giải đã tìm ra một thời gian biểu thỏa mãn đồng thời mọi ràng buộc của bài toán.",
-    "long": "Mọi task đều được phân công đúng một lần, đúng robot, đúng cửa sổ, đúng thứ tự, vừa thời lượng slot, và (ở chế độ Base + pin) bảo đảm pin luôn ≥ μ và không hai robot nào tranh cùng một trạm sạc trong cùng slot.",
-    "example": "Cả kho Base mặc định và kho Base + pin mặc định (B_max = 26, trạm K bật) đều đạt trạng thái Khả thi."
+    "title": "Status: feasible (solved)",
+    "short": "The solver found a timetable that satisfies every constraint of the problem.",
+    "long": "Every task is assigned exactly once, to an allowed robot, in the right window and order, and fits its slot. In Extended mode the battery also always stays ≥ μ and no two robots use the same charging station in the same slot.",
+    "example": "Both the default Standard warehouse and the default Extended warehouse (B_max = 26, station K on) are feasible."
   },
   "status_infeasible": {
-    "title": "Trạng thái: Vô nghiệm (infeasible)",
-    "short": "Bộ giải đã duyệt đầy đủ không gian (với các phép cắt tỉa an toàn) và chứng minh chắc chắn không tồn tại lịch hợp lệ.",
-    "long": "Khác hoàn toàn với hết thời gian (timeout), trạng thái vô nghiệm là kết luận toán học chắc chắn. Hệ thống chạy thêm bước chẩn đoán để chỉ rõ nguyên nhân (miền rỗng, xung đột Base, thiếu trạm hay thiếu pin chuỗi slot).",
-    "example": "Bước Base 3 (Slot 1 = 15 phút) chứng minh vô nghiệm vì A và D rỗng miền; bước Pin 6a chứng minh vô nghiệm vì thiếu trạm sạc ở Slot 2."
+    "title": "Status: infeasible (infeasible)",
+    "short": "The solver covered the whole search space (with safe pruning) and proved that no valid schedule exists.",
+    "long": "Unlike a timeout, \"infeasible\" is a mathematically certain conclusion. The system then runs a diagnosis to name the cause (an empty domain, a Standard conflict, too few stations, or not enough battery across the slots).",
+    "example": "Standard step 3 (Slot 1 = 15 minutes) is proven infeasible because the domains of A and D are empty; Extended step 6a is proven infeasible because there are not enough charging stations in Slot 2."
   },
   "status_timeout": {
-    "title": "Trạng thái: Hết thời gian (timeout)",
-    "short": "Bộ giải đã chạm giới hạn thời gian cấu hình trước khi tìm thấy nghiệm hay chứng minh được vô nghiệm.",
-    "long": "Khi hết thời gian, bộ giải dừng ngay và trả về kết luận 'chưa kết luận' (inconclusive) thay vì đoán sai là vô nghiệm. Người dùng có thể tăng thanh trượt giới hạn thời gian hoặc chuyển sang phương pháp mạnh hơn như Backtracking + MRV + FC.",
-    "example": "Trong Exp 2, ca 12 task mức ràng buộc thấp s112228 làm Backtracking và MRV hết 10 giây, còn MRV + FC chứng minh xong."
+    "title": "Status: time limit reached (timeout)",
+    "short": "The solver hit the configured time limit before finding a solution or proving that there is none.",
+    "long": "On a timeout the solver stops and reports \"inconclusive\" instead of wrongly claiming that the problem is infeasible. You can raise the time limit slider or switch to a stronger method such as Backtracking + MRV + FC.",
+    "example": "In Exp 2, on case s112228 (12 tasks, low constraint level), Backtracking and MRV run out of their 10 seconds, while MRV + FC completes the proof."
   },
   "method_bt": {
-    "title": "Backtracking thuần (bt)",
-    "short": "Thuật toán quay lui cơ bản: lần lượt gán các biến chưa gán theo đúng thứ tự khai báo.",
-    "long": "Ở mỗi bước, Backtracking thử từng giá trị trong miền và chỉ kiểm tra mâu thuẫn với các biến đã gán trước đó. Vì không nhìn trước các biến còn lại, thuật toán có thể đi sâu vào nhánh sai trước khi quay lui, đặc biệt trên các bài vô nghiệm.",
-    "example": "Trên kho Base mặc định, bt đi theo thứ tự A, B, C, D nên có lúc gán C vào (R2, 1) trước rồi mới phát hiện D hết chỗ và phải quay lui."
+    "title": "Plain Backtracking (bt)",
+    "short": "The basic algorithm: assigns the unassigned variables one by one in declaration order.",
+    "long": "At each step, Backtracking tries every value in the domain and only checks conflicts with variables that are already assigned. Because it does not look ahead, it can go deep into a wrong branch before backtracking, especially on infeasible problems.",
+    "example": "On the default Standard warehouse, bt follows the order A, B, C, D, so at some point it puts C at (R2, 1) and only later finds that D has no place left and must backtrack."
   },
   "method_mrv": {
     "title": "Backtracking + MRV (bt_mrv)",
-    "short": "Cải tiến chọn biến còn ít giá trị hợp lệ nhất trước (Minimum Remaining Values) để phát hiện ngõ cụt sớm.",
-    "long": "Tại mỗi bước, MRV đếm số giá trị còn hợp lệ của từng biến chưa gán (phá hòa theo bậc lớn nhất tới các biến chưa gán rồi thứ tự khai báo). Chiến lược 'thất bại sớm' giúp rút gọn cây tìm kiếm, dù trên bài rất nhỏ chi phí đếm giá trị có thể làm thời gian nhỉnh hơn bt.",
-    "example": "Trên kho Base mặc định, MRV chọn ngay các task có miền hẹp nhất (A và D chỉ vừa Slot 1) trước C và B."
+    "short": "Picks the variable with the fewest remaining legal values first (Minimum Remaining Values) to detect dead ends early.",
+    "long": "At each step, MRV counts the remaining legal values of every unassigned variable (ties are broken by the highest degree towards unassigned variables, then by declaration order). This fail-first strategy shrinks the search tree, although on very small problems the counting overhead can make it slightly slower than bt.",
+    "example": "On the default Standard warehouse, MRV first picks the tasks with the smallest domains (A and D, which only fit in Slot 1), before C and B."
   },
   "method_fc": {
     "title": "Backtracking + MRV + Forward Checking (bt_mrv_fc)",
-    "short": "Kết hợp MRV với lọc miền nhìn trước (Forward Checking) để xóa ngay giá trị xung đột ở các biến chưa gán.",
-    "long": "Ngay sau khi gán một biến, Forward Checking lọc bỏ các giá trị vi phạm ràng buộc đôi và ràng buộc toàn cục (như BATTERY_OK) khỏi miền của những biến chưa gán liên quan. Nếu miền nào bị xóa rỗng (wipe-out), nhánh bị cắt ngay mà không gọi đệ quy thêm.",
-    "example": "Trong Exp 2+, trung bình số lời gọi giảm từ 10.223 (bt) xuống chỉ còn 105,7 với bt_mrv_fc."
+    "short": "Combines MRV with look-ahead filtering (Forward Checking) that removes conflicting values from unassigned variables at once.",
+    "long": "Right after a variable is assigned, Forward Checking removes the values that violate binary constraints and global constraints (such as BATTERY_OK) from the domains of the related unassigned variables. If a domain becomes empty (a wipe-out), the branch is cut without any further recursive call.",
+    "example": "In Exp 3, the mean number of calls drops from 10,223 (bt) to only 105.7 with bt_mrv_fc."
   },
   "battery": {
-    "title": "Mức pin robot (battery)",
-    "short": "Năng lượng còn lại của robot, giảm e(c) mỗi khi vào ô c và tăng ρ mỗi phút dừng sạc tại trạm.",
-    "long": "Trong mô hình Base + pin, mức pin của robot được mang liên tục từ slot này sang slot sau (trừ khi bật refill) và không bao giờ được phép giảm xuống dưới ngưỡng dự trữ μ tại bất kỳ ô nào trên hành trình.",
-    "example": "Ở bước Pin 2 (B_max = 26), R1 bắt đầu 26 pin, làm A hết 16 còn 10 pin; ở Slot 2 ghé trạm K (10 → 8 → sạc 8 phút lên 16 → về depot còn 14 pin) rồi làm B ở Slot 3 còn 2 pin."
+    "title": "Robot battery level (battery)",
+    "short": "The robot's remaining energy: it drops by e(c) when entering cell c and rises by ρ for every minute of charging at a station.",
+    "long": "In the Extended problem, the battery level carries over from one slot to the next (unless refill is on), and it may never fall below the reserve μ at any cell of the trip.",
+    "example": "In Extended step 2 (B_max = 26), R1 starts with 26, uses 16 for A and has 10 left; in Slot 2 it visits station K (10 → 8 → charges 8 minutes up to 16 → back at the depot with 14), then does B in Slot 3 and ends with 2."
   },
   "b_max": {
-    "title": "Dung lượng pin tối đa (B_max)",
-    "short": "Giới hạn pin cao nhất mà pin của robot có thể chứa, kể cả khi sạc tại trạm.",
-    "long": "Pin sau khi sạc bị chặn trên bởi min(B_max, b + ρ·Δ). Nếu B_max quá nhỏ so với một chuyến đơn lẻ và không kịp ghé trạm trong slot, task đó bị loại ngay ở bước lọc pin U3.",
-    "example": "Khi tắt trạm K trên kho mẫu, B_max = 27 vô nghiệm (chuỗi A + B cần 28 pin) nhưng tăng lên B_max = 28 thì khả thi ngay."
+    "title": "Battery capacity (B_max)",
+    "short": "The highest battery level a robot can hold, including while charging.",
+    "long": "The level after charging is capped at min(B_max, b + ρ·Δ). If B_max is too small for a single trip and there is no time to reach a station within the slot, the task is already removed by the battery filter U3.",
+    "example": "With station K off on the sample warehouse, B_max = 27 is infeasible (the chain A + B needs 28), while B_max = 28 is feasible."
   },
   "b0": {
-    "title": "Pin khởi đầu (b₀)",
-    "short": "Mức pin mà robot có sẵn ở thời điểm bắt đầu Slot 1 (t = 0), luôn thỏa μ ≤ b₀ ≤ B_max.",
-    "long": "Mỗi robot có thể mang một mức pin khởi đầu b₀ khác nhau. Pin đầu thấp làm robot phải sạc sớm hơn, có thể gây tranh chấp trạm sạc với robot khác trong cùng một slot.",
-    "example": "Ở bước Pin 6a, hạ b₀(R2) xuống 22 (trong khi R1 vẫn 26) khiến cả R1 lẫn R2 đều thiếu pin sau Slot 1 và cùng tranh trạm K ở Slot 2."
+    "title": "Initial battery (b₀)",
+    "short": "The battery level of a robot at the start of Slot 1 (t = 0); always μ ≤ b₀ ≤ B_max.",
+    "long": "Each robot can have its own initial battery b₀. A low starting level forces the robot to charge earlier, which may cause a conflict with another robot over a station in the same slot.",
+    "example": "In Extended step 6a, lowering b₀(R2) to 22 (R1 stays at 26) leaves both R1 and R2 short of battery after Slot 1, so both compete for station K in Slot 2."
   },
   "rho": {
-    "title": "Tốc độ sạc (ρ)",
-    "short": "Số đơn vị pin robot nạp thêm được cho mỗi phút đứng sạc tại một trạm đang hoạt động.",
-    "long": "Tốc độ sạc ρ là số nguyên dương (≥ 1). Số phút sạc nguyên trong một slot được tính theo nguyên lý sạc tối đa (Tính chất 2) sao cho vừa không vượt B_max vừa không vượt thời gian dư L − τ của slot.",
-    "example": "Trên kho mẫu mặc định ρ = 1 (1 pin/phút): ở Slot 2 dài 12 phút, sau 4 phút đi-về trạm K, R1 sạc 8 phút nên tăng đúng 8 pin (từ 8 lên 16)."
+    "title": "Charging rate (ρ)",
+    "short": "Battery units gained per minute of charging at an active station.",
+    "long": "The charging rate ρ is a positive integer (≥ 1). The whole number of charging minutes in a slot follows the maximum-charging principle (Property 2), so that it exceeds neither B_max nor the spare time L − τ of the slot.",
+    "example": "On the default sample warehouse ρ = 1 (1 unit per minute): in Slot 2 (12 minutes), after 4 minutes of travel to and from K, R1 charges for 8 minutes and gains exactly 8 units (from 8 to 16)."
   },
   "mu": {
-    "title": "Mức pin dự trữ tối thiểu (μ)",
-    "short": "Ngưỡng an toàn thấp nhất mà mức pin của robot không bao giờ được giảm xuống dưới ở bất kỳ ô nào.",
-    "long": "Mọi di chuyển đều phải giữ b − e(c) ≥ μ. Trong hoạt hình và kiểm tra ràng buộc, pin luôn chạm đáy tại lúc vừa tới trạm sạc hoặc lúc vừa về tới depot; biểu đồ pin vẽ μ bằng đường nét đứt màu đỏ.",
-    "example": "Trên kho mẫu mặc định μ = 0; ở bước Pin 2, R1 về tới depot sau Slot 3 với mức pin 2 ≥ μ."
+    "title": "Battery reserve (μ)",
+    "short": "The safety level below which the battery may never fall at any cell.",
+    "long": "Every move must keep b − e(c) ≥ μ. In the animation and in the constraint checks, the battery is lowest when the robot arrives at a station or returns to the depot. The battery chart shows μ as a red dashed line.",
+    "example": "On the default sample warehouse μ = 0; in Extended step 2, R1 returns to the depot after Slot 3 with battery 2 ≥ μ."
   },
   "refill": {
-    "title": "Chế độ nạp đầy mỗi slot (refill)",
-    "short": "Cờ tùy chọn đặt lại pin của mọi robot về B_max ở đầu mỗi slot, ngắt sự phụ thuộc pin giữa các slot.",
-    "long": "Bật refill giúp kiểm chứng xem bài toán khó do từng chuyến đơn lẻ hay do pin phải mang xuyên suốt nhiều slot. Trong biểu đồ pin, bật refill sẽ tạo bước nhảy thẳng đứng lên B_max ở ranh giới các slot.",
-    "example": "Bước Pin 4 (B_max = 26, tắt trạm K) vô nghiệm, nhưng chỉ cần bật refill ở bước Pin 5 thì lập tức khả thi."
+    "title": "Refill at every slot (refill)",
+    "short": "An option that resets every robot's battery to B_max at the start of each slot, removing the battery link between slots.",
+    "long": "Turning refill on shows whether a problem is hard because of single trips or because the battery has to last across many slots. In the battery chart, refill appears as a vertical jump to B_max at each slot boundary.",
+    "example": "Extended step 4 (B_max = 26, station K off) is infeasible, but turning refill on in Extended step 5 makes it feasible."
   },
   "station": {
-    "title": "Trạm sạc (station)",
-    "short": "Ô thường cố định đặt tách khỏi depot nơi robot có thể dừng sạc pin, tối đa 1 robot mỗi trạm trong một slot.",
-    "long": "Trạm sạc có thể bật hoặc tắt (active). Ràng buộc C4 cấm hai robot dùng cùng một trạm sạc trong cùng một slot (dù ở chế độ pre, post hay chỉ sạc). Di chuyển tới trạm và thời gian sạc đều tính trực tiếp vào độ dài slot.",
-    "example": "Kho mẫu có trạm K tại (1, 4) (cách depot 2 phút, mặc định bật) và trạm L tại (3, 2) (mặc định tắt, bật ở bước 6b để giải tỏa tranh trạm)."
+    "title": "Charging station (station)",
+    "short": "A normal cell, separate from the depot, where a robot can stop to charge; at most 1 robot per station per slot.",
+    "long": "A station can be on or off (active). Constraint C4 forbids two robots from using the same station in the same slot (in pre, post or charge-only mode). Travel to the station and charging time both count towards the slot length.",
+    "example": "The sample warehouse has station K at (1, 4) (2 minutes from the depot, on by default) and station L at (3, 2) (off by default, turned on in step 6b to resolve the station conflict)."
   },
   "mode_direct": {
-    "title": "Chế độ đi thẳng (direct)",
-    "short": "Robot đi thẳng từ depot tới ô lấy hàng của task rồi quay về depot mà không ghé trạm sạc.",
-    "long": "Đây là chế độ ngắn nhất về thời gian di chuyển (τ = T(d, p) + T(p, d)), không chiếm trạm sạc nào, nhưng yêu cầu pin đầu slot đủ chi trả toàn bộ năng lượng đi-về mà vẫn ≥ μ.",
-    "example": "Trên kho mẫu, cả 4 task A (16′), B (12′), C (8′) và D (16′) ở bước Pin 1 (B_max = 30) đều thực hiện ở chế độ direct."
+    "title": "Direct mode (direct)",
+    "short": "The robot goes straight from the depot to the pickup cell and back, without visiting a station.",
+    "long": "This is the mode with the shortest travel time (τ = T(d, p) + T(p, d)). It uses no station, but the battery at the start of the slot must cover the whole round trip and still stay ≥ μ.",
+    "example": "On the sample warehouse, all 4 tasks A (16′), B (12′), C (8′) and D (16′) run in direct mode in Extended step 1 (B_max = 30)."
   },
   "mode_pre": {
-    "title": "Chế độ sạc trước (pre)",
-    "short": "Robot đi depot → trạm sạc k (sạc tại đây) → ô lấy hàng của task → depot trong cùng một slot.",
-    "long": "Phù hợp khi pin đầu slot thấp nhưng đủ để tới trạm k (b − E₁ ≥ μ) và slot đủ dài cho cả 3 chặng cộng thời gian sạc. Trạm k bị robot giữ độc quyền trong suốt slot đó (ràng buộc C4).",
-    "example": "Trên kho mẫu, pre(A, K) có tổng thời gian di chuyển τ = 2 + 10 + 8 = 20 phút, dài hơn Slot 1 (16 phút) nên không dùng được cho A."
+    "title": "Charge-before mode (pre)",
+    "short": "Within one slot, the robot goes depot → station k (charges there) → pickup cell → depot.",
+    "long": "This suits a robot that starts the slot with a low battery that is still enough to reach station k (b − E₁ ≥ μ), when the slot is long enough for all 3 legs plus charging. The robot occupies station k for the whole slot (constraint C4).",
+    "example": "On the sample warehouse, pre(A, K) has a travel time of τ = 2 + 10 + 8 = 20 minutes, longer than Slot 1 (16 minutes), so it cannot be used for A."
   },
   "mode_post": {
-    "title": "Chế độ sạc sau (post)",
-    "short": "Robot đi depot → ô lấy hàng của task → trạm sạc k (sạc tại đây) → depot trong cùng một slot.",
-    "long": "Phù hợp khi robot đủ pin lấy hàng rồi tới trạm k (b − E₁ ≥ μ), sau đó sạc để đủ pin về depot và tích trữ pin cho các slot tiếp theo. Trạm k cũng bị giữ độc quyền cả slot theo C4.",
-    "example": "Chế độ post giúp một robot làm xong task nhẹ rồi tranh thủ nạp đầy pin trước khi quay về depot chuẩn bị cho slot kế tiếp."
+    "title": "Charge-after mode (post)",
+    "short": "Within one slot, the robot goes depot → pickup cell → station k (charges there) → depot.",
+    "long": "This suits a robot with enough battery to pick up the goods and then reach station k (b − E₁ ≥ μ). It then charges enough to return to the depot and stores energy for the next slots. Station k is also occupied for the whole slot under C4.",
+    "example": "Post mode lets a robot finish a light task and then top up its battery before returning to the depot for the next slot."
   },
   "activity_charge": {
-    "title": "Hoạt động chỉ sạc (charge)",
-    "short": "Robot dành trọn một slot không làm task nào để đi depot → trạm sạc k (sạc tối đa) → depot.",
-    "long": "Trong mô hình CSP Base + pin, lựa chọn này được biểu diễn bởi biến phụ Y(r, j). Robot tận dụng toàn bộ thời gian dư L_j − τ để sạc tối đa, tích lũy pin cho các slot sau.",
-    "example": "Ở bước Pin 2 (B_max = 26), R1 dành Slot 2 (12 phút) để chỉ sạc tại K: đi 2′ (10 → 8), sạc 8′ (8 → 16), về 2′ (16 → 14), đủ sức làm B ở Slot 3."
+    "title": "Charge-only activity (charge)",
+    "short": "The robot spends a whole slot without a task: depot → station k (maximum charging) → depot.",
+    "long": "In the Extended CSP this choice is represented by the auxiliary variable Y(r, j). The robot uses all the spare time L_j − τ to charge as much as possible for the later slots.",
+    "example": "In Extended step 2 (B_max = 26), R1 spends Slot 2 (12 minutes) only charging at K: 2′ to get there (10 → 8), 8′ of charging (8 → 16) and 2′ back (16 → 14), which is enough for B in Slot 3."
   },
   "energy_map": {
-    "title": "Bản đồ năng lượng (energy map e_K)",
-    "short": "Năng lượng tối thiểu cần thiết để từ mỗi ô đi tới trạm sạc đang bật gần nhất, tính bằng Dijkstra ngược.",
-    "long": "Chạy một lần multi-source Dijkstra trên đồ thị ngược từ mọi trạm đang bật cho ngay khoảng cách năng lượng tối thiểu của toàn bộ lưới. Ngoài việc tô nhiệt đồ trên Tab 2, bảng này còn dùng để cắt tỉa trong bài toán tìm đường có pin (M2).",
-    "example": "Khi trạm K tại (1, 4) đang bật, ô (1, 4) có e_K = 0 và depot (3, 4) có e_K = 2; khi tắt hết trạm, mọi ô đều mang giá trị ∞."
+    "title": "Energy map (e_K)",
+    "short": "The minimum energy needed to get from each cell to the nearest active station, computed with a reverse Dijkstra.",
+    "long": "One multi-source Dijkstra on the reversed graph, started from every active station, gives the minimum energy distance for the whole grid. Besides the heat map in the Extended tab, this table is also used for pruning in battery-aware path search.",
+    "example": "With station K at (1, 4) on, cell (1, 4) has e_K = 0 and the depot (3, 4) has e_K = 2; with every station off, all cells are ∞."
   },
   "diag_step1": {
-    "title": "Chẩn đoán Bước 1 — Thiếu thời gian / vi phạm Base riêng task",
-    "short": "Kiểm tra xem có task nào rỗng miền ngay sau khi lọc U1–U2 (chưa xét pin) hay không.",
-    "long": "Bước đầu tiên và rẻ nhất (không cần chạy tìm kiếm CSP): chỉ lọc độ dài slot, cửa sổ thời gian, robot đủ điều kiện và lịch sẵn sàng. Nếu có task rỗng miền, hệ thống liệt kê ngay danh sách các task đó với mã task_time_or_base.",
-    "example": "Nếu rút Slot 1 xuống 15 phút trên kho Base + pin, A và D bị bắt ngay ở Bước 1 vì cả hai cần 16 phút đi-về."
+    "title": "Diagnosis step 1 — not enough time / a Standard constraint of a single task",
+    "short": "Checks whether any task's domain is empty after filtering with U1–U2 only (battery ignored).",
+    "long": "This is the first and cheapest step (no CSP search needed): it only filters by slot length, time window, eligible robots and availability. If some domains are empty, the system lists those tasks with the code task_time_or_base.",
+    "example": "If Slot 1 is shortened to 15 minutes on the Extended warehouse, A and D are caught in step 1 because both need a 16-minute round trip."
   },
   "diag_step2": {
-    "title": "Chẩn đoán Bước 2 — Task vượt khả năng pin (U3)",
-    "short": "Task vẫn còn ứng viên về thời gian/Base nhưng rỗng miền ngay khi bật lọc pin U3 ở mức pin lạc quan nhất.",
-    "long": "Hệ thống thử lọc thêm điều kiện pin tại cận trên lạc quan b̄_j(r). Nếu một task chỉ rỗng miền sau khi bật U3, chắc chắn dung lượng pin không đủ cho riêng task đó dù có ghé trạm (mã task_battery).",
-    "example": "Bước Pin 3 (B_max = 15): A và D cần 16 pin đi-về (> 15) và ghé trạm K dài 20′ > 16′, nên bị chẩn đoán ở Bước 2 với task A, D."
+    "title": "Diagnosis step 2 — a task exceeds the battery capacity (U3)",
+    "short": "The task still has candidates in the Standard problem, but none once the battery filter U3 is applied at the most optimistic level.",
+    "long": "The system adds the battery condition at the optimistic upper bound b̄_j(r). If a task's domain becomes empty only because of U3, the battery is certainly too small for that task alone, even with charging (code task_battery).",
+    "example": "Extended step 3 (B_max = 15): A and D need 16 units for the round trip (> 15), and going through station K takes 20′ > 16′, so step 2 reports tasks A and D."
   },
   "diag_step3": {
-    "title": "Chẩn đoán Bước 3 — Nguyên nhân thuộc Base",
-    "short": "Bỏ hoàn toàn ràng buộc pin để giải CSP Base; nếu vẫn vô nghiệm thì lỗi không phải do pin.",
-    "long": "Đây là phép nới lỏng đầu tiên phải gọi bộ giải CSP. Nếu bài toán nới lỏng (bỏ pin) mà vẫn vô nghiệm, mâu thuẫn nằm ở sức chứa slot (C1) hoặc thứ tự trước–sau (C2), trả về mã base_infeasible.",
-    "example": "Khi hai task bắt buộc cùng một slot và chỉ một robot đủ điều kiện, Bước 3 kết luận nguyên nhân thuộc Base dù pin có lớn bao nhiêu."
+    "title": "Diagnosis step 3 — the cause is in the Standard problem",
+    "short": "Drops all battery constraints and solves the Standard CSP; if it is still infeasible, the battery is not to blame.",
+    "long": "This is the first relaxation that needs the CSP solver. If the problem stays infeasible without battery constraints, the conflict lies in slot capacity (C1) or precedence (C2), and the code is base_infeasible.",
+    "example": "When two tasks must run in the same slot and only one robot is eligible, step 3 concludes that the cause is in the Standard problem, however large the battery is."
   },
   "diag_step4": {
-    "title": "Chẩn đoán Bước 4 — Thiếu trạm sạc (tranh chấp C4)",
-    "short": "Bỏ ràng buộc độc quyền trạm C4 rồi giải lại CSP có pin; nếu giải được thì nguyên nhân là thiếu trạm.",
-    "long": "Khi cho phép nhiều robot dùng chung một trạm trong cùng slot mà bài toán trở nên khả thi, chính sự tranh chấp trạm (C4) đã làm lịch vô nghiệm (mã station_shortage). Bước này được bỏ qua nếu không có trạm nào đang bật.",
-    "example": "Bước Pin 6a (b₀(R2) = 22, chỉ trạm K bật): cả R1 và R2 đều cần sạc ở Slot 2 nên tranh trạm K; bật thêm trạm L ở 6b giải được ngay."
+    "title": "Diagnosis step 4 — not enough charging stations (C4 conflict)",
+    "short": "Drops the station exclusivity constraint C4 and solves the battery CSP again; if it is now feasible, stations are the bottleneck.",
+    "long": "If the problem becomes feasible when several robots may share a station in the same slot, the station conflict (C4) was the reason for infeasibility (code station_shortage). This step is skipped when no station is on.",
+    "example": "Extended step 6a (b₀(R2) = 22, only station K on): R1 and R2 both need to charge in Slot 2 and compete for K; turning station L on in 6b solves it."
   },
   "diag_step5": {
-    "title": "Chẩn đoán Bước 5 — Thiếu pin theo chuỗi slot",
-    "short": "Mọi chuyến đơn lẻ và bài toán Base đều ổn, bỏ C4 vẫn vô nghiệm: tổng chuỗi hoạt động vượt khả năng pin.",
-    "long": "Đây là nguyên nhân tổng quát nhất (mã chain_battery): từng chuyến riêng lẻ đều hợp lệ nhưng robot không đủ pin để nối tiếp các slot (kèm cờ no_stations = true nếu không có trạm sạc nào đang hoạt động).",
-    "example": "Bước Pin 4 (B_max = 26, tắt trạm K): mỗi task ≤ 16 ≤ 26 nhưng chuỗi A + B cần 28 pin > 26 khi không có trạm sạc."
+    "title": "Diagnosis step 5 — not enough battery across the slots",
+    "short": "Every single trip and the Standard problem are fine, and dropping C4 does not help: the whole chain of activities exceeds the battery.",
+    "long": "This is the most general cause (code chain_battery): each trip is valid on its own, but the robot does not have enough battery to link the slots together (with the flag no_stations = true when no station is active).",
+    "example": "Extended step 4 (B_max = 26, station K off): every task needs ≤ 16 ≤ 26, but the chain A + B needs 28 > 26 when there is no charging station."
   },
   "no_charge": {
-    "title": "Kết quả M2: Tới được, không cần sạc (no_charge)",
-    "short": "Robot đi thẳng tới được ô đích từ mức pin xuất phát mà không cần dừng sạc phút nào.",
-    "long": "Trong bài toán tìm đường có pin (M2), tổng số phút sạc trên lộ trình trả về bằng 0 và pin tại mọi ô luôn ≥ μ.",
-    "example": "Trên kho mẫu từ depot tới A với pin đầu 8 (hoặc 26), A* tìm được đường 8 phút không cần sạc (no_charge)."
+    "title": "Path result: reachable without charging (no_charge)",
+    "short": "The robot reaches the goal from its initial battery level without any charging.",
+    "long": "In battery-aware path search, the returned route has 0 charging minutes and the battery is ≥ μ at every cell.",
+    "example": "On the sample warehouse, from the depot to A with an initial battery of 8 (or 26), A* finds an 8-minute path without charging (no_charge)."
   },
   "with_charge": {
-    "title": "Kết quả M2: Tới được nhờ sạc (with_charge)",
-    "short": "Robot không đủ pin đi thẳng nhưng đã ghé trạm sạc đủ số phút cần thiết để tới đích an toàn.",
-    "long": "Đường đi trả về có ít nhất 1 phút sạc (charge_minutes > 0) tại một trạm đang hoạt động. Với UCS và A*, tổng thời gian di chuyển + sạc là tối thiểu.",
-    "example": "Trên kho pin mặc định, đi từ depot (pin 5) tới A với trạm K bật cho kết quả with_charge: tổng 19 phút, gồm 7 phút sạc tại K."
+    "title": "Path result: reachable with charging (with_charge)",
+    "short": "The robot cannot go directly, but it reaches the goal safely by charging long enough at a station.",
+    "long": "The returned route has at least 1 minute of charging (charge_minutes > 0) at an active station. With UCS and A*, the total of travel and charging time is minimal.",
+    "example": "On the default Extended warehouse, going from the depot (battery 5) to A with station K on gives with_charge: 19 minutes in total, including 7 minutes of charging at K."
   },
   "no_path": {
-    "title": "Kết quả M2: Không có đường (no_path)",
-    "short": "Ngay cả khi bỏ qua pin, trên bản đồ lưới cũng không tồn tại lối đi nào giữa điểm đầu và điểm đích.",
-    "long": "Khi tìm kiếm trạng thái (ô, pin) thất bại, hệ thống chạy thêm một lượt BFS thường trên lưới để phân biệt không có lối đi vật lý (no_path) với thiếu pin (insufficient_battery).",
-    "example": "Nếu điểm đích bị kệ hàng vây kín bốn phía, kết quả luôn là no_path bất kể pin đầu lớn đến đâu."
+    "title": "Path result: no path (no_path)",
+    "short": "Even when the battery is ignored, the grid has no route between the start and the goal.",
+    "long": "When the search over (cell, battery) states fails, the system runs one more plain BFS on the grid to tell a physical dead end (no_path) from a battery problem (insufficient_battery).",
+    "example": "If the goal is surrounded by shelves on all four sides, the result is always no_path, whatever the initial battery."
   },
   "insufficient_battery": {
-    "title": "Kết quả M2: Có đường nhưng không đủ pin (insufficient_battery)",
-    "short": "Có lối đi trên lưới nhưng với mức pin hiện có và các trạm đang bật, robot không thể tới đích mà giữ pin ≥ μ.",
-    "long": "Trạng thái này xảy ra khi robot không đủ pin đi thẳng tới đích và cũng không đủ pin tới trạm sạc (hoặc không có trạm nào bật, hoặc từ trạm sạc đầy B_max vẫn không tới được đích).",
-    "example": "Trên kho pin, nếu tắt trạm K (bước Pin 4) rồi tìm đường từ depot (pin 5) tới A (cần 8 pin), kết quả là insufficient_battery."
+    "title": "Path result: not enough battery (insufficient_battery)",
+    "short": "A route exists on the grid, but with the current battery and active stations the robot cannot reach the goal while keeping its battery ≥ μ.",
+    "long": "This happens when the robot has too little battery to reach the goal directly and also too little to reach a station (or no station is on, or even a full B_max from the station is not enough).",
+    "example": "On the Extended warehouse, with station K off (Extended step 4), going from the depot (battery 5) to A (which needs 8) gives insufficient_battery."
   },
   "prune_energy_map": {
-    "title": "Cắt tỉa theo energy map",
-    "short": "Loại ngay trạng thái (c, b) nếu pin dư b − μ nhỏ hơn cả năng lượng tới đích e_g(c) lẫn tới trạm gần nhất e_K(c).",
-    "long": "Vì pin chỉ có thể tăng khi robot đứng tại một trạm đang bật, một trạng thái không đủ pin tới đích và cũng không đủ pin về bất kỳ trạm nào chắc chắn là ngõ cụt. Phép cắt tỉa này an toàn tuyệt đối và không bao giờ làm mất lời giải tối ưu.",
-    "example": "Kết hợp cùng cắt tỉa trội, A* có pin chỉ mở rộng các trạng thái (ô, pin) còn đủ pin để về đích, nên số node mở rộng giảm mạnh so với tìm mù."
+    "title": "Energy-map pruning",
+    "short": "Discards a state (c, b) when the usable battery b − μ is smaller than both the energy to the goal e_g(c) and to the nearest station e_K(c).",
+    "long": "The battery can only rise at an active station, so a state that can reach neither the goal nor any station is certainly a dead end. This pruning is completely safe and never loses an optimal solution.",
+    "example": "Together with dominance pruning, battery-aware A* only expands (cell, battery) states that can still get somewhere, so it expands far fewer nodes than an uninformed search."
   },
   "prune_dominance": {
-    "title": "Cắt tỉa trội (dominance pruning)",
-    "short": "Bỏ qua trạng thái (c, b, g) nếu cùng ô c đã có trạng thái trội hơn (pin ≥ b và chi phí ≤ g).",
-    "long": "Ở cùng một ô, trạng thái có nhiều pin hơn và tốn ít thời gian hơn (với UCS/A*) luôn làm được mọi việc trạng thái kia làm được mà không đắt hơn. Với BFS, DFS, Greedy không tối ưu chi phí, quy tắc chỉ so pin (b' ≥ b).",
-    "example": "Nhờ cắt tỉa trội và energy map, A* có pin chỉ mở rộng thêm một phần nhỏ trạng thái so với tìm đường thường (M1)."
+    "title": "Dominance pruning",
+    "short": "Skips a state (c, b, g) when the same cell c already has a better state (battery ≥ b and cost ≤ g).",
+    "long": "At the same cell, a state with more battery and less time (for UCS/A*) can do everything the other state can, at no higher cost. For BFS, DFS and Greedy, which do not optimise cost, the rule compares the battery only (b' ≥ b).",
+    "example": "With dominance and energy-map pruning, battery-aware A* only expands a small number of extra states compared with ordinary path search."
   },
   "check_1": {
-    "title": "Kiểm tra 1 — Mọi task được giao đúng một lần",
-    "short": "Xác nhận không có task nào bị bỏ sót, bị giao lặp nhiều lần hoặc mang mã task không tồn tại.",
-    "long": "Bộ kiểm tra độc lập (ui/validation.py) đếm số dòng hoạt động trong thời gian biểu ứng với từng task của instance mà không gọi lại code CSP.",
-    "example": "Trên kho Base mặc định, 4 task A, B, C, D mỗi task xuất hiện đúng 1 lần trong 6 dòng thời gian biểu."
+    "title": "Check 1 — every task is assigned exactly once",
+    "short": "Confirms that no task is missing, assigned more than once, or refers to an unknown task id.",
+    "long": "The independent checker (ui/validation.py) counts the timetable rows of each task in the instance without calling the CSP code.",
+    "example": "On the default Standard warehouse, each of the 4 tasks A, B, C and D appears exactly once in the 6 timetable rows."
   },
   "check_2": {
-    "title": "Kiểm tra 2 — Không robot nào làm hai task trong một slot",
-    "short": "Xác nhận ràng buộc C1: mỗi cặp (robot, slot) chỉ chứa tối đa một task.",
-    "long": "Gom các dòng task trong thời gian biểu theo cặp (robot, slot) và báo lỗi nếu có bất kỳ cặp nào chứa từ hai task trở lên.",
-    "example": "Ở Slot 1 của kho mẫu, R1 làm A và R2 làm D — mỗi robot đảm nhận đúng 1 task."
+    "title": "Check 2 — no robot does two tasks in one slot",
+    "short": "Confirms constraint C1: each (robot, slot) pair holds at most one task.",
+    "long": "It groups the task rows of the timetable by (robot, slot) and reports an error if any pair holds two or more tasks.",
+    "example": "In Slot 1 of the sample warehouse, R1 does A and R2 does D, so each robot has exactly 1 task."
   },
   "check_3": {
-    "title": "Kiểm tra 3 — Đúng cửa sổ slot và robot đủ điều kiện",
-    "short": "Xác nhận mỗi task được xếp đúng trong cửa sổ [e_t, l_t] và giao cho robot thuộc tập eligible.",
-    "long": "Đối chiếu trực tiếp từng dòng task trong thời gian biểu với khai báo window và eligible trong instance gốc.",
-    "example": "Task A được xếp ở Slot 1 ∈ [1, 1] và task C được giao cho R2 ∈ {R2}."
+    "title": "Check 3 — correct slot window and eligible robot",
+    "short": "Confirms that each task lies in its window [e_t, l_t] and is given to a robot in its eligible list.",
+    "long": "It compares every task row of the timetable directly with the window and eligible fields of the original instance.",
+    "example": "Task A is placed in Slot 1 ∈ [1, 1], and task C is given to R2 ∈ {R2}."
   },
   "check_4": {
-    "title": "Kiểm tra 4 — Robot chỉ làm việc trong slot sẵn sàng",
-    "short": "Xác nhận mọi dòng task đều nằm trong tập slot available của robot đó.",
-    "long": "Nếu robot nghỉ ở một slot (như R1 nghỉ Slot 2 ở bước 4a), thời gian biểu không được phép giao task cho robot đó ở slot nghỉ.",
-    "example": "Ở bước Base 4a, R1 chỉ sẵn sàng ở [1, 3] nên Slot 2 của R1 luôn ở trạng thái Nghỉ."
+    "title": "Check 4 — robots only work in their available slots",
+    "short": "Confirms that every task row lies in a slot where that robot is available.",
+    "long": "If a robot is off in a slot (such as R1 in Slot 2 in step 4a), the timetable must not give it a task in that slot.",
+    "example": "In Standard step 4a, R1 is only available in [1, 3], so R1 is always idle in Slot 2."
   },
   "check_5": {
-    "title": "Kiểm tra 5 — Thứ tự trước–sau được tôn trọng",
-    "short": "Xác nhận ràng buộc C2: mọi task tiền nhiệm trong 'after' đều hoàn thành ở slot nhỏ hơn hẳn.",
-    "long": "Với mỗi cặp (u, v) mà u ∈ v.after, kiểm tra slot(u) < slot(v) trực tiếp trên thời gian biểu đã giải.",
-    "example": "Trên kho mẫu, A nằm ở Slot 1 và B nằm ở Slot 2 (hoặc Slot 3 ở bước 4a), luôn thỏa 1 < slot(B)."
+    "title": "Check 5 — precedence is respected",
+    "short": "Confirms constraint C2: every predecessor listed in 'after' is done in a strictly earlier slot.",
+    "long": "For each pair (u, v) with u ∈ v.after, it checks slot(u) < slot(v) directly on the solved timetable.",
+    "example": "On the sample warehouse, A is in Slot 1 and B in Slot 2 (or Slot 3 in step 4a), so 1 < slot(B) always holds."
   },
   "check_6": {
-    "title": "Kiểm tra 6 — Đi-về vừa độ dài slot",
-    "short": "Xác nhận tổng thời gian đi-về T(depot, task) + T(task, depot) không vượt quá độ dài L_j của slot được giao.",
-    "long": "Tra trực tiếp thời gian chặng đi và chặng về trong bảng chặng của kế hoạch và so sánh với độ dài slot tương ứng.",
-    "example": "Task A đi-về 16 phút ≤ Slot 1 (16 phút), B 12 phút ≤ Slot 2 (12 phút), C 8 phút ≤ Slot 2 (12 phút), D 16 phút ≤ Slot 1 (16 phút)."
+    "title": "Check 6 — round trips fit their slots",
+    "short": "Confirms that the round trip T(depot, task) + T(task, depot) is no longer than the length L_j of its slot.",
+    "long": "It looks up the outbound and return times in the plan's leg table and compares them with the slot length.",
+    "example": "Task A takes 16 minutes ≤ Slot 1 (16 minutes), B 12 ≤ Slot 2 (12), C 8 ≤ Slot 2 (12) and D 16 ≤ Slot 1 (16)."
   },
   "leg_quality": {
-    "title": "Chất lượng bảng chặng (leg_quality, C17)",
-    "short": "Đo độ chênh thời gian đi-về giữa thuật toán đã chọn với đường nhanh nhất (A*) và đếm vi phạm bất đẳng thức tam giác.",
-    "long": "Chỉ UCS và A* bảo đảm bảng chặng nhanh nhất (extra_minutes = 0). Với BFS, DFS hoặc Greedy, bảng chặng có thể dài hơn đường tối ưu; vì e = τ, chặng dài hơn vừa chiếm nhiều phút hơn vừa tốn nhiều pin hơn. Phán quyết 'vô nghiệm' khi đó chỉ đúng cho bảng chặng của thuật toán đang chọn, chưa chứng minh kho vô nghiệm.",
-    "example": "Trên kho mẫu: BFS dư +16′ (A và D đi-về 24′ thay vì 16′), DFS dư +72′ (A=24′, B=36′, C=28′, D=36′), còn UCS và A* dư 0′."
+    "title": "Leg table quality (leg_quality)",
+    "short": "Measures how much longer the round trips are than the fastest ones (A*), and counts triangle inequality violations.",
+    "long": "Only UCS and A* guarantee the fastest leg table (extra_minutes = 0). With BFS, DFS or Greedy, legs can be longer than optimal; because e = τ, a longer leg takes more minutes and more battery. An \"infeasible\" verdict is then only valid for the leg table of the chosen algorithm and does not prove that the warehouse is infeasible.",
+    "example": "On the sample warehouse, BFS adds +16′ (A and D take 24′ instead of 16′), DFS adds +72′ (A = 24′, B = 36′, C = 28′, D = 36′), while UCS and A* add 0′."
   },
   "triangle_violation": {
-    "title": "Vi phạm bất đẳng thức tam giác",
-    "short": "Bộ ba (u, k, v) trong đó đi vòng qua trạm sạc k nhanh hơn đi thẳng u → v theo bảng chặng của thuật toán đang chọn.",
-    "long": "Với đường ngắn nhất thật (UCS/A*), bất đẳng thức tam giác T(u, k) + T(k, v) ≥ T(u, v) luôn đúng nên số vi phạm luôn bằng 0. Với BFS, DFS hoặc Greedy, thuật toán có thể tìm chặng u → v đi xuyên ô chậm trong khi hai chặng qua trạm k né được ô chậm, làm T(u, k) + T(k, v) < T(u, v).",
-    "example": "Trên 40 kho ngẫu nhiên seed 0–39 (2 trạm sạc): BFS có 15 kho vi phạm, DFS 19 kho, Greedy 20 kho, còn UCS và A* luôn có 0 kho."
+    "title": "Triangle inequality violation",
+    "short": "A triple (u, k, v) where going through station k is faster than going directly u → v, according to the leg table of the chosen algorithm.",
+    "long": "For true shortest paths (UCS/A*), the triangle inequality T(u, k) + T(k, v) ≥ T(u, v) always holds, so there are 0 violations. With BFS, DFS or Greedy, the leg u → v may cross slow cells while the two legs through station k avoid them, giving T(u, k) + T(k, v) < T(u, v).",
+    "example": "Over 40 random warehouses (seeds 0–39, 2 stations), violations appear in 15 warehouses with BFS, 19 with DFS and 20 with Greedy, and in none with UCS or A*."
   }
 }

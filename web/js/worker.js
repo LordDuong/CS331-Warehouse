@@ -38,7 +38,7 @@ async function initPyodide() {
   const localIndexUrl = new URL("../vendor/pyodide/", self.location.href).href;
   const bundleZipUrl = new URL("../bundle/py.zip", self.location.href).href;
 
-  postProgress(10, "Đang kiểm tra bản Pyodide offline...");
+  postProgress(10, "Looking for an offline copy of Pyodide...");
 
   let source = "offline";
   let indexURL = localIndexUrl;
@@ -48,25 +48,25 @@ async function initPyodide() {
   } catch (_offlineErr) {
     source = "cdn";
     indexURL = CDN_INDEX_URL;
-    postProgress(18, "Đang tải Pyodide 314.0.8 từ CDN jsDelivr...");
+    postProgress(18, "Loading Pyodide 314.0.8 from the jsDelivr CDN...");
     pyodideMod = await import(CDN_MODULE_URL);
   }
 
-  postProgress(38, "Đang khởi tạo CPython 3.14 (WebAssembly)...");
+  postProgress(38, "Starting CPython 3.14 (WebAssembly)...");
   pyodide = await pyodideMod.loadPyodide({ indexURL });
 
-  postProgress(72, "Đang tải gói mã nguồn Python (bundle/py.zip)...");
+  postProgress(72, "Loading the Python source bundle (bundle/py.zip)...");
   const resp = await fetch(bundleZipUrl, { cache: "no-store" });
   if (!resp.ok) {
     throw new Error(
-      "Không tải được bundle/py.zip (HTTP " +
+      "Could not load bundle/py.zip (HTTP " +
         resp.status +
-        "). Hãy chạy: uv run python web/build.py"
+        "). Run: uv run python web/build.py"
     );
   }
   const buf = await resp.arrayBuffer();
 
-  postProgress(88, "Đang giải nén và nạp module bridge...");
+  postProgress(88, "Unpacking and importing the bridge module...");
   pyodide.unpackArchive(buf, "zip", { extractDir: "/home/pyodide/app" });
   pyodide.runPython(
     "import importlib, sys\n" +
@@ -84,7 +84,7 @@ async function initPyodide() {
   }
 
   const loadMs = Math.round(performance.now() - t0);
-  postProgress(100, "Sẵn sàng (" + (source === "offline" ? "bản offline" : "CDN") + ").");
+  postProgress(100, "Ready (" + (source === "offline" ? "offline copy" : "CDN") + ").");
   self.postMessage({
     type: "ready",
     source,
@@ -113,7 +113,7 @@ self.onmessage = async function onMessage(ev) {
       self.postMessage({
         id,
         ok: false,
-        error: "Pyodide chưa sẵn sàng để thực thi lệnh Python.",
+        error: "Pyodide is not ready to run Python yet.",
       });
       return;
     }
@@ -122,7 +122,7 @@ self.onmessage = async function onMessage(ev) {
       self.postMessage({
         id,
         ok: false,
-        error: "Hàm bridge không nằm trong danh sách cho phép: " + String(fn),
+        error: "Bridge function is not on the allow-list: " + String(fn),
       });
       return;
     }
@@ -132,7 +132,7 @@ self.onmessage = async function onMessage(ev) {
       self.postMessage({
         id,
         ok: false,
-        error: "Không tìm thấy hàm bridge: " + fn,
+        error: "Bridge function not found: " + fn,
       });
       return;
     }
@@ -145,7 +145,7 @@ self.onmessage = async function onMessage(ev) {
       self.postMessage({
         id,
         ok: false,
-        error: (parsed && parsed.error) || "Lỗi không xác định từ cầu nối Python.",
+        error: (parsed && parsed.error) || "Unknown error from the Python bridge.",
       });
       return;
     }

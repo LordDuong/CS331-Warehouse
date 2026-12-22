@@ -17,9 +17,9 @@ def test_demo_grid_kinds_passable_and_costs(demo_grid: Grid) -> None:
     # Kệ hàng: không đi vào được, gọi tau/energy phải ném ValueError.
     assert demo_grid.kind((0, 0)) == "shelf"
     assert demo_grid.passable((0, 0)) is False
-    with pytest.raises(ValueError, match="kệ"):
+    with pytest.raises(ValueError, match="shelf"):
         demo_grid.tau((0, 0))
-    with pytest.raises(ValueError, match="kệ"):
+    with pytest.raises(ValueError, match="shelf"):
         demo_grid.energy((0, 0))
 
     # Ô thường (depot, ô lấy hàng, trạm sạc đều là normal -> 1 phút, 1 năng lượng).
@@ -44,11 +44,11 @@ def test_out_of_bounds_handling(demo_grid: Grid, cell: tuple[int, int]) -> None:
     assert demo_grid.passable(cell) is False
     assert list(demo_grid.neighbors(cell)) == []
 
-    with pytest.raises(ValueError, match="ngoài phạm vi"):
+    with pytest.raises(ValueError, match="outside the"):
         demo_grid.kind(cell)
-    with pytest.raises(ValueError, match="ngoài phạm vi"):
+    with pytest.raises(ValueError, match="outside the"):
         demo_grid.tau(cell)
-    with pytest.raises(ValueError, match="ngoài phạm vi"):
+    with pytest.raises(ValueError, match="outside the"):
         demo_grid.energy(cell)
 
 

@@ -511,7 +511,7 @@ def test_explain_sentences_for_base_default_base3_and_energy6a() -> None:
     assert "16" in line_a
     summaries = [item["text"] for item in base_res["explain"] if item["kind"] == "summary"]
     assert len(summaries) == 1
-    assert "Khả thi" in summaries[0]
+    assert "Feasible" in summaries[0]
 
     # 2. Bước base-3 (Slot 1 = 15): có dòng reason chứa "A" và "15"
     step_base3 = next(s for s in catalog["base"]["steps"] if s["id"] == "base-3")
@@ -527,4 +527,4 @@ def test_explain_sentences_for_base_default_base3_and_energy6a() -> None:
         bridge.plan(json.dumps(step_6a["instance"]), "energy", "astar", "bt_mrv_fc", 10.0)
     )
     reasons_6a = [item["text"] for item in res_6a["explain"] if item["kind"] == "reason"]
-    assert any("Bước 4" in text for text in reasons_6a)
+    assert any("Step 4" in text for text in reasons_6a)

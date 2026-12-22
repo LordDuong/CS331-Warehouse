@@ -52,9 +52,9 @@ def test_robot_and_task_lookup(energy_instance: Instance) -> None:
     assert task_c.id == "C"
     assert task_c.eligible == frozenset({"R2"})
 
-    with pytest.raises(KeyError, match="robot"):
+    with pytest.raises(KeyError, match="Robot"):
         energy_instance.robot("R99")
-    with pytest.raises(KeyError, match="task"):
+    with pytest.raises(KeyError, match="Task"):
         energy_instance.task("Z")
 
 
@@ -89,7 +89,7 @@ def test_point_cell_lookup(energy_instance: Instance) -> None:
     assert energy_instance.point_cell("K") == (1, 4)
     assert energy_instance.point_cell("L") == (3, 2)
 
-    with pytest.raises(KeyError, match="Không tìm thấy điểm"):
+    with pytest.raises(KeyError, match="Point 'UNKNOWN' not found"):
         energy_instance.point_cell("UNKNOWN")
 
 

@@ -170,9 +170,6 @@ export class WarehouseWorkspace {
     this._strokeChanged = false;
     this._boundMouseUp = () => this._finishStroke();
 
-    this.tourEntries = [];
-    this.tourActive = false;
-    this.tourIndex = 0;
     this.lastFrame = null;
 
     this._buildDom();
@@ -198,104 +195,98 @@ export class WarehouseWorkspace {
   _buildDom() {
     const isEnergy = this.mode === "energy";
     const title = isEnergy
-      ? "Base + pin — Lập kế hoạch có pin và trạm sạc"
-      : "Kho & lịch Base — Tìm đường và xếp lịch CSP";
-    const subtitle = isEnergy
-      ? "Dung lượng pin hữu hạn mang qua slot (trừ khi bật refill), trạm sạc tách khỏi depot (tối đa 1 robot/trạm/slot) và chẩn đoán vô nghiệm 5 bước."
-      : "Vẽ kho bằng chuột, chỉnh slot / robot / task ở bảng bên phải và xem lịch CSP + kiểm tra độc lập 6 tiêu chí.";
+      ? "Extended — Planning with batteries and charging stations"
+      : "Standard — Path search and CSP scheduling";
 
     this.container.innerHTML = `
       <div class="card">
         <div class="card-header">
           <div>
             <h2 class="card-title">${title}</h2>
-            <p class="card-subtitle">${subtitle}</p>
           </div>
           <div style="display:flex; gap:8px; align-items:center;">
-            <button id="${this._id("btn-tour")}" type="button" class="btn btn-sm">🎙 Thuyết minh</button>
-            <button id="${this._id("btn-reset")}" type="button" class="btn btn-sm">↺ Khôi phục mặc định</button>
+            <button id="${this._id("btn-reset")}" type="button" class="btn btn-sm">↺ Reset to default</button>
           </div>
         </div>
         <div id="${this._id("demo-steps")}" class="demo-steps-grid"></div>
-        <div id="${this._id("tour-panel")}" class="tour-panel hidden"></div>
         <div id="${this._id("step-banner")}" class="step-banner hidden"></div>
       </div>
 
       <div class="workspace-grid">
         <div class="card">
           <div class="card-header">
-            <h3 class="card-title">Bản đồ kho &amp; công cụ vẽ</h3>
+            <h3 class="card-title">Warehouse map &amp; drawing tools</h3>
             <div style="display:flex; gap:6px; align-items:center;">
-              <button id="${this._id("btn-undo")}" type="button" class="btn btn-xs" disabled title="Hoàn tác (Ctrl+Z)">↶ Hoàn tác</button>
-              <button id="${this._id("btn-redo")}" type="button" class="btn btn-xs" disabled title="Làm lại (Ctrl+Y)">↷ Làm lại</button>
-              <button id="${this._id("btn-blank")}" type="button" class="btn btn-xs">Kho mới trống</button>
-              <button id="${this._id("btn-toggle-random")}" type="button" class="btn btn-xs">🎲 Sinh kho ngẫu nhiên</button>
+              <button id="${this._id("btn-undo")}" type="button" class="btn btn-xs" disabled title="Undo (Ctrl+Z)">↶ Undo</button>
+              <button id="${this._id("btn-redo")}" type="button" class="btn btn-xs" disabled title="Redo (Ctrl+Y)">↷ Redo</button>
+              <button id="${this._id("btn-blank")}" type="button" class="btn btn-xs">New blank warehouse</button>
+              <button id="${this._id("btn-toggle-random")}" type="button" class="btn btn-xs">🎲 Random warehouse</button>
             </div>
           </div>
 
           <div class="toolbar-row" id="${this._id("tool-bar")}">
-            <button type="button" class="btn btn-sm active-tool" data-tool="shelf">Kệ #</button>
-            <button type="button" class="btn btn-sm" data-tool="normal">Ô thường .</button>
-            <button type="button" class="btn btn-sm" data-tool="slow">Ô chậm ~</button>
+            <button type="button" class="btn btn-sm active-tool" data-tool="shelf">Shelf #</button>
+            <button type="button" class="btn btn-sm" data-tool="normal">Normal cell .</button>
+            <button type="button" class="btn btn-sm" data-tool="slow">Slow cell ~</button>
             <span class="toolbar-sep"></span>
             <button type="button" class="btn btn-sm" data-tool="depot">Depot</button>
             <button type="button" class="btn btn-sm" data-tool="task">Task</button>
-            ${isEnergy ? '<button type="button" class="btn btn-sm" data-tool="station">Trạm sạc</button>' : ""}
-            <button type="button" class="btn btn-sm" data-tool="erase">Xoá điểm</button>
+            ${isEnergy ? '<button type="button" class="btn btn-sm" data-tool="station">Station</button>' : ""}
+            <button type="button" class="btn btn-sm" data-tool="erase">Erase point</button>
             <span class="toolbar-sep"></span>
-            <label class="inline-field">Hàng <input id="${this._id("resize-rows")}" type="number" min="2" max="30" value="8"></label>
-            <label class="inline-field">Cột <input id="${this._id("resize-cols")}" type="number" min="2" max="30" value="9"></label>
-            <button id="${this._id("btn-resize")}" type="button" class="btn btn-xs">Đổi cỡ</button>
+            <label class="inline-field">Rows <input id="${this._id("resize-rows")}" type="number" min="2" max="30" value="8"></label>
+            <label class="inline-field">Columns <input id="${this._id("resize-cols")}" type="number" min="2" max="30" value="9"></label>
+            <button id="${this._id("btn-resize")}" type="button" class="btn btn-xs">Resize</button>
           </div>
 
           <div id="${this._id("random-panel")}" class="random-panel hidden">
             <label class="inline-field">Seed <input id="${this._id("rand-seed")}" type="number" min="0" value="0"></label>
-            <label class="inline-field">Cỡ (8–20) <input id="${this._id("rand-size")}" type="number" min="8" max="20" value="10"></label>
+            <label class="inline-field">Size (8–20) <input id="${this._id("rand-size")}" type="number" min="8" max="20" value="10"></label>
             <label class="inline-field">Task <input id="${this._id("rand-tasks")}" type="number" min="1" max="20" value="${isEnergy ? 4 : 6}"></label>
             <label class="inline-field">Robot <input id="${this._id("rand-robots")}" type="number" min="1" max="8" value="2"></label>
             <label class="inline-field">Slot <input id="${this._id("rand-slots")}" type="number" min="1" max="10" value="3"></label>
-            ${isEnergy ? `<label class="inline-field">Trạm <input id="${this._id("rand-stations")}" type="number" min="0" max="6" value="1"></label>` : ""}
-            <button id="${this._id("btn-rand-run")}" type="button" class="btn btn-primary btn-sm">Tạo kho</button>
+            ${isEnergy ? `<label class="inline-field">Stations <input id="${this._id("rand-stations")}" type="number" min="0" max="6" value="1"></label>` : ""}
+            <button id="${this._id("btn-rand-run")}" type="button" class="btn btn-primary btn-sm">Generate</button>
             <button id="${this._id("btn-rand-next")}" type="button" class="btn btn-sm">Seed +1</button>
           </div>
 
           <div class="grid-stage">
             <div id="${this._id("preview-banner")}" class="preview-banner hidden">
               <span id="${this._id("preview-label")}"></span>
-              <button id="${this._id("btn-preview-restore")}" type="button" class="btn btn-xs">Quay về kế hoạch hiện tại</button>
+              <button id="${this._id("btn-preview-restore")}" type="button" class="btn btn-xs">Back to the current plan</button>
             </div>
-            <svg id="${this._id("svg-grid")}" class="warehouse-svg" aria-label="Bản đồ kho tương tác"></svg>
+            <svg id="${this._id("svg-grid")}" class="warehouse-svg" aria-label="Interactive warehouse map"></svg>
             <div id="${this._id("anim-controls")}" style="width:100%;"></div>
             <div id="${this._id("route-legend")}" class="route-legend"></div>
           </div>
 
           <div id="${this._id("validation-box")}" class="validation-box validation-ok">
-            ✓ Dữ liệu kho hợp lệ.
+            ✓ Warehouse data is valid.
           </div>
 
           <div class="plan-action-bar">
             <div class="plan-action-left">
-              <button id="${this._id("btn-plan")}" type="button" class="btn btn-primary">▶ Lập lịch</button>
+              <button id="${this._id("btn-plan")}" type="button" class="btn btn-primary">▶ Plan</button>
               <label class="inline-field">
                 <input id="${this._id("chk-auto-replan")}" type="checkbox" checked>
-                Tự tính lại
+                Auto re-plan
               </label>
               <label class="inline-field">
                 <input id="${this._id("chk-show-routes")}" type="checkbox" checked>
-                Hiện lộ trình
+                Show routes
               </label>
               ${
                 isEnergy
                   ? `<label class="inline-field">
                        <input id="${this._id("chk-energy-layer")}" type="checkbox">
-                       <span data-explain="energy_map">Lớp energy map</span>
+                       <span data-explain="energy_map">Energy map layer</span>
                      </label>`
                   : ""
               }
             </div>
             <div class="plan-action-right">
-              <button id="${this._id("btn-download-json")}" type="button" class="btn btn-sm">⬇ Tải JSON</button>
-              <button id="${this._id("btn-upload-json")}" type="button" class="btn btn-sm">⬆ Nạp JSON</button>
+              <button id="${this._id("btn-download-json")}" type="button" class="btn btn-sm">⬇ Download JSON</button>
+              <button id="${this._id("btn-upload-json")}" type="button" class="btn btn-sm">⬆ Load JSON</button>
               <input id="${this._id("file-upload")}" type="file" accept=".json,application/json" class="hidden">
             </div>
           </div>
@@ -305,10 +296,10 @@ export class WarehouseWorkspace {
         <div class="card side-tables">
           <div class="sub-card">
             <div class="sub-card-head">
-              <h4><span data-explain="slot">Độ dài các slot</span> (phút)</h4>
+              <h4><span data-explain="slot">Slot lengths</span> (min)</h4>
               <div style="display:flex; gap:6px;">
-                <button id="${this._id("btn-add-slot")}" type="button" class="btn btn-xs">+ Thêm slot</button>
-                <button id="${this._id("btn-del-slot")}" type="button" class="btn btn-xs">− Xoá cuối</button>
+                <button id="${this._id("btn-add-slot")}" type="button" class="btn btn-xs">+ Add slot</button>
+                <button id="${this._id("btn-del-slot")}" type="button" class="btn btn-xs">− Remove last</button>
               </div>
             </div>
             <div id="${this._id("slots-editor")}" class="slots-strip"></div>
@@ -316,16 +307,16 @@ export class WarehouseWorkspace {
 
           <div class="sub-card">
             <div class="sub-card-head">
-              <h4>Danh sách robot</h4>
-              <button id="${this._id("btn-add-robot")}" type="button" class="btn btn-xs">+ Thêm robot</button>
+              <h4>Robots</h4>
+              <button id="${this._id("btn-add-robot")}" type="button" class="btn btn-xs">+ Add robot</button>
             </div>
             ${
               isEnergy
                 ? `<div class="energy-params-row">
-                     <label class="inline-field">Đặt <span data-explain="b_max">B_max</span> chung (và <span data-explain="b0">b₀</span>):
+                     <label class="inline-field">Shared <span data-explain="b_max">B_max</span> (and <span data-explain="b0">b₀</span>):
                        <input id="energy-bmax-all" type="number" min="1" value="26">
                      </label>
-                     <button id="energy-btn-bmax-all" type="button" class="btn btn-xs">Áp dụng cho mọi robot</button>
+                     <button id="energy-btn-bmax-all" type="button" class="btn btn-xs">Apply to all robots</button>
                    </div>`
                 : ""
             }
@@ -336,12 +327,12 @@ export class WarehouseWorkspace {
             isEnergy
               ? `<div class="sub-card">
                    <div class="sub-card-head">
-                     <h4><span data-explain="battery">Thông số pin</span> &amp; <span data-explain="station">trạm sạc</span></h4>
+                     <h4><span data-explain="battery">Battery settings</span> &amp; <span data-explain="station">charging stations</span></h4>
                    </div>
                    <div class="energy-params-row">
-                     <label class="inline-field"><span data-explain="rho">Tốc độ sạc ρ</span>: <input id="energy-input-rho" type="number" min="1" value="1"></label>
-                     <label class="inline-field"><span data-explain="mu">Dự trữ μ</span>: <input id="energy-input-mu" type="number" min="0" value="0"></label>
-                     <label class="inline-field"><input id="energy-input-refill" type="checkbox"> <span data-explain="refill">Refill (đầy B_max đầu mỗi slot)</span></label>
+                     <label class="inline-field"><span data-explain="rho">Charging rate ρ</span>: <input id="energy-input-rho" type="number" min="1" value="1"></label>
+                     <label class="inline-field"><span data-explain="mu">Reserve μ</span>: <input id="energy-input-mu" type="number" min="0" value="0"></label>
+                     <label class="inline-field"><input id="energy-input-refill" type="checkbox"> <span data-explain="refill">Refill (back to B_max at the start of each slot)</span></label>
                    </div>
                    <div id="energy-stations-editor" class="data-table-wrap"></div>
                  </div>`
@@ -350,7 +341,7 @@ export class WarehouseWorkspace {
 
           <div class="sub-card">
             <div class="sub-card-head">
-              <h4>Danh sách task (bấm ô Task trên lưới để thêm/chọn)</h4>
+              <h4>Tasks (use the Task tool on the map to add or select)</h4>
             </div>
             <div id="${this._id("tasks-editor")}" class="data-table-wrap"></div>
           </div>
@@ -362,14 +353,14 @@ export class WarehouseWorkspace {
       <div class="card" id="${this._id("algo-compare")}">
         <div class="card-header">
           <div>
-            <h3 class="card-title">So sánh 5 thuật toán trên kho này</h3>
-            <p class="card-subtitle">Chạy cùng kho hiện tại với BFS, DFS, UCS, Greedy và A* (giữ nguyên phương pháp CSP và giới hạn thời gian) — bấm một dòng để xem lộ trình trực tiếp trên lưới.</p>
+            <h3 class="card-title">Compare the 5 algorithms on this warehouse</h3>
+            <p class="card-subtitle">Runs the current warehouse with BFS, DFS, UCS, Greedy and A* (same CSP method and time limit). Click a row to see its routes on the map.</p>
           </div>
-          <button id="${this._id("btn-compare-algos")}" type="button" class="btn btn-primary btn-sm">⚖ Chạy cả 5 thuật toán</button>
+          <button id="${this._id("btn-compare-algos")}" type="button" class="btn btn-primary btn-sm">⚖ Run all 5 algorithms</button>
         </div>
         <div id="${this._id("compare-error")}" class="alert alert-error hidden"></div>
         <div id="${this._id("compare-table-root")}">
-          <p class="muted">Bấm <strong>Chạy cả 5 thuật toán</strong> để so sánh BFS, DFS, UCS, Greedy và A* trên kho hiện tại.</p>
+          <p class="muted">Click <strong>Run all 5 algorithms</strong> to compare BFS, DFS, UCS, Greedy and A* on the current warehouse.</p>
         </div>
       </div>
 
@@ -377,11 +368,11 @@ export class WarehouseWorkspace {
         isEnergy
           ? `<details class="card algo-matrix-card" id="energy-algo-matrix">
                <summary class="algo-matrix-summary">
-                 <strong>Thuật toán nào dùng được với pin?</strong>
-                 <span class="muted">Đối chiếu 5 thuật toán tìm đường và các phương pháp CSP (dòng đang chọn ở thanh đỉnh được tô nhấn)</span>
+                 <strong>Which algorithms work with batteries?</strong>
+                 <span class="muted">The 5 search algorithms and the CSP methods side by side (the ones selected in the top bar are highlighted)</span>
                </summary>
                <div id="energy-algo-matrix-body" class="algo-matrix-body">
-                 <p class="muted">Đang tải bảng đối chiếu thuật toán...</p>
+                 <p class="muted">Loading the algorithm comparison table...</p>
                </div>
              </details>`
           : ""
@@ -392,36 +383,36 @@ export class WarehouseWorkspace {
           ? `<div class="card" id="energy-path-card">
                <div class="card-header">
                  <div>
-                   <h3 class="card-title">Tìm đường có pin (truy vấn độc lập M2)</h3>
-                   <p class="card-subtitle">Giải bài toán con 1b trên không gian trạng thái (ô, pin) có cắt tỉa energy map và cắt tỉa trội — độc lập với bộ lập lịch.</p>
+                   <h3 class="card-title">Battery-aware path search (standalone query)</h3>
+                   <p class="card-subtitle">Solves subproblem 1b over (cell, battery) states with energy-map and dominance pruning, independently of the scheduler.</p>
                  </div>
                </div>
                <div class="ep-form-grid" id="energy-ep-form">
-                 <label class="ep-field">Điểm xuất phát
+                 <label class="ep-field">Start
                    <select id="energy-ep-start"></select>
                  </label>
-                 <label class="ep-field ep-custom-start hidden">Hàng S
+                 <label class="ep-field ep-custom-start hidden">Row S
                    <input id="energy-ep-start-r" type="number" min="0" value="3">
                  </label>
-                 <label class="ep-field ep-custom-start hidden">Cột S
+                 <label class="ep-field ep-custom-start hidden">Column S
                    <input id="energy-ep-start-c" type="number" min="0" value="4">
                  </label>
-                 <label class="ep-field">Điểm đích
+                 <label class="ep-field">Goal
                    <select id="energy-ep-goal"></select>
                  </label>
-                 <label class="ep-field ep-custom-goal hidden">Hàng G
+                 <label class="ep-field ep-custom-goal hidden">Row G
                    <input id="energy-ep-goal-r" type="number" min="0" value="7">
                  </label>
-                 <label class="ep-field ep-custom-goal hidden">Cột G
+                 <label class="ep-field ep-custom-goal hidden">Column G
                    <input id="energy-ep-goal-c" type="number" min="0" value="4">
                  </label>
-                 <label class="ep-field">Pin đầu (b_start)
+                 <label class="ep-field">Initial battery (b_start)
                    <input id="energy-ep-bstart" type="number" min="0" value="5">
                  </label>
-                 <label class="ep-field">B_max (theo robot)
+                 <label class="ep-field">B_max (from robot)
                    <select id="energy-ep-robot"></select>
                  </label>
-                 <label class="ep-field">Thuật toán
+                 <label class="ep-field">Algorithm
                    <select id="energy-ep-algo">
                      <option value="astar" selected>A*</option>
                      <option value="ucs">UCS</option>
@@ -431,13 +422,13 @@ export class WarehouseWorkspace {
                    </select>
                  </label>
                  <label class="inline-field" style="padding-bottom:6px;">
-                   <input id="energy-ep-prune-map" type="checkbox" checked> <span data-explain="prune_energy_map">Cắt tỉa energy map</span>
+                   <input id="energy-ep-prune-map" type="checkbox" checked> <span data-explain="prune_energy_map">Energy-map pruning</span>
                  </label>
                  <label class="inline-field" style="padding-bottom:6px;">
-                   <input id="energy-ep-prune-dom" type="checkbox" checked> <span data-explain="prune_dominance">Cắt tỉa trội</span>
+                   <input id="energy-ep-prune-dom" type="checkbox" checked> <span data-explain="prune_dominance">Dominance pruning</span>
                  </label>
-                 <button id="energy-ep-submit" type="button" class="btn btn-primary">🔍 Tìm đường có pin</button>
-                 <button id="energy-ep-compare" type="button" class="btn">Chạy cả 5</button>
+                 <button id="energy-ep-submit" type="button" class="btn btn-primary">🔍 Find battery-aware path</button>
+                 <button id="energy-ep-compare" type="button" class="btn">Run all 5</button>
                </div>
                <div id="energy-ep-error" class="alert alert-error hidden"></div>
                <div id="energy-ep-compare-table"></div>
@@ -492,11 +483,10 @@ export class WarehouseWorkspace {
 
     window.addEventListener("mouseup", this._boundMouseUp);
 
-    // Undo / Redo / Reset / Tour / Blank / Resize
+    // Undo / Redo / Reset / Blank / Resize
     this._el("btn-undo").addEventListener("click", () => this.undo());
     this._el("btn-redo").addEventListener("click", () => this.redo());
     this._el("btn-reset").addEventListener("click", () => this.resetToDefault());
-    this._el("btn-tour").addEventListener("click", () => this.toggleTour());
     this._el("btn-blank").addEventListener("click", () => this._createBlankWarehouse());
     this._el("btn-resize").addEventListener("click", () => this._resizeGrid());
 
@@ -657,7 +647,7 @@ export class WarehouseWorkspace {
       cmpHtml = `<div class="step-banner-cmp" id="${this._id("step-comparison")}">${escapeHtml(cmp.text)}</div>`;
     }
     banner.innerHTML = `
-      <div class="step-banner-head">Đang chạy: ${escapeHtml(step.title)}</div>
+      <div class="step-banner-head">Running: ${escapeHtml(step.title)}</div>
       <div>${escapeHtml(step.note)}</div>
       ${cmpHtml}
     `;
@@ -911,7 +901,7 @@ export class WarehouseWorkspace {
     const isEnergy = this.mode === "energy";
 
     const blank = {
-      name: isEnergy ? "kho_trong_pin" : "kho_trong_base",
+      name: isEnergy ? "blank_extended" : "blank_standard",
       grid,
       terrain: { "#": "shelf", ".": "normal", "~": "slow" },
       cost: { normal: 1, slow: 5 },
@@ -1070,7 +1060,7 @@ export class WarehouseWorkspace {
     try {
       text = await file.text();
     } catch (err) {
-      this._showIoError(`Không đọc được tệp JSON: ${err.message || err}`);
+      this._showIoError(`Could not read the JSON file: ${err.message || err}`);
       return;
     }
 
@@ -1078,7 +1068,7 @@ export class WarehouseWorkspace {
     try {
       parsed = JSON.parse(text);
     } catch (err) {
-      this._showIoError(`Tệp tải lên không phải JSON hợp lệ: ${err.message}`);
+      this._showIoError(`The uploaded file is not valid JSON: ${err.message}`);
       return;
     }
 
@@ -1086,13 +1076,13 @@ export class WarehouseWorkspace {
       await this.client.call("check_instance", text);
     } catch (err) {
       if (err instanceof CancelledError || err.cancelled) return;
-      this._showIoError(`Tệp JSON không hợp lệ (giữ nguyên kho cũ):\n${err.message || err}`);
+      this._showIoError(`Invalid instance file (the current warehouse is kept):\n${err.message || err}`);
       return;
     }
 
     if (this.mode === "energy" && (!parsed.energy || parsed.energy.enabled !== true)) {
       this._showIoError(
-        "Tab Base + pin yêu cầu instance có khối 'energy' đang bật (enabled: true). Kho cũ được giữ nguyên."
+        "The Extended tab needs an instance whose 'energy' block is on (enabled: true). The current warehouse is kept."
       );
       return;
     }
@@ -1202,7 +1192,7 @@ export class WarehouseWorkspace {
     table.className = "data-table";
     table.innerHTML = `<thead><tr>
       <th>Robot</th>
-      <th><span data-explain="available">Slot sẵn sàng</span></th>
+      <th><span data-explain="available">Available slots</span></th>
       ${isEnergy ? '<th><span data-explain="b_max">B_max</span></th><th><span data-explain="b0">b₀</span></th>' : ""}
       <th></th>
     </tr></thead>`;
@@ -1277,7 +1267,7 @@ export class WarehouseWorkspace {
       btnDel.type = "button";
       btnDel.className = "btn btn-xs";
       btnDel.textContent = "×";
-      btnDel.title = `Xoá robot ${robot.id}`;
+      btnDel.title = `Remove robot ${robot.id}`;
       btnDel.disabled = this.instance.robots.length <= 1;
       btnDel.addEventListener("click", () => {
         this._mutateInstance((cur) => {
@@ -1309,7 +1299,7 @@ export class WarehouseWorkspace {
     const wrap = this.container.querySelector("#energy-stations-editor");
     const stations = energy.stations || [];
     if (stations.length === 0) {
-      wrap.innerHTML = '<p class="muted">Chưa có trạm sạc. Chọn công cụ <strong>Trạm sạc</strong> và bấm vào ô thường trên bản đồ để đặt trạm.</p>';
+      wrap.innerHTML = '<p class="muted">No charging stations yet. Pick the <strong>Station</strong> tool and click a normal cell on the map to place one.</p>';
       return;
     }
 
@@ -1317,7 +1307,7 @@ export class WarehouseWorkspace {
     const width = height > 0 ? this.instance.grid[0].length : 0;
     const table = document.createElement("table");
     table.className = "data-table";
-    table.innerHTML = "<thead><tr><th>Trạm</th><th>Hàng</th><th>Cột</th><th>Bật</th><th></th></tr></thead>";
+    table.innerHTML = "<thead><tr><th>Station</th><th>Row</th><th>Column</th><th>On</th><th></th></tr></thead>";
     const tbody = document.createElement("tbody");
 
     stations.forEach((st, idx) => {
@@ -1391,7 +1381,7 @@ export class WarehouseWorkspace {
     const wrap = this._el("tasks-editor");
     const tasks = this.instance.tasks || [];
     if (tasks.length === 0) {
-      wrap.innerHTML = '<p class="muted">Chưa có task nào. Chọn công cụ <strong>Task</strong> và bấm vào bản đồ để thêm.</p>';
+      wrap.innerHTML = '<p class="muted">No tasks yet. Pick the <strong>Task</strong> tool and click the map to add one.</p>';
       return;
     }
 
@@ -1405,8 +1395,8 @@ export class WarehouseWorkspace {
     const table = document.createElement("table");
     table.className = "data-table";
     table.innerHTML = `<thead><tr>
-      <th>Task</th><th>Ô lấy</th><th><span data-explain="eligible">Robot được phép</span></th>
-      <th><span data-explain="window">Cửa sổ [e, l]</span></th><th><span data-explain="precedence">Làm sau</span></th><th></th>
+      <th>Task</th><th>Pickup cell</th><th><span data-explain="eligible">Eligible robots</span></th>
+      <th><span data-explain="window">Window [e, l]</span></th><th><span data-explain="precedence">After</span></th><th></th>
     </tr></thead>`;
     const tbody = document.createElement("tbody");
 
@@ -1527,7 +1517,7 @@ export class WarehouseWorkspace {
       btnDel.type = "button";
       btnDel.className = "btn btn-xs";
       btnDel.textContent = "×";
-      btnDel.title = `Xoá task ${task.id}`;
+      btnDel.title = `Remove task ${task.id}`;
       btnDel.addEventListener("click", () => {
         this._mutateInstance((cur) => {
           const removedId = cur.tasks[tIdx].id;
@@ -1556,7 +1546,7 @@ export class WarehouseWorkspace {
     const planBtn = this._el("btn-plan");
     if (ok) {
       box.className = "validation-box validation-ok";
-      box.textContent = "✓ Dữ liệu kho hợp lệ.";
+      box.textContent = "✓ Warehouse data is valid.";
       planBtn.disabled = false;
     } else {
       box.className = "validation-box validation-err";
@@ -1579,7 +1569,7 @@ export class WarehouseWorkspace {
         await this.client.call("check_instance", jsonStr);
         if (seq !== this._editSeq) return;
         if (this.mode === "energy" && (!this.instance.energy || !this.instance.energy.enabled)) {
-          this._setValidationState(false, "Chế độ Base + pin yêu cầu energy.enabled = true.");
+          this._setValidationState(false, "Extended mode requires energy.enabled = true.");
           return;
         }
         this._setValidationState(true);
@@ -1650,7 +1640,7 @@ export class WarehouseWorkspace {
         const root = this._el("results-root");
         const msg = document.createElement("div");
         msg.className = "alert alert-warn";
-        msg.textContent = "Đã dừng phép tính lập lịch theo yêu cầu. Dữ liệu kho vẫn được giữ nguyên.";
+        msg.textContent = "Planning was stopped at your request. The warehouse data is unchanged.";
         root.prepend(msg);
         return null;
       }
@@ -1669,14 +1659,14 @@ export class WarehouseWorkspace {
       opts.push({ value: `task:${t.id}`, label: `Task ${t.id} [${t.pickup[0]}, ${t.pickup[1]}]`, cell: t.pickup });
     }
     for (const s of (inst.energy && inst.energy.stations) || []) {
-      const stLabel = s.active ? "bật" : "tắt";
+      const stLabel = s.active ? "on" : "off";
       opts.push({
         value: `station:${s.id}`,
-        label: `Trạm ${s.id} [${s.cell[0]}, ${s.cell[1]}] (${stLabel})`,
+        label: `Station ${s.id} [${s.cell[0]}, ${s.cell[1]}] (${stLabel})`,
         cell: s.cell,
       });
     }
-    opts.push({ value: "__custom__", label: "Tọa độ tuỳ chọn", cell: null });
+    opts.push({ value: "__custom__", label: "Custom coordinates", cell: null });
     return opts;
   }
 
@@ -1809,7 +1799,7 @@ export class WarehouseWorkspace {
     }
   }
 
-  // ---------- Đồng bộ hoạt hình robot & thuyết minh kịch bản (Phase 2) ----------
+  // ---------- Đồng bộ hoạt hình robot (Phase 2) ----------
 
   _onAnimationFrame(frame) {
     this.lastFrame = frame;
@@ -1830,104 +1820,6 @@ export class WarehouseWorkspace {
     }
   }
 
-  setTourEntries(entries) {
-    this.tourEntries = Array.isArray(entries) ? entries : [];
-    if (this.tourActive) {
-      this._renderTourPanel();
-    }
-  }
-
-  toggleTour() {
-    if (this.tourActive) {
-      this.closeTour();
-    } else {
-      this.startTour(0);
-    }
-  }
-
-  async startTour(index = 0) {
-    if (!this.tourEntries.length) return;
-    this.tourActive = true;
-    this._el("btn-tour").classList.add("active-step");
-    await this._goToTourStep(index);
-  }
-
-  closeTour() {
-    this.tourActive = false;
-    this._el("btn-tour").classList.remove("active-step");
-    const panel = this._el("tour-panel");
-    panel.classList.add("hidden");
-    panel.innerHTML = "";
-  }
-
-  async _goToTourStep(idx) {
-    if (!this.tourEntries.length) return;
-    this.tourIndex = Math.max(0, Math.min(this.tourEntries.length - 1, idx));
-    const entry = this.tourEntries[this.tourIndex];
-    if (entry && entry.step_id) {
-      await this.applyDemoStep(entry.step_id);
-    }
-    this._renderTourPanel();
-  }
-
-  _renderTourPanel() {
-    const panel = this._el("tour-panel");
-    if (!this.tourActive || !this.tourEntries.length) {
-      panel.classList.add("hidden");
-      return;
-    }
-    const entry = this.tourEntries[this.tourIndex];
-    const step = this.steps.find((s) => s.id === entry.step_id);
-    const total = this.tourEntries.length;
-
-    panel.classList.remove("hidden");
-    panel.innerHTML = `
-      <div class="tour-head">
-        <div>
-          <span class="tour-badge">🎙 Chế độ Thuyết minh · Bước ${this.tourIndex + 1} / ${total}</span>
-          <strong style="margin-left:8px;">${escapeHtml(entry.title)}</strong>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button id="${this._id("tour-prev")}" type="button" class="btn btn-xs" ${this.tourIndex === 0 ? "disabled" : ""}>◀ Lùi</button>
-          <button id="${this._id("tour-next")}" type="button" class="btn btn-primary btn-xs" ${this.tourIndex >= total - 1 ? "disabled" : ""}>Tiếp ▶</button>
-          <button id="${this._id("tour-close")}" type="button" class="btn btn-xs">✕ Đóng</button>
-        </div>
-      </div>
-      ${step ? `<div class="tour-note"><strong>Tóm tắt bước:</strong> ${escapeHtml(step.note)}</div>` : ""}
-      <div class="tour-point"><strong>Chỉ vào đâu trên màn hình:</strong> ${escapeHtml(entry.point_at)}</div>
-    `;
-
-    panel.querySelector(`#${this._id("tour-prev")}`).addEventListener("click", () => {
-      this._goToTourStep(this.tourIndex - 1);
-    });
-    panel.querySelector(`#${this._id("tour-next")}`).addEventListener("click", () => {
-      this._goToTourStep(this.tourIndex + 1);
-    });
-    panel.querySelector(`#${this._id("tour-close")}`).addEventListener("click", () => {
-      this.closeTour();
-    });
-  }
-
-  async setEnergyLayer(on) {
-    if (this.mode !== "energy") return;
-    const chk = this._el("chk-energy-layer");
-    this.showEnergyLayer = Boolean(on);
-    if (chk) chk.checked = this.showEnergyLayer;
-    if (this.showEnergyLayer) {
-      await this._refreshEnergyLayer();
-    } else {
-      this.energyLayerMatrix = null;
-      this._renderGrid();
-    }
-  }
-
-  async runEnergyPath() {
-    if (this.mode !== "energy") return;
-    await this._runEnergyPathQuery();
-    const card = this.container.querySelector("#energy-path-card");
-    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
   // ---------- MS16: so sánh 5 thuật toán, bảng khả dụng và đánh dấu thanh đỉnh ----------
 
   _initTopBarNonOptimalBadge() {
@@ -1941,7 +1833,7 @@ export class WarehouseWorkspace {
       badge = document.createElement("span");
       badge.id = "global-algo-nonopt-badge";
       badge.className = "algo-nonopt-badge hidden";
-      badge.textContent = "không tối ưu thời gian";
+      badge.textContent = "not time-optimal";
       const label = algoSel.closest("label") || algoSel.parentElement;
       if (label) {
         label.appendChild(badge);
@@ -1973,7 +1865,7 @@ export class WarehouseWorkspace {
     } catch (err) {
       const body = this.container.querySelector("#energy-algo-matrix-body");
       if (body) {
-        body.innerHTML = `<p class="muted">Không tải được bảng đối chiếu thuật toán: ${escapeHtml(err.message || err)}</p>`;
+        body.innerHTML = `<p class="muted">Could not load the algorithm comparison table: ${escapeHtml(err.message || err)}</p>`;
       }
     }
   }
@@ -1997,7 +1889,7 @@ export class WarehouseWorkspace {
     body.innerHTML = `
       <div class="data-table-wrap">
         <table class="data-table algo-matrix-table">
-          <thead><tr><th>Thuật toán / Phương pháp</th>${headCells}</tr></thead>
+          <thead><tr><th>Algorithm / Method</th>${headCells}</tr></thead>
           <tbody>${bodyRows}</tbody>
         </table>
       </div>
@@ -2059,7 +1951,7 @@ export class WarehouseWorkspace {
       label.textContent = "";
       return;
     }
-    label.textContent = `Đang xem lộ trình của: ${ALGO_DISPLAY[this.previewAlgo] || this.previewAlgo}`;
+    label.textContent = `Showing the routes of: ${ALGO_DISPLAY[this.previewAlgo] || this.previewAlgo}`;
     banner.classList.remove("hidden");
   }
 

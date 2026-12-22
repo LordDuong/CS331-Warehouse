@@ -1,6 +1,7 @@
-"""Experiment 3+ — Pin, đội robot và trạm sạc: 5 phần trên cùng mã nguồn Base + pin (đặc tả §16.2).
+"""Experiment 4 — Pin, đội robot và trạm sạc: 3 phần trên cùng mã nguồn bản Extended (đặc tả §16.2).
 
-Gộp Exp 3+ (ngưỡng pin) và Exp 5+ (quy mô đội robot) cũ thành một thí nghiệm năm phần:
+Tên module và tiền tố ``exp3p`` được giữ nguyên cho ổn định tên tệp; tên hiển thị là "Exp 4".
+
 - Phần A (battery threshold): 30 instance 10×10 khả thi ở bản Base (4 task, 2 robot, 3 slot,
   1 trạm), quét 15 mức ``α ∈ {0.5, 0.75, …, 4.0}`` với ``B_max = max(1, round(α × mean_rt))``,
   giải bằng cả 3 phương pháp CSP (cộng ``mac`` nếu có), tìm vùng khó nhất; kèm các mốc kiểm
@@ -10,16 +11,10 @@ Gộp Exp 3+ (ngưỡng pin) và Exp 5+ (quy mô đội robot) cũ thành một 
 - Phần C (station sharing): 2 robot, 3 slot, tăng khối lượng ``N ∈ {2..6}`` trên cùng bản đồ
   và cùng ``B_max`` (tính từ round trip TB của đủ 6 task), so sánh 4 cấu hình trạm
   ``(0,1), (1,1), (2,1), (1,2)`` ở ``α ∈ {1.5, 2.5}`` kèm phân bố chẩn đoán 5 bước.
-- Phần D (station placement): thử đặt 1 trạm sạc trên mọi ô thường khả dụng (khác depot và
-  mọi pickup), ghi trạng thái, chẩn đoán và đặc trưng hình học (``t_depot_station``,
-  ``mean_t_station_pickup``, ``mean_detour``) cùng dòng cơ sở không trạm.
-- Phần E (leg algorithm): lập lịch trên cùng bộ kho bằng cả 5 thuật toán tìm đường
-  (``bfs, dfs, ucs, greedy, astar``) ở ``α ∈ {1.5, 2.0, 2.5, 3.0}``, đo tỷ lệ khả thi,
-  phút di chuyển, phút dư và số vi phạm bất đẳng thức tam giác (``ui.leg_quality``).
 
 Seed của lượt rút ``idx`` trong phần ``P``: ``base_seed * 1_000_000 + PART_OFFSETS[P] + idx``;
 lượt rút có CSP Base không ``solved`` (``bt_mrv_fc``, ngoài phép đo) bị bỏ qua và đếm vào
-``attrs["skipped_base_infeasible"]``. Các offset giữ nguyên như Exp 3+/5+ cũ nên số liệu tái lập.
+``attrs["skipped_base_infeasible"]``. Các offset giữ nguyên nên số liệu tái lập.
 
 Quy ước cột chuẩn:
 - Cột ``cost`` trong Phần C lưu tổng ``charge_minutes`` của phương án ``solved`` (để ``summarize``
@@ -38,9 +33,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import pandas as pd
-from matplotlib.colors import ListedColormap
 from matplotlib.figure import Figure
-from matplotlib.patches import Patch
 
 from experiments.common import (
     PALETTE,
@@ -52,8 +45,6 @@ from experiments.common import (
     style_axes,
     write_csv,
 )
-from experiments.exp1_search import ALGO_COLORS, ALGO_LABELS, ALGO_STYLES
-from ui.leg_quality import ALGO_ORDER, leg_quality, plan_summary_row
 from warehouse import instance_io
 from warehouse.csp import METHODS, solve
 from warehouse.demo import ENERGY_CHECKPOINTS, energy_default
@@ -76,13 +67,6 @@ EXTRA_COLUMNS: tuple[str, ...] = (
     "alpha",
     "B_max",
     "utilisation",
-    "station_cell",
-    "t_depot_station",
-    "mean_t_station_pickup",
-    "mean_detour",
-    "travel_minutes",
-    "extra_minutes",
-    "n_triangle_violations",
     "diagnosis",
     "scan_upper_bound",
 )
@@ -91,17 +75,13 @@ CHART_NAMES: tuple[str, ...] = (
     "hardness",
     "fleet",
     "sharing",
-    "placement",
-    "algorithms",
 )
-PARTS: tuple[str, ...] = ("A", "B", "C", "D", "E")
+PARTS: tuple[str, ...] = ("A", "B", "C")
 
 PART_OFFSETS: dict[str, int] = {
     "A": 300_000,
     "B": 500_000,
     "C": 510_000,
-    "D": 520_000,
-    "E": 530_000,
 }
 
 METHOD_ORDER: tuple[str, ...] = tuple(METHODS)
@@ -118,7 +98,7 @@ _MAX_DRAW_MULTIPLIER = 100
 _GRID_SIZE = 10
 _CSP_METHOD = "bt_mrv_fc"
 
-# Cấu hình Phần A (ngưỡng pin; bộ sinh giữ xác suất ràng buộc phụ mặc định như Exp 3+ cũ)
+# Cấu hình Phần A (ngưỡng pin; bộ sinh giữ xác suất ràng buộc phụ mặc định của bộ sinh)
 _A_N_TASKS = 4
 _A_N_ROBOTS = 2
 _A_N_SLOTS = 3
@@ -151,27 +131,10 @@ _C_QUICK_N: tuple[int, ...] = (2, 4)
 _C_SETUPS: tuple[tuple[int, int], ...] = ((0, 1), (1, 1), (2, 1), (1, 2))
 _C_ALPHAS: tuple[float, ...] = (1.5, 2.5)
 
-# Cấu hình Phần D
-_D_N_TASKS = 4
-_D_N_SLOTS = 3
-_D_N_ROBOTS = 2
-_D_N_STATIONS = 1
-_D_ALPHA = 1.5
-
-# Cấu hình Phần E
-_E_N_TASKS = 4
-_E_N_SLOTS = 3
-_E_N_ROBOTS = 2
-_E_N_STATIONS = 1
-_E_FULL_ALPHAS: tuple[float, ...] = (1.5, 2.0, 2.5, 3.0)
-_E_QUICK_ALPHAS: tuple[float, ...] = (1.5, 3.0)
-
-# Số lượng instance & giới hạn thời gian cho Phần B–E (Phần A có cấu hình riêng ở trên)
+# Số lượng instance & giới hạn thời gian cho Phần B–C (Phần A có cấu hình riêng ở trên)
 _FULL_N_INST = 20
-_FULL_N_INST_D = 10
 _FULL_TIME_LIMIT_S = 3.0
 _QUICK_N_INST = 2
-_QUICK_N_INST_D = 1
 _QUICK_TIME_LIMIT_S = 1.0
 
 
@@ -207,7 +170,7 @@ def _mean_round_trip(instance: Instance, legs: LegTable) -> float:
         out_leg = legs[("depot", task.id)]
         back_leg = legs[(task.id, "depot")]
         if out_leg.energy is None or back_leg.energy is None:
-            raise ValueError(f"Task '{task.id}' không liên thông với depot trong Exp 3+.")
+            raise ValueError(f"Task '{task.id}' không liên thông với depot trong Exp 4.")
         rts.append(out_leg.energy + back_leg.energy)
     return sum(rts) / len(rts)
 
@@ -224,12 +187,11 @@ def _make_variant(
     n_stations: int | None = None,
     n_tasks: int | None = None,
     rho: int | None = None,
-    station_cell: tuple[int, int] | None = None,
 ) -> Instance:
     """Tạo biến thể từ ``base`` qua ``instance_io.to_dict`` → sửa → ``from_dict`` (§4.1).
 
     Giữ ``n_robots`` robot đầu, ``n_stations`` trạm đầu, ``n_tasks`` task đầu, cập nhật
-    ``eligible``/``after`` tương ứng và (tùy chọn) đổi ``rho`` hoặc vị trí trạm đầu tiên.
+    ``eligible``/``after`` tương ứng và (tùy chọn) đổi ``rho``.
     """
     data = instance_io.to_dict(base)
 
@@ -253,10 +215,6 @@ def _make_variant(
             energy["stations"] = energy["stations"][:n_stations]
         if rho is not None:
             energy["rho"] = rho
-        if station_cell is not None:
-            if not energy["stations"]:
-                raise ValueError("Không có trạm sạc nào để di chuyển trong biến thể.")
-            energy["stations"][0]["cell"] = [station_cell[0], station_cell[1]]
 
     return instance_io.from_dict(data)
 
@@ -280,7 +238,7 @@ def _draw_base_feasible(
     while len(kept) < target:
         if idx >= max_draws:
             raise RuntimeError(
-                f"Không tìm đủ {target} instance Base-feasible cho Exp 3+ Phần {part} "
+                f"Không tìm đủ {target} instance Standard-feasible cho Exp 4 Phần {part} "
                 f"sau {max_draws} lượt rút (seed={base_seed})."
             )
         inst_seed = _part_seed(base_seed, part, idx)
@@ -393,7 +351,7 @@ def _run_part_a(
     while kept < target:
         if idx >= max_draws:
             raise RuntimeError(
-                f"Không tìm đủ {target} instance Base-feasible cho Exp 3+ Phần A "
+                f"Không tìm đủ {target} instance Standard-feasible cho Exp 4 Phần A "
                 f"sau {max_draws} lượt rút (seed={base_seed})."
             )
         inst_seed = _part_seed(base_seed, "A", idx)
@@ -685,231 +643,8 @@ def _run_part_c(
     return rows, skipped
 
 
-def _run_part_d(
-    base_seed: int,
-    *,
-    quick: bool,
-    time_limit_s: float,
-) -> tuple[list[dict[str, Any]], int]:
-    """Chạy Phần D — Quét vị trí đặt 1 trạm sạc trên mọi ô thường khả dụng (đặc tả §16.2)."""
-    target = _QUICK_N_INST_D if quick else _FULL_N_INST_D
-
-    draws, skipped = _draw_base_feasible(
-        base_seed=base_seed,
-        part="D",
-        target=target,
-        n_tasks=_D_N_TASKS,
-        n_robots=_D_N_ROBOTS,
-        n_slots=_D_N_SLOTS,
-        n_stations=_D_N_STATIONS,
-        time_limit_s=time_limit_s,
-    )
-
-    rows: list[dict[str, Any]] = []
-    for inst_seed, base_inst, base_legs in draws:
-        mean_rt = _mean_round_trip(base_inst, base_legs)
-        b_max = _b_max_from_alpha(_D_ALPHA, mean_rt)
-
-        # Dòng cơ sở không có trạm sạc (stations = 0)
-        no_st_inst = with_battery(_make_variant(base_inst, n_stations=0), B_max=b_max)
-        base_plan = plan_energy(
-            no_st_inst,
-            algo="astar",
-            method=_CSP_METHOD,
-            time_limit_s=time_limit_s,
-        )
-        base_diag = (
-            base_plan.diagnosis.code
-            if base_plan.diagnosis is not None
-            else ("inconclusive" if base_plan.status == "timeout" else "")
-        )
-        rows.append(
-            {
-                "exp": "exp3p",
-                "instance_id": f"exp3p-D-baseline-seed{inst_seed}",
-                "seed": inst_seed,
-                "size": _GRID_SIZE,
-                "algo_or_method": _CSP_METHOD,
-                "status": base_plan.status,
-                "calls": int(base_plan.stats.get("calls", 0)),
-                "backtracks": int(base_plan.stats.get("backtracks", 0)),
-                "time_ms": float(base_plan.stats.get("time_ms", 0.0)),
-                "part": "D",
-                "robots": _D_N_ROBOTS,
-                "stations": 0,
-                "rho": 1,
-                "n_tasks": _D_N_TASKS,
-                "n_slots": _D_N_SLOTS,
-                "alpha": _D_ALPHA,
-                "B_max": b_max,
-                "station_cell": "",
-                "diagnosis": base_diag,
-            }
-        )
-
-        # Mọi ô thường '.' khác depot và mọi pickup
-        occupied = {base_inst.depot, *(t.pickup for t in base_inst.tasks)}
-        station_id = base_inst.energy.stations[0].id if base_inst.energy else "K1"
-        n_rows = len(base_inst.grid)
-        n_cols = len(base_inst.grid[0])
-
-        for r in range(n_rows):
-            for c in range(n_cols):
-                if base_inst.grid[r][c] != "." or (r, c) in occupied:
-                    continue
-                variant = with_battery(
-                    _make_variant(base_inst, station_cell=(r, c)),
-                    B_max=b_max,
-                )
-                legs = build_leg_table(variant, "astar")
-                dep_leg = legs[("depot", station_id)]
-                t_dep_st: int | str = dep_leg.time if dep_leg.time is not None else ""
-
-                st_pickup_times: list[int] = []
-                detours: list[int] = []
-                all_reachable = dep_leg.time is not None
-                for task in variant.tasks:
-                    sp_leg = legs[(station_id, task.id)]
-                    dp_leg = legs[("depot", task.id)]
-                    if sp_leg.time is None or dp_leg.time is None or dep_leg.time is None:
-                        all_reachable = False
-                        break
-                    st_pickup_times.append(sp_leg.time)
-                    detours.append(dep_leg.time + sp_leg.time - dp_leg.time)
-
-                mean_sp: float | str = (
-                    round(sum(st_pickup_times) / len(st_pickup_times), 4) if all_reachable else ""
-                )
-                mean_det: float | str = (
-                    round(sum(detours) / len(detours), 4) if all_reachable else ""
-                )
-
-                plan = plan_energy(
-                    variant,
-                    algo="astar",
-                    method=_CSP_METHOD,
-                    time_limit_s=time_limit_s,
-                )
-                diag_code = (
-                    plan.diagnosis.code
-                    if plan.diagnosis is not None
-                    else ("inconclusive" if plan.status == "timeout" else "")
-                )
-                rows.append(
-                    {
-                        "exp": "exp3p",
-                        "instance_id": f"exp3p-D-r{r}c{c}-seed{inst_seed}",
-                        "seed": inst_seed,
-                        "size": _GRID_SIZE,
-                        "algo_or_method": _CSP_METHOD,
-                        "status": plan.status,
-                        "calls": int(plan.stats.get("calls", 0)),
-                        "backtracks": int(plan.stats.get("backtracks", 0)),
-                        "time_ms": float(plan.stats.get("time_ms", 0.0)),
-                        "part": "D",
-                        "robots": _D_N_ROBOTS,
-                        "stations": 1,
-                        "rho": 1,
-                        "n_tasks": _D_N_TASKS,
-                        "n_slots": _D_N_SLOTS,
-                        "alpha": _D_ALPHA,
-                        "B_max": b_max,
-                        "station_cell": f"{r},{c}",
-                        "t_depot_station": t_dep_st,
-                        "mean_t_station_pickup": mean_sp,
-                        "mean_detour": mean_det,
-                        "diagnosis": diag_code,
-                    }
-                )
-
-    return rows, skipped
-
-
-def _run_part_e(
-    base_seed: int,
-    *,
-    quick: bool,
-    time_limit_s: float,
-) -> tuple[list[dict[str, Any]], int]:
-    """Chạy Phần E — Ảnh hưởng của 5 thuật toán tìm chặng tới pin và khả thi (đặc tả §16.2)."""
-    target = _QUICK_N_INST if quick else _FULL_N_INST
-    alphas = _E_QUICK_ALPHAS if quick else _E_FULL_ALPHAS
-
-    draws, skipped = _draw_base_feasible(
-        base_seed=base_seed,
-        part="E",
-        target=target,
-        n_tasks=_E_N_TASKS,
-        n_robots=_E_N_ROBOTS,
-        n_slots=_E_N_SLOTS,
-        n_stations=_E_N_STATIONS,
-        time_limit_s=time_limit_s,
-    )
-
-    rows: list[dict[str, Any]] = []
-    for inst_seed, base_inst, opt_legs in draws:
-        mean_rt = _mean_round_trip(base_inst, opt_legs)
-        # Bảng chặng và leg_quality không phụ thuộc B_max nên tính 1 lần mỗi (instance, algo).
-        quality_by_algo: dict[str, dict[str, Any]] = {}
-        for algo in ALGO_ORDER:
-            algo_legs = opt_legs if algo == "astar" else build_leg_table(base_inst, algo)
-            quality_by_algo[algo] = leg_quality(
-                base_inst,
-                algo_legs,
-                algo,
-                optimal_legs=opt_legs,
-            )
-
-        for alpha in alphas:
-            b_max = _b_max_from_alpha(alpha, mean_rt)
-            inst_b = with_battery(base_inst, B_max=b_max)
-            for algo in ALGO_ORDER:
-                plan = plan_energy(
-                    inst_b,
-                    algo=algo,
-                    method=_CSP_METHOD,
-                    time_limit_s=time_limit_s,
-                )
-                row_info = plan_summary_row(inst_b, "energy", algo, plan, quality_by_algo[algo])
-                diag_code = row_info["diagnosis_code"] or (
-                    "inconclusive" if plan.status == "timeout" else ""
-                )
-                travel_min: int | str = (
-                    row_info["travel_minutes"] if row_info["travel_minutes"] is not None else ""
-                )
-                rows.append(
-                    {
-                        "exp": "exp3p",
-                        "instance_id": (
-                            f"exp3p-E-{algo}-a{round(alpha * 100):03d}-seed{inst_seed}"
-                        ),
-                        "seed": inst_seed,
-                        "size": _GRID_SIZE,
-                        "algo_or_method": algo,
-                        "status": plan.status,
-                        "calls": row_info["calls"],
-                        "backtracks": row_info["backtracks"],
-                        "time_ms": row_info["time_ms"],
-                        "part": "E",
-                        "robots": _E_N_ROBOTS,
-                        "stations": _E_N_STATIONS,
-                        "rho": 1,
-                        "n_tasks": _E_N_TASKS,
-                        "n_slots": _E_N_SLOTS,
-                        "alpha": alpha,
-                        "B_max": b_max,
-                        "travel_minutes": travel_min,
-                        "extra_minutes": row_info["extra_minutes"],
-                        "n_triangle_violations": row_info["n_triangle_violations"],
-                        "diagnosis": diag_code,
-                    }
-                )
-
-    return rows, skipped
-
-
 def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
-    """Chạy toàn bộ 5 phần (A–E) của Experiment 3+ (đặc tả §16.2).
+    """Chạy toàn bộ 3 phần (A–C) của Experiment 4 (đặc tả §16.2).
 
     Bảng chặng được tính ngoài phép đo thời gian giải CSP; ``attrs`` giữ số lượt rút bị bỏ
     qua (``skipped_base_infeasible``) và thời gian chạy (``part_elapsed_s``) theo từng phần.
@@ -919,8 +654,6 @@ def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
         "A": lambda: _run_part_a(seed, quick=quick),
         "B": lambda: _run_part_b(seed, quick=quick, time_limit_s=time_limit_s),
         "C": lambda: _run_part_c(seed, quick=quick, time_limit_s=time_limit_s),
-        "D": lambda: _run_part_d(seed, quick=quick, time_limit_s=time_limit_s),
-        "E": lambda: _run_part_e(seed, quick=quick, time_limit_s=time_limit_s),
     }
     rows: list[dict[str, Any]] = []
     skipped: dict[str, int] = {}
@@ -1172,170 +905,17 @@ def _summarize_part_c(df_c: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def _quartile_bucket_summary(
-    cells_df: pd.DataFrame,
-    col: str,
-    prefix: str,
-) -> pd.DataFrame:
-    """Chia cột số ``col`` thành tối đa 4 nhóm tứ phân vị và tính ``share_solved``."""
-    valid = cells_df.dropna(subset=[col]).copy()
-    if valid.empty:
-        return pd.DataFrame()
-    valid[col] = valid[col].astype(float)
-    n_unique = int(valid[col].nunique())
-    if n_unique <= 1:
-        val = float(valid[col].iloc[0])
-        return pd.DataFrame(
-            [
-                {
-                    "part": "D",
-                    "group": f"{prefix}: [{val:.2f}, {val:.2f}]",
-                    "n_instances": len(valid),
-                    "share_solved": round(float((valid["status"] == "solved").mean()), 4),
-                    "baseline_status": "",
-                    "best_cells": "",
-                    "_lo": val,
-                    "_hi": val,
-                }
-            ]
-        )
-
-    q_count = min(4, n_unique)
-    valid["_bin"] = pd.qcut(valid[col], q=q_count, duplicates="drop")
-    rows: list[dict[str, Any]] = []
-    for _interval, grp in valid.groupby("_bin", observed=True):
-        lo = float(grp[col].min())
-        hi = float(grp[col].max())
-        rows.append(
-            {
-                "part": "D",
-                "group": f"{prefix}: [{lo:.2f}, {hi:.2f}]",
-                "n_instances": len(grp),
-                "share_solved": round(float((grp["status"] == "solved").mean()), 4),
-                "baseline_status": "",
-                "best_cells": "",
-                "_lo": lo,
-                "_hi": hi,
-            }
-        )
-    return pd.DataFrame(rows)
-
-
-def _summarize_part_d(df_d: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Tổng hợp Phần D: từng instance, theo nhóm ``mean_detour`` và theo ``t_depot_station``."""
-    if df_d.empty:
-        return pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
-
-    work = df_d.copy()
-    work["stations"] = pd.to_numeric(work["stations"]).astype(int)
-    work["t_depot_station"] = pd.to_numeric(work["t_depot_station"], errors="coerce")
-    work["mean_detour"] = pd.to_numeric(work["mean_detour"], errors="coerce")
-
-    inst_rows: list[dict[str, Any]] = []
-    for sd in sorted({int(x) for x in work["seed"].unique()}):
-        sub = work[work["seed"] == sd]
-        base_rows = sub[sub["stations"] == 0]
-        cell_rows = sub[sub["stations"] == 1]
-        base_status = str(base_rows["status"].iloc[0]) if not base_rows.empty else ""
-        solved_cells = cell_rows[cell_rows["status"] == "solved"].dropna(subset=["mean_detour"])
-        solved_cells = solved_cells.sort_values(
-            ["mean_detour", "t_depot_station", "station_cell"],
-            kind="mergesort",
-        )
-        best_3 = "; ".join(
-            f"({r['station_cell']})[d={float(r['mean_detour']):.2f}]"
-            for _, r in solved_cells.head(3).iterrows()
-        )
-        inst_rows.append(
-            {
-                "part": "D",
-                "group": f"instance:seed{sd}",
-                "n_instances": len(cell_rows),
-                "share_solved": round(float((cell_rows["status"] == "solved").mean()), 4)
-                if not cell_rows.empty
-                else 0.0,
-                "baseline_status": base_status,
-                "best_cells": best_3,
-            }
-        )
-
-    all_cells = work[work["stations"] == 1]
-    detour_df = _quartile_bucket_summary(all_cells, "mean_detour", "detour")
-    depot_df = _quartile_bucket_summary(all_cells, "t_depot_station", "depot")
-    return pd.DataFrame(inst_rows), detour_df, depot_df
-
-
-def _summarize_part_e(df_e: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp Phần E theo ``(algo_or_method, alpha)`` (§4.5)."""
-    if df_e.empty:
-        return pd.DataFrame()
-
-    work = df_e.copy()
-    work["alpha"] = pd.to_numeric(work["alpha"]).astype(float)
-    work["extra_minutes"] = pd.to_numeric(work["extra_minutes"], errors="coerce")
-    work["travel_minutes"] = pd.to_numeric(work["travel_minutes"], errors="coerce")
-    work["n_triangle_violations"] = pd.to_numeric(
-        work["n_triangle_violations"], errors="coerce"
-    ).fillna(0)
-
-    algo_rank = {a: idx for idx, a in enumerate(ALGO_ORDER)}
-    records: list[dict[str, Any]] = []
-    for (algo, alpha), grp in work.groupby(["algo_or_method", "alpha"], sort=True):
-        solved = grp[grp["status"] == "solved"]
-        solved_travel = solved["travel_minutes"].dropna()
-        diags = grp["diagnosis"].fillna("").astype(str)
-        records.append(
-            {
-                "part": "E",
-                "algo_or_method": str(algo),
-                "alpha": float(alpha),
-                "n_instances": len(grp),
-                "share_solved": round(float((grp["status"] == "solved").mean()), 4),
-                "mean_extra_minutes": round(float(grp["extra_minutes"].mean()), 2),
-                "mean_travel_minutes": (
-                    round(float(solved_travel.mean()), 2)
-                    if not solved_travel.empty
-                    else float("nan")
-                ),
-                "share_triangle_violation": round(
-                    float((grp["n_triangle_violations"] >= 1).mean()), 4
-                ),
-                "top_diagnosis": _top_diagnosis(diags[diags != ""].tolist()),
-                "_arank": algo_rank.get(str(algo), 99),
-            }
-        )
-
-    out = pd.DataFrame(records)
-    out = (
-        out.sort_values(["_arank", "alpha"], kind="mergesort")
-        .drop(columns=["_arank"])
-        .reset_index(drop=True)
-    )
-    return out
-
-
 def summarize(df: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp cả 5 phần Exp 3+ thành một bảng duy nhất có cột ``part`` (đặc tả §16.2).
+    """Tổng hợp cả 3 phần Exp 4 thành một bảng duy nhất có cột ``part`` (đặc tả §16.2).
 
     Gắn vào ``summary.attrs``: ``skipped_base_infeasible`` (dict theo phần),
     ``status_disagreements``, ``hardest_alpha``, ``hardest_alpha_by_method``,
-    ``demo_checkpoints`` (Phần A) và các bảng con ``part_a``, ``part_b``, ``part_c``,
-    ``part_d_instances``, ``part_d_detour``, ``part_d_depot``, ``part_e``.
+    ``demo_checkpoints`` (Phần A) và các bảng con ``part_a``, ``part_b``, ``part_c``.
     """
     sum_a, info_a = _summarize_part_a(df[df["part"] == "A"])
     sum_b = _summarize_part_b(df[df["part"] == "B"])
     sum_c = _summarize_part_c(df[df["part"] == "C"])
-    sum_d_inst, sum_d_detour, sum_d_depot = _summarize_part_d(df[df["part"] == "D"])
-    sum_e = _summarize_part_e(df[df["part"] == "E"])
-
-    d_frames = [
-        f.drop(columns=["_lo", "_hi"], errors="ignore")
-        for f in (sum_d_inst, sum_d_detour, sum_d_depot)
-        if not f.empty
-    ]
-    sum_d = pd.concat(d_frames, ignore_index=True) if d_frames else pd.DataFrame()
-
-    non_empty = [f for f in (sum_a, sum_b, sum_c, sum_d, sum_e) if not f.empty]
+    non_empty = [f for f in (sum_a, sum_b, sum_c) if not f.empty]
     combined = pd.concat(non_empty, ignore_index=True) if non_empty else pd.DataFrame()
 
     # Đặt cột "part" đầu tiên để dễ đọc trên CSV và UI.
@@ -1354,10 +934,6 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
     combined.attrs["part_a"] = sum_a
     combined.attrs["part_b"] = sum_b
     combined.attrs["part_c"] = sum_c
-    combined.attrs["part_d_instances"] = sum_d_inst
-    combined.attrs["part_d_detour"] = sum_d_detour
-    combined.attrs["part_d_depot"] = sum_d_depot
-    combined.attrs["part_e"] = sum_e
     return combined
 
 
@@ -1380,7 +956,7 @@ def _plot_threshold(df_a: pd.DataFrame, sum_a: pd.DataFrame, hardest_alpha: Any)
         linewidth=2.3,
         markersize=6,
         color=PALETTE[0],
-        label=f"% khả thi ({METHOD_LABELS.get(ref_method, ref_method)})",
+        label=f"% feasible ({METHOD_LABELS.get(ref_method, ref_method)})",
     )
     if alphas:
         ax_l.fill_between(alphas, pcts, alpha=0.12, color=PALETTE[0])
@@ -1390,12 +966,12 @@ def _plot_threshold(df_a: pd.DataFrame, sum_a: pd.DataFrame, hardest_alpha: Any)
             color="#DC2626",
             linestyle="--",
             linewidth=1.4,
-            label=f"Vùng khó nhất (α = {hardest_alpha:g})",
+            label=f"Hardest region (α = {hardest_alpha:g})",
         )
     ax_l.set_ylim(-3.0, 105.0)
-    ax_l.set_xlabel("Hệ số dung lượng pin α (B_max ≈ α × round trip TB)")
-    ax_l.set_ylabel("Tỷ lệ instance khả thi (%)")
-    ax_l.set_title("Chuyển pha khả thi trên instance ngẫu nhiên", fontsize=11, fontweight="bold")
+    ax_l.set_xlabel("Battery factor α (B_max ≈ α × mean round trip)")
+    ax_l.set_ylabel("Feasible instances (%)")
+    ax_l.set_title("Feasibility transition on random instances", fontsize=11, fontweight="bold")
     ax_l.legend(frameon=False, fontsize=8.5, loc="lower right")
     style_axes(ax_l)
 
@@ -1427,14 +1003,14 @@ def _plot_threshold(df_a: pd.DataFrame, sum_a: pd.DataFrame, hardest_alpha: Any)
             color=STATUS_COLORS.get(st_val, "#334155"),
         )
     ax_r.set_ylim(0.0, 1.22)
-    ax_r.set_yticks([0.15, 1.0], ["Vô nghiệm", "Khả thi"])
+    ax_r.set_yticks([0.15, 1.0], ["Infeasible", "Feasible"])
     ax_r.set_xticks(x_demo, labels, rotation=32, ha="right", fontsize=8.5)
-    ax_r.set_xlabel("Mốc demo (0K: không trạm theo B_max; K: khoảng cách trạm x)")
-    ax_r.set_title("Mốc ngưỡng trên instance demo (§12.2)", fontsize=11, fontweight="bold")
+    ax_r.set_xlabel("Demo checkpoint (0K: no station, by B_max; K: station distance x)")
+    ax_r.set_title("Thresholds on the demo instance", fontsize=11, fontweight="bold")
     style_axes(ax_r)
 
     fig.suptitle(
-        "Exp 3+ (Phần A) — Ngưỡng dung lượng pin: tỷ lệ khả thi và mốc demo",
+        "Exp 4 (Part A) — Battery threshold: feasible share and demo checkpoints",
         fontsize=12,
         y=1.02,
     )
@@ -1467,9 +1043,9 @@ def _plot_hardness(sum_a: pd.DataFrame, hardest_alpha: Any) -> Figure:
         ax_c.set_ylim(bottom=-0.1)
     elif methods:
         ax_c.set_yscale("log")
-    ax_c.set_xlabel("Hệ số dung lượng pin α")
-    ax_c.set_ylabel("Trung vị số lời gọi đệ quy (thang log)")
-    ax_c.set_title("Số lời gọi đệ quy theo α", fontsize=11, fontweight="bold")
+    ax_c.set_xlabel("Battery factor α")
+    ax_c.set_ylabel("Median recursive calls (log scale)")
+    ax_c.set_title("Recursive calls by α", fontsize=11, fontweight="bold")
     style_axes(ax_c)
 
     ax_t = axes[1]
@@ -1491,18 +1067,18 @@ def _plot_hardness(sum_a: pd.DataFrame, hardest_alpha: Any) -> Figure:
             linestyle="--",
             linewidth=1.2,
             alpha=0.8,
-            label=f"Khó nhất (α = {hardest_alpha:g})",
+            label=f"Hardest (α = {hardest_alpha:g})",
         )
     if methods:
         ax_t.set_yscale("log")
-    ax_t.set_xlabel("Hệ số dung lượng pin α")
-    ax_t.set_ylabel("Trung vị thời gian giải (ms, thang log)")
-    ax_t.set_title("Thời gian giải trung vị theo α", fontsize=11, fontweight="bold")
+    ax_t.set_xlabel("Battery factor α")
+    ax_t.set_ylabel("Median solving time (ms, log scale)")
+    ax_t.set_title("Median solving time by α", fontsize=11, fontweight="bold")
     style_axes(ax_t)
 
     handles, labels = ax_t.get_legend_handles_labels()
     fig.suptitle(
-        "Exp 3+ (Phần A) — Độ khó tìm kiếm (dễ – khó – dễ) quanh ngưỡng dung lượng pin",
+        "Exp 4 (Part A) — Search difficulty (easy – hard – easy) around the battery threshold",
         fontsize=12,
         y=0.99,
     )
@@ -1527,13 +1103,13 @@ def _plot_fleet(sum_b: pd.DataFrame) -> Figure:
 
     stations_list = sorted(int(s) for s in sum_b["stations"].unique())
     k_list = sorted(int(k) for k in sum_b["robots"].unique())
-    markers = ("o", "s", "^", "E")
+    markers = ("o", "s", "^", "D")
 
     for idx, s in enumerate(stations_list):
         sub = sum_b[sum_b["stations"] == s].sort_values("robots")
         color = PALETTE[idx % len(PALETTE)]
         marker = markers[idx % len(markers)]
-        label = f"{s} trạm"
+        label = f"{s} station" if s == 1 else f"{s} stations"
 
         valid = sub.dropna(subset=["median_min_alpha"])
         if not valid.empty:
@@ -1594,22 +1170,22 @@ def _plot_fleet(sum_b: pd.DataFrame) -> Figure:
     ax_l.set_xticks(k_list)
     y_min_l, y_max_l = ax_l.get_ylim()
     ax_l.set_ylim(y_min_l - 0.12, y_max_l + 0.14)
-    ax_l.set_xlabel("Số robot (k)")
-    ax_l.set_ylabel("Trung vị α tối thiểu (× chuyến đi-về TB)")
-    ax_l.set_title("Dung lượng pin tối thiểu cần thiết (trên ca khả thi)", fontsize=10.5)
+    ax_l.set_xlabel("Number of robots (k)")
+    ax_l.set_ylabel("Median minimum α (× mean round trip)")
+    ax_l.set_title("Minimum battery capacity needed (feasible cases)", fontsize=10.5)
     ax_l.legend(frameon=False, fontsize=9)
     style_axes(ax_l)
 
     ax_r.set_xticks(k_list)
     ax_r.set_ylim(-4.0, 106.0)
-    ax_r.set_xlabel("Số robot (k)")
-    ax_r.set_ylabel("Tỷ lệ khả thi ở α ≤ 4.0 (%)")
-    ax_r.set_title("Tỷ lệ kho giải được trong ngưỡng α ≤ 4.0", fontsize=10.5)
+    ax_r.set_xlabel("Number of robots (k)")
+    ax_r.set_ylabel("Feasible at α ≤ 4.0 (%)")
+    ax_r.set_title("Share of warehouses solved with α ≤ 4.0", fontsize=10.5)
     ax_r.legend(frameon=False, fontsize=9, loc="lower right")
     style_axes(ax_r)
 
     fig.suptitle(
-        "Exp 3+ (Phần B) — Pin tối thiểu (× chuyến đi-về TB) theo số robot và số trạm",
+        "Exp 4 (Part B) — Minimum battery (× mean round trip) by robots and stations",
         fontsize=12,
         fontweight="bold",
         y=1.01,
@@ -1617,8 +1193,8 @@ def _plot_fleet(sum_b: pd.DataFrame) -> Figure:
     fig.text(
         0.5,
         -0.02,
-        "≤ (điểm rỗng, số trong ngoặc là số kho cận trên): "
-        "trung vị gồm lần quét có timeout (cận trên).",
+        "≤ (hollow marker; the number in brackets counts upper-bound cases): "
+        "the median includes scans with a timeout (upper bound).",
         ha="center",
         fontsize=8.8,
         color="#475569",
@@ -1636,10 +1212,10 @@ def _plot_sharing(sum_c: pd.DataFrame) -> Figure:
         axes = [axes]
 
     setup_meta: dict[tuple[int, int], tuple[str, str, str, str]] = {
-        (0, 1): ("0 trạm", PALETTE[4], "--", "x"),
-        (1, 1): ("1 trạm (ρ=1)", PALETTE[0], "-", "o"),
-        (2, 1): ("2 trạm (ρ=1)", PALETTE[2], "-", "s"),
-        (1, 2): ("1 trạm nhanh (ρ=2)", PALETTE[1], "-.", "^"),
+        (0, 1): ("0 stations", PALETTE[4], "--", "x"),
+        (1, 1): ("1 station (ρ=1)", PALETTE[0], "-", "o"),
+        (2, 1): ("2 stations (ρ=1)", PALETTE[2], "-", "s"),
+        (1, 2): ("1 fast station (ρ=2)", PALETTE[1], "-.", "^"),
     }
 
     for ax, alpha in zip(axes, alphas, strict=True):
@@ -1666,14 +1242,14 @@ def _plot_sharing(sum_c: pd.DataFrame) -> Figure:
 
         ax.set_xticks(ns, tick_labels)
         ax.set_ylim(-4.0, 106.0)
-        ax.set_xlabel("Số task N (mức sử dụng slot N / 6)")
-        ax.set_title(f"α = {alpha:g} (B_max ≈ {alpha:g}× chuyến đi-về TB)", fontsize=10.5)
+        ax.set_xlabel("Number of tasks N (slot utilisation N / 6)")
+        ax.set_title(f"α = {alpha:g} (B_max ≈ {alpha:g}× mean round trip)", fontsize=10.5)
         style_axes(ax)
 
-    axes[0].set_ylabel("Tỷ lệ khả thi (%)")
+    axes[0].set_ylabel("Feasible (%)")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.suptitle(
-        "Exp 3+ (Phần C) — Dùng chung trạm sạc cho 2 robot khi khối lượng N tăng",
+        "Exp 4 (Part C) — Two robots sharing charging stations as the workload N grows",
         fontsize=12,
         fontweight="bold",
         y=0.99,
@@ -1691,207 +1267,8 @@ def _plot_sharing(sum_c: pd.DataFrame) -> Figure:
     return fig
 
 
-def _plot_placement(df_d: pd.DataFrame, sum_d_detour: pd.DataFrame) -> Figure:
-    """Vẽ biểu đồ ``placement`` (Phần D): bản đồ nhiệt instance 0 và khả thi theo nhóm detour."""
-    fig, axes = new_figure(1, 2, figsize=(12.0, 4.9))
-    ax_l, ax_r = axes[0], axes[1]
-
-    # Trái: bản đồ nhiệt instance tiêu biểu (ưu tiên instance đầu tiên có ô solved, fallback 0).
-    seeds_c = sorted({int(s) for s in df_d["seed"].unique()})
-    if seeds_c:
-        seed0 = seeds_c[0]
-        for sd in seeds_c:
-            sub_sd = df_d[(df_d["seed"] == sd) & (pd.to_numeric(df_d["stations"]) == 1)]
-            if (sub_sd["status"] == "solved").any():
-                seed0 = sd
-                break
-        inst0 = energy_instance(
-            seed0,
-            size=_GRID_SIZE,
-            n_tasks=_D_N_TASKS,
-            n_robots=_D_N_ROBOTS,
-            n_slots=_D_N_SLOTS,
-            n_stations=_D_N_STATIONS,
-            eligibility_p=0.0,
-            window_p=0.0,
-            precedence_p=0.0,
-            unavailable_p=0.0,
-        )
-        n_rows = len(inst0.grid)
-        n_cols = len(inst0.grid[0])
-
-        # Mã màu: 0=kệ(#), 1=ô chậm(~), 2=depot/pickup, 3=solved,
-        #         4=station_shortage, 5=chain_battery, 6=task_battery, 7=khác/timeout
-        code_grid = [[7 for _ in range(n_cols)] for _ in range(n_rows)]
-        for r in range(n_rows):
-            for c in range(n_cols):
-                ch = inst0.grid[r][c]
-                if ch == "#":
-                    code_grid[r][c] = 0
-                elif ch == "~":
-                    code_grid[r][c] = 1
-
-        code_grid[inst0.depot[0]][inst0.depot[1]] = 2
-        for task in inst0.tasks:
-            code_grid[task.pickup[0]][task.pickup[1]] = 2
-
-        sub0 = df_d[(df_d["seed"] == seed0) & (pd.to_numeric(df_d["stations"]) == 1)]
-        for _, row in sub0.iterrows():
-            cell_str = str(row["station_cell"])
-            if "," not in cell_str:
-                continue
-            rr, cc = (int(p) for p in cell_str.split(","))
-            st = str(row["status"])
-            diag = str(row["diagnosis"]) if pd.notna(row["diagnosis"]) else ""
-            if st == "solved":
-                code_grid[rr][cc] = 3
-            elif diag == "station_shortage":
-                code_grid[rr][cc] = 4
-            elif diag == "chain_battery":
-                code_grid[rr][cc] = 5
-            elif diag == "task_battery":
-                code_grid[rr][cc] = 6
-            else:
-                code_grid[rr][cc] = 7
-
-        cmap = ListedColormap(
-            [
-                "#334155",  # 0: kệ #
-                "#CBD5E1",  # 1: ô chậm ~
-                "#2563EB",  # 2: depot / pickup
-                "#22C55E",  # 3: solved
-                "#F59E0B",  # 4: station_shortage
-                "#EF4444",  # 5: chain_battery
-                "#A855F7",  # 6: task_battery
-                "#94A3B8",  # 7: khác / timeout
-            ]
-        )
-        ax_l.imshow(code_grid, cmap=cmap, vmin=0, vmax=7, origin="upper")
-
-        # Đường lưới nhẹ + nhãn D, T1..T4, ~
-        ax_l.set_xticks(range(n_cols))
-        ax_l.set_yticks(range(n_rows))
-        ax_l.set_xticks([x - 0.5 for x in range(1, n_cols)], minor=True)
-        ax_l.set_yticks([y - 0.5 for y in range(1, n_rows)], minor=True)
-        ax_l.grid(which="minor", color="#FFFFFF", linewidth=0.8)
-        ax_l.tick_params(which="minor", bottom=False, left=False)
-
-        ax_l.text(
-            inst0.depot[1],
-            inst0.depot[0],
-            "E",
-            ha="center",
-            va="center",
-            color="white",
-            fontweight="bold",
-            fontsize=9,
-        )
-        for task in inst0.tasks:
-            ax_l.text(
-                task.pickup[1],
-                task.pickup[0],
-                task.id,
-                ha="center",
-                va="center",
-                color="white",
-                fontweight="bold",
-                fontsize=8,
-            )
-        for r in range(n_rows):
-            for c in range(n_cols):
-                if inst0.grid[r][c] == "~":
-                    ax_l.text(c, r, "~", ha="center", va="center", color="#334155", fontsize=9)
-
-        legend_items = [
-            Patch(facecolor="#22C55E", label="Khả thi"),
-            Patch(facecolor="#F59E0B", label="Thiếu trạm"),
-            Patch(facecolor="#EF4444", label="Chuỗi pin"),
-            Patch(facecolor="#A855F7", label="Pin task"),
-            Patch(facecolor="#2563EB", label="Depot / Task"),
-            Patch(facecolor="#334155", label="Kệ (#)"),
-            Patch(facecolor="#CBD5E1", label="Ô chậm (~)"),
-        ]
-        ax_l.legend(
-            handles=legend_items,
-            loc="upper center",
-            bbox_to_anchor=(0.5, -0.10),
-            ncol=4,
-            frameon=False,
-            fontsize=7.8,
-        )
-        ax_l.set_title(f"Bản đồ vị trí đặt trạm (seed={seed0})", fontsize=10.5)
-
-    # Phải: tỷ lệ khả thi theo nhóm tứ phân vị mean_detour trên toàn bộ instance.
-    if not sum_d_detour.empty:
-        labels = [str(g).removeprefix("detour: ") for g in sum_d_detour["group"]]
-        pcts = [float(v) * 100.0 for v in sum_d_detour["share_solved"]]
-        xs = list(range(len(labels)))
-        bars = ax_r.bar(xs, pcts, width=0.6, color=PALETTE[0])
-        for bar, pct in zip(bars, pcts, strict=True):
-            ax_r.text(
-                bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + 1.5,
-                f"{pct:.1f}%",
-                ha="center",
-                va="bottom",
-                fontsize=9,
-                fontweight="bold",
-            )
-        ax_r.set_xticks(xs, labels, rotation=15, ha="right", fontsize=8.5)
-        ax_r.set_ylim(0.0, 112.0)
-        ax_r.set_xlabel("Nhóm tứ phân vị độ vòng TB: T(d,k) + T(k,p) − T(d,p) (phút)")
-        ax_r.set_ylabel("Tỷ lệ vị trí khả thi (%)")
-        ax_r.set_title("Tỷ lệ khả thi theo độ vòng trung bình (mọi instance)", fontsize=10.5)
-        style_axes(ax_r)
-
-    fig.suptitle(
-        "Exp 3+ (Phần D) — Ảnh hưởng của vị trí đặt một trạm sạc (α = 1.5)",
-        fontsize=12,
-        fontweight="bold",
-        y=1.01,
-    )
-    fig.tight_layout()
-    return fig
-
-
-def _plot_algorithms(sum_e: pd.DataFrame) -> Figure:
-    """Vẽ biểu đồ ``algorithms`` (Phần E): tỷ lệ khả thi theo α cho 5 thuật toán (§4.5)."""
-    fig, ax = new_figure(1, 1, figsize=(8.8, 4.6))
-
-    for algo in ALGO_ORDER:
-        sub = sum_e[sum_e["algo_or_method"] == algo].sort_values("alpha")
-        if sub.empty:
-            continue
-        ls, mk = ALGO_STYLES.get(algo, ("-", "o"))
-        ax.plot(
-            sub["alpha"],
-            sub["share_solved"] * 100.0,
-            marker=mk,
-            linestyle=ls,
-            linewidth=2.2,
-            markersize=6.5,
-            color=ALGO_COLORS.get(algo, PALETTE[0]),
-            label=ALGO_LABELS.get(algo, algo),
-        )
-
-    alphas = sorted(float(a) for a in sum_e["alpha"].unique())
-    ax.set_xticks(alphas)
-    ax.set_ylim(-4.0, 106.0)
-    ax.set_xlabel("Hệ số dung lượng pin α (B_max ≈ α × chuyến đi-về TB A*)")
-    ax.set_ylabel("Tỷ lệ kho khả thi (%)")
-    ax.set_title(
-        "Exp 3+ (Phần E) — Tỷ lệ khả thi theo thuật toán tìm chặng và hệ số pin α",
-        fontsize=11.5,
-        fontweight="bold",
-    )
-    ax.legend(frameon=False, fontsize=9.5, loc="lower right")
-    style_axes(ax)
-    fig.tight_layout()
-    return fig
-
-
 def plot(df: pd.DataFrame) -> list[Figure]:
-    """Vẽ 6 biểu đồ Exp 3+ theo đúng thứ tự ``CHART_NAMES`` (A: 2 hình; B, C, D, E: mỗi phần 1)."""
+    """Vẽ 4 biểu đồ Exp 4 theo đúng thứ tự ``CHART_NAMES`` (A: 2 hình; B, C: mỗi phần 1)."""
     summary = summarize(df)
     hardest_alpha = summary.attrs.get("hardest_alpha")
     return [
@@ -1899,19 +1276,14 @@ def plot(df: pd.DataFrame) -> list[Figure]:
         _plot_hardness(summary.attrs["part_a"], hardest_alpha),
         _plot_fleet(summary.attrs["part_b"]),
         _plot_sharing(summary.attrs["part_c"]),
-        _plot_placement(df[df["part"] == "D"], summary.attrs["part_d_detour"]),
-        _plot_algorithms(summary.attrs["part_e"]),
     ]
 
 
 def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Điểm vào dòng lệnh: chạy Exp 3+, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
+    """Điểm vào dòng lệnh: chạy Exp 4, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
     args = parse_args(
         argv,
-        description=(
-            "Experiment 3+ — Ngưỡng pin, quy mô đội robot, dùng chung trạm, vị trí trạm "
-            "và thuật toán chặng."
-        ),
+        description=("Experiment 4 — Ngưỡng pin, quy mô đội robot và dùng chung trạm sạc."),
     )
     t0 = time.perf_counter()
     raw_df = run(quick=args.quick, seed=args.seed)
@@ -1929,9 +1301,9 @@ def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]
     attrs = summary_df.attrs
     part_elapsed = raw_df.attrs.get("part_elapsed_s", {})
     mode_label = "nhanh (quick)" if args.quick else "đầy đủ (full)"
-    print(f"[Exp 3+ — {mode_label}] Hoàn thành sau {elapsed_s:.2f}s ({len(raw_df)} dòng).")
+    print(f"[Exp 4 — {mode_label}] Hoàn thành sau {elapsed_s:.2f}s ({len(raw_df)} dòng).")
     print(f"  Thời gian theo phần (s): {part_elapsed}")
-    print(f"  Bỏ qua Base-infeasible: {attrs['skipped_base_infeasible']}")
+    print(f"  Bỏ qua Standard-infeasible: {attrs['skipped_base_infeasible']}")
     print(
         f"  Phần A — nhất quán (status_disagreements): {attrs['status_disagreements']}  |  "
         f"vùng khó nhất ({_CSP_METHOD}): α = {attrs['hardest_alpha']}"

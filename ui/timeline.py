@@ -26,7 +26,7 @@ def robot_positions(instance: Instance, plan: Plan, minute: int) -> dict[str, Ce
       đứng tại ``instance.depot``.
     """
     if not isinstance(minute, int) or isinstance(minute, bool):
-        raise ValueError(f"Thời điểm 'minute' phải là số nguyên, nhận được {minute!r}.")
+        raise ValueError(f"'minute' must be an integer, got {minute!r}.")
 
     depot: Cell = (int(instance.depot[0]), int(instance.depot[1]))
     if plan.status != "solved" or minute < 0:

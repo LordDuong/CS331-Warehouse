@@ -317,7 +317,7 @@ def search(
     fn = ALGORITHMS.get(algo)
     if fn is None:
         valid = ", ".join(ALGORITHMS)
-        raise ValueError(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
+        raise ValueError(f"Invalid search algorithm: '{algo}'. Choose one of: {valid}.")
     return fn(grid, start, goal, trace=trace)
 
 
@@ -336,7 +336,7 @@ def build_leg_table(instance: Instance, algo: str = "astar") -> LegTable:
     """Dựng bảng chặng cho mọi cặp điểm có thứ tự (depot, task, mọi trạm) (đặc tả §6, §14.3)."""
     if algo not in ALGORITHMS:
         valid = ", ".join(ALGORITHMS)
-        raise ValueError(f"Thuật toán tìm đường không hợp lệ: '{algo}'. Chọn một trong: {valid}.")
+        raise ValueError(f"Invalid search algorithm: '{algo}'. Choose one of: {valid}.")
 
     grid = Grid.from_instance(instance)
     points = leg_points(instance)

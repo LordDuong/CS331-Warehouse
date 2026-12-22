@@ -1,4 +1,4 @@
-"""Trình điều khiển chạy toàn bộ 4 thí nghiệm (Exp 1, 2, 2+, 3+) và xuất README (§4.6).
+"""Trình điều khiển chạy toàn bộ 4 thí nghiệm (Exp 1, 2, 3, 4) và xuất README (§4.6).
 
 Chạy toàn bộ thí nghiệm ở chế độ đầy đủ (lưu vào ``results/``) hoặc chế độ nhanh (``--quick``,
 lưu vào ``results/quick/``) và ghi tệp ``README.md`` tóm tắt các file sinh ra, chỉ số chính và
@@ -30,13 +30,13 @@ from experiments import (
 from experiments.common import results_dir, save_fig, write_csv
 
 _BASE_MODULES: tuple[tuple[str, ModuleType], ...] = (
-    ("Exp 1 — Tìm đường Base (5 thuật toán)", exp1_search),
-    ("Exp 2 — Xếp lịch CSP Base (3 phương pháp)", exp2_csp),
+    ("Exp 1 — Tìm đường Standard (5 thuật toán)", exp1_search),
+    ("Exp 2 — Xếp lịch CSP Standard (3 phương pháp)", exp2_csp),
 )
 
 _ENERGY_MODULES: tuple[tuple[str, ModuleType], ...] = (
-    ("Exp 2+ — Xếp lịch CSP Base + pin", exp2p_energy_csp),
-    ("Exp 3+ — Ngưỡng pin, đội robot, trạm sạc và thuật toán chặng", exp3p_battery),
+    ("Exp 3 — Xếp lịch CSP Extended", exp2p_energy_csp),
+    ("Exp 4 — Ngưỡng pin, đội robot và dùng chung trạm sạc", exp3p_battery),
 )
 
 ALL_MODULES: tuple[tuple[str, ModuleType], ...] = _BASE_MODULES + _ENERGY_MODULES
@@ -58,7 +58,7 @@ class ExperimentRecord:
 def _parse_run_all_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Phân tích đối số dòng lệnh ``--quick``, ``--seed``, ``--reuse-base`` và ``--only``."""
     parser = argparse.ArgumentParser(
-        description="Chạy toàn bộ 4 thí nghiệm (Exp 1, 2, 2+, 3+) và ghi README.md."
+        description="Chạy toàn bộ 4 thí nghiệm (Exp 1, 2, 3, 4) và ghi README.md."
     )
     parser.add_argument(
         "--quick",
@@ -76,7 +76,7 @@ def _parse_run_all_args(argv: Sequence[str] | None = None) -> argparse.Namespace
         action="store_true",
         help=(
             "Chỉ áp dụng khi chạy đầy đủ: tái sử dụng kết quả Exp 1 và Exp 2 hiện có trong "
-            "results/ mà không ghi đè, chỉ chạy lại Exp 2+ và Exp 3+."
+            "results/ mà không ghi đè, chỉ chạy lại Exp 3 và Exp 4."
         ),
     )
     parser.add_argument(
@@ -159,7 +159,7 @@ def _extract_highlights(
         skipped = summary_df.attrs.get("skipped_base_infeasible", {})
         if skipped:
             skip_desc = ", ".join(f"{p}={skipped.get(p, 0)}" for p in exp3p_battery.PARTS)
-            lines_3p.append(f"Lọc Base-feasible — số lượt bỏ qua theo phần: `{skip_desc}`.")
+            lines_3p.append(f"Lọc Standard-feasible — số lượt bỏ qua theo phần: `{skip_desc}`.")
 
         if "case" in raw_df.columns:
             raw_a = raw_df[(raw_df["part"] == "A") & (raw_df["case"] == "random")]
@@ -180,7 +180,7 @@ def _extract_highlights(
             )
             cp_desc = ", ".join(f"`{k}`={demo_cp.get(k, '?')}" for k in cp_keys)
             lines_3p.append(
-                f"Phần A — ngưỡng pin trên `{n_kept}` instance Base-feasible: mâu thuẫn kết luận "
+                f"Phần A — ngưỡng pin trên `{n_kept}` instance Standard-feasible: mâu thuẫn "
                 f"`{disag}`; vùng khó nhất (`bt_mrv_fc`): `α = {hardest}` "
                 f"(theo phương pháp: `{hardest_map}`)."
             )
@@ -212,7 +212,7 @@ def _extract_highlights(
             r1 = part_b[part_b["robots"] == 1]
             if not r1.empty:
                 bi_pct = float(r1["share_base_infeasible"].mean()) * 100.0
-                b_fragments.append(f"1 robot vô nghiệm Base `{bi_pct:.0f}%`")
+                b_fragments.append(f"1 robot vô nghiệm Standard `{bi_pct:.0f}%`")
             r2 = part_b[part_b["robots"] == 2].sort_values("stations")
             if not r2.empty:
                 s0 = r2[r2["stations"] == 0]
@@ -260,36 +260,6 @@ def _extract_highlights(
                     f"`{p_lo:.1f}%` (`N={n_min}`) đến `{p_hi:.1f}%` (`N={n_max}`); "
                     f"TB qua các mức `N`: 1 trạm `{mean_11:.1f}%`, thêm trạm thứ 2 "
                     f"`{mean_21:.1f}%`, sạc nhanh `ρ=2` `{mean_12:.1f}%`."
-                )
-
-        part_d_det = summary_df.attrs.get("part_d_detour", pd.DataFrame())
-        if not part_d_det.empty:
-            raw_d = raw_df[raw_df["part"] == "D"]
-            d_alphas = pd.to_numeric(raw_d["alpha"], errors="coerce").dropna()
-            d_alpha_str = f"`α={float(d_alphas.iloc[0]):g}`" if not d_alphas.empty else ""
-            d_alpha_hdr = f" ({d_alpha_str})" if d_alpha_str else ""
-            first_b = part_d_det.iloc[0]
-            last_b = part_d_det.iloc[-1]
-            hi_first = float(first_b["_hi"]) if "_hi" in first_b else 0.0
-            p_first = float(first_b["share_solved"]) * 100.0
-            p_last = float(last_b["share_solved"]) * 100.0
-            lines_3p.append(
-                f"Phần D — đặt trạm{d_alpha_hdr}: các ô có độ vòng TB `≤ {hi_first:.2f}` phút "
-                f"khả thi `{p_first:.1f}%`, nhóm xa nhất khả thi `{p_last:.1f}%`."
-            )
-
-        part_e = summary_df.attrs.get("part_e", pd.DataFrame())
-        if not part_e.empty:
-            dfs_rows = part_e[part_e["algo_or_method"] == "dfs"]
-            ast_rows = part_e[part_e["algo_or_method"] == "astar"]
-            if not dfs_rows.empty and not ast_rows.empty:
-                dfs_extra = float(dfs_rows["mean_extra_minutes"].mean())
-                dfs_solved = float(dfs_rows["share_solved"].mean()) * 100.0
-                ast_solved = float(ast_rows["share_solved"].mean()) * 100.0
-                lines_3p.append(
-                    f"Phần E — thuật toán tìm chặng: DFS làm chặng dài thêm TB "
-                    f"`{dfs_extra:.1f}` phút và giảm tỷ lệ khả thi từ `{ast_solved:.1f}%` (A*) "
-                    f"xuống `{dfs_solved:.1f}%`."
                 )
 
         return tuple(lines_3p)
@@ -385,7 +355,7 @@ def write_results_readme(
     )
 
     lines: list[str] = [
-        "# Kết quả thí nghiệm — Smart Warehouse Robot Simulator (Base + pin)",
+        "# Kết quả thí nghiệm — Smart Warehouse Robot Simulator (Standard & Extended)",
         "",
         f"- **Chế độ:** {mode_desc}",
         f"- **Seed gốc:** `{seed}`",
