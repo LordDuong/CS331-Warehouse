@@ -18,12 +18,16 @@ web/vendor/
 .streamlit/secrets.toml
 
 # Claude Code: cấu hình cá nhân và lưu trữ cấu hình của dự án cũ
+.claude
 .claude/settings.local.json
 .claude/_archive/
 
-# OS / editor
+# OS / editorclaude
 .DS_Store
 .idea/
 .vscode/
 docs/ON-TAP-TV3-EXP3P-EXP5P.md
 docs/ON-TAP-TV3-EXP3P-EXP5P.pdf
+.gitignore
+AGENTS.md
+CLAUDE.md
