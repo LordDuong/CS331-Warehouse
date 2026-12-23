@@ -7,6 +7,7 @@
 import { RobotAnimator } from "./anim.js";
 import {
   buildTaskColorMap,
+  renderBatteryChart,
   renderGanttChart,
   renderRobotOverlay,
   renderWarehouseGrid,
@@ -254,24 +255,32 @@ export class WarehouseWorkspace {
           </div>
     `;
 
-    // Tab Standard: Gantt nằm cạnh bản đồ, các bảng sửa nằm trong popup.
-    // Tab Extended: các bảng sửa vẫn nằm cạnh bản đồ.
-    const rightColumnHtml = isEnergy
-      ? `<div class="card side-tables">${editorCardsHtml}</div>`
-      : `<div class="card">
+    // Biểu đồ (Gantt, thêm biểu đồ pin ở Extended) nằm cạnh bản đồ; các bảng sửa nằm trong popup.
+    const editorTitle = isEnergy
+      ? "Edit slots, robots, battery &amp; tasks"
+      : "Edit slots, robots &amp; tasks";
+    const rightColumnHtml = `<div class="card">
           <div class="card-header">
             <h3 class="card-title">Gantt chart</h3>
-            <button id="${this._id("btn-open-editor")}" type="button" class="btn btn-primary btn-sm" aria-haspopup="dialog">✎ Edit slots, robots &amp; tasks</button>
+            <button id="${this._id("btn-open-editor")}" type="button" class="btn btn-primary btn-sm" aria-haspopup="dialog">✎ ${editorTitle}</button>
           </div>
           <div id="${this._id("gantt-chart")}" class="chart-box">
             <p class="muted">No planning result yet.</p>
           </div>
+          ${
+            isEnergy
+              ? `<h3 class="card-title" style="margin:16px 0 10px;">Battery level by robot</h3>
+                 <div id="energy-battery-chart" class="chart-box">
+                   <p class="muted">No planning result yet.</p>
+                 </div>`
+              : ""
+          }
         </div>
 
         <div id="${this._id("editor-modal")}" class="editor-modal hidden">
           <div class="editor-modal-panel" role="dialog" aria-modal="true" aria-labelledby="${this._id("editor-title")}" tabindex="-1">
             <div class="editor-modal-head">
-              <h3 id="${this._id("editor-title")}" class="card-title">Edit slots, robots &amp; tasks</h3>
+              <h3 id="${this._id("editor-title")}" class="card-title">${editorTitle}</h3>
               <button id="${this._id("btn-close-editor")}" type="button" class="btn btn-sm">✕ Close</button>
             </div>
             <div class="editor-modal-body side-tables">${editorCardsHtml}</div>
@@ -567,9 +576,7 @@ export class WarehouseWorkspace {
     this._el("btn-del-slot").addEventListener("click", () => this._removeLastSlot());
     this._el("btn-add-robot").addEventListener("click", () => this._addRobot());
 
-    if (this.mode === "base") {
-      this._bindEditorModal();
-    }
+    this._bindEditorModal();
 
     // Thông số pin (View 2)
     if (this.mode === "energy") {
@@ -620,7 +627,7 @@ export class WarehouseWorkspace {
     }
   }
 
-  // ---------- Popup sửa slot / robot / task (tab Standard) ----------
+  // ---------- Popup sửa slot / robot / (pin, trạm) / task ----------
 
   _bindEditorModal() {
     const modal = this._el("editor-modal");
@@ -872,8 +879,8 @@ export class WarehouseWorkspace {
         this.selectedTaskId = existing.id;
         this._renderGrid();
         this._renderTasksTable();
-        // Bảng task ở tab Standard nằm trong popup: mở ra để thấy dòng vừa chọn
-        if (this.mode === "base") this._openEditorModal();
+        // Bảng task nằm trong popup: mở ra để thấy dòng vừa chọn
+        this._openEditorModal();
         return;
       }
       const newId = nextFreeTaskId(inst);
@@ -1636,9 +1643,8 @@ export class WarehouseWorkspace {
     this.valid = ok;
     this.validationError = message;
     this._el("btn-plan").disabled = !ok;
-    // Popup sửa dữ liệu (tab Standard) che hộp kiểm hợp lệ ở dưới bản đồ nên có bản sao riêng
+    // Popup sửa dữ liệu che hộp kiểm hợp lệ ở dưới bản đồ nên có bản sao riêng
     for (const box of [this._el("validation-box"), this._el("editor-validation")]) {
-      if (!box) continue;
       box.className = `validation-box ${ok ? "validation-ok" : "validation-err"}`;
       box.textContent = ok ? "✓ Warehouse data is valid." : message;
     }
@@ -1722,8 +1728,9 @@ export class WarehouseWorkspace {
       this._renderGrid();
       this._renderTasksTable();
       renderResultsSection(this._el("results-root"), this.mode, this.instance, res, algo);
-      if (this.mode === "base") {
-        renderGanttChart(this._el("gantt-chart"), this.instance, res, this.mode);
+      renderGanttChart(this._el("gantt-chart"), this.instance, res, this.mode);
+      if (this.mode === "energy") {
+        renderBatteryChart(this._el("battery-chart"), this.instance, res);
       }
       this.animator.setPlan(this.instance, res);
       return res;

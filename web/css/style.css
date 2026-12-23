@@ -564,7 +564,7 @@ body {
   gap: 12px;
 }
 
-/* Popup sửa slot / robot / task (tab Standard); nằm dưới ngăn kéo thuật ngữ (z-index 100+) */
+/* Popup sửa slot / robot / (pin, trạm) / task; nằm dưới ngăn kéo thuật ngữ (z-index 100+) */
 .editor-modal {
   position: fixed;
   inset: 0;
@@ -845,10 +845,6 @@ body.modal-open {
   font-family: var(--font-mono);
   color: var(--text);
   margin-top: 2px;
-}
-
-.results-one-col {
-  margin-top: 14px;
 }
 
 .results-two-col {

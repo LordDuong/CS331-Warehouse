@@ -5,9 +5,7 @@
 
 import {
   buildTaskColorMap,
-  renderBatteryChart,
   renderEnergyPathSvg,
-  renderGanttChart,
 } from "./charts.js";
 
 export const STATUS_LABELS = {
@@ -384,25 +382,11 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
     card.appendChild(expBox);
   }
 
-  // 5. Kiểm tra 6 tiêu chí ở Base (Gantt của Base nằm cạnh bản đồ, do editor.js vẽ) |
-  //    Biểu đồ Gantt + biểu đồ pin ở Energy
-  const chartsRow = document.createElement("div");
-  chartsRow.className = mode === "base" ? "results-one-col" : "results-two-col";
-
-  if (mode === "energy") {
-    const ganttWrap = document.createElement("div");
-    ganttWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Gantt chart</h4>';
-    const ganttBox = document.createElement("div");
-    ganttBox.className = "chart-box";
-    ganttBox.id = `${mode}-gantt-chart`;
-    renderGanttChart(ganttBox, instance, plan, mode);
-    ganttWrap.appendChild(ganttBox);
-    chartsRow.appendChild(ganttWrap);
-  }
-
-  const rightChartWrap = document.createElement("div");
+  // 5. Kiểm tra 6 tiêu chí (chỉ Base); Gantt và biểu đồ pin nằm cạnh bản đồ, do editor.js vẽ
   if (mode === "base") {
-    rightChartWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Independent schedule check (6 Standard conditions)</h4>';
+    const checksWrap = document.createElement("div");
+    checksWrap.style.marginTop = "14px";
+    checksWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Independent schedule check (6 Standard conditions)</h4>';
     const checksDiv = document.createElement("div");
     checksDiv.id = "base-validation-panel";
     if (plan.status === "solved" && Array.isArray(plan.checks) && plan.checks.length > 0) {
@@ -428,17 +412,9 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
     } else {
       checksDiv.innerHTML = '<p class="muted">The independent check only runs when a feasible timetable is found.</p>';
     }
-    rightChartWrap.appendChild(checksDiv);
-  } else {
-    rightChartWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Battery level by robot</h4>';
-    const batBox = document.createElement("div");
-    batBox.className = "chart-box";
-    batBox.id = "energy-battery-chart";
-    renderBatteryChart(batBox, instance, plan);
-    rightChartWrap.appendChild(batBox);
+    checksWrap.appendChild(checksDiv);
+    card.appendChild(checksWrap);
   }
-  chartsRow.appendChild(rightChartWrap);
-  card.appendChild(chartsRow);
 
   // 6. Thời gian biểu chi tiết
   const ttWrap = document.createElement("div");

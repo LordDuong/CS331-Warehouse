@@ -422,15 +422,17 @@ def test_experiments_view_has_one_tab_per_experiment() -> None:
     assert 'href="#exp-card-' not in text
 
 
-def test_standard_tab_has_gantt_beside_map_and_editor_popup() -> None:
-    """Tab Standard: Gantt cạnh bản đồ, bảng sửa slot/robot/task nằm trong popup mở bằng nút."""
+def test_charts_beside_map_and_editor_popup_in_both_tabs() -> None:
+    """Tab 1 và 2: biểu đồ cạnh bản đồ, các bảng sửa nằm trong popup mở bằng nút."""
     editor = (WEB_DIR / "js" / "editor.js").read_text(encoding="utf-8")
     results = (WEB_DIR / "js" / "results.js").read_text(encoding="utf-8")
     start = editor.index("const rightColumnHtml")
-    base_column = editor[start : editor.index("this.container.innerHTML", start)]
+    right_column = editor[start : editor.index("this.container.innerHTML", start)]
     for suffix in ("gantt-chart", "btn-open-editor", "editor-modal", "btn-close-editor"):
-        assert f'this._id("{suffix}")' in base_column
-    assert 'role="dialog"' in base_column
+        assert f'this._id("{suffix}")' in right_column
+    assert 'role="dialog"' in right_column
+    assert 'id="energy-battery-chart"' in right_column
     assert 'renderGanttChart(this._el("gantt-chart")' in editor
-    # Khu vực kết quả chỉ vẽ Gantt cho tab Extended, tránh trùng id ``base-gantt-chart``.
-    assert re.search(r'if \(mode === "energy"\) \{\s*const ganttWrap', results)
+    assert 'renderBatteryChart(this._el("battery-chart")' in editor
+    # Khu vực kết quả không vẽ lại hai biểu đồ, tránh trùng id.
+    assert "renderGanttChart" not in results and "renderBatteryChart" not in results
