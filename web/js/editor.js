@@ -273,7 +273,7 @@ export class WarehouseWorkspace {
                  <div id="energy-battery-chart" class="chart-box">
                    <p class="muted">No planning result yet.</p>
                  </div>`
-              : ""
+              : `<div id="${this._id("plan-summary")}" class="plan-summary"></div>`
           }
         </div>
 
@@ -1727,7 +1727,14 @@ export class WarehouseWorkspace {
       this._renderStepBanner();
       this._renderGrid();
       this._renderTasksTable();
-      renderResultsSection(this._el("results-root"), this.mode, this.instance, res, algo);
+      renderResultsSection(
+        this._el("results-root"),
+        this.mode,
+        this.instance,
+        res,
+        algo,
+        this._el("plan-summary")
+      );
       renderGanttChart(this._el("gantt-chart"), this.instance, res, this.mode);
       if (this.mode === "energy") {
         renderBatteryChart(this._el("battery-chart"), this.instance, res);
@@ -1736,7 +1743,7 @@ export class WarehouseWorkspace {
       return res;
     } catch (err) {
       if (err instanceof CancelledError || err.cancelled) {
-        const root = this._el("results-root");
+        const root = this._el("plan-summary") || this._el("results-root");
         const msg = document.createElement("div");
         msg.className = "alert alert-warn";
         msg.textContent = "Planning was stopped at your request. The warehouse data is unchanged.";

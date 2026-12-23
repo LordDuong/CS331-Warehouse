@@ -869,6 +869,88 @@ body.modal-open {
   height: auto;
 }
 
+.clock-caption {
+  margin: -8px 0 12px;
+}
+
+/* Tóm tắt kết quả thu gọn, nằm dưới Gantt ở tab Standard */
+.plan-summary {
+  margin-top: 12px;
+}
+
+.plan-summary .results-header-row {
+  flex-wrap: nowrap;
+  margin-bottom: 8px;
+}
+
+.plan-summary .plan-badge {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.plan-summary .alert {
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.plan-summary .stats-strip {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.plan-summary .stat-card {
+  padding: 5px 8px;
+}
+
+.plan-summary .stat-label {
+  font-size: 10px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.plan-summary .stat-value {
+  margin-top: 0;
+  font-size: 14px;
+}
+
+.plan-summary .clock-caption {
+  margin: 0 0 8px;
+  font-size: 11px;
+}
+
+.plan-summary .explain-box {
+  margin-top: 0;
+  padding: 7px 10px;
+}
+
+.plan-summary .explain-box h4 {
+  margin-bottom: 2px;
+}
+
+.plan-summary .explain-list {
+  gap: 1px;
+  font-size: 12px;
+}
+
+.plan-summary .explain-summary {
+  margin-bottom: 1px;
+}
+
+.plan-summary .checks-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.plan-summary .check-item {
+  gap: 6px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+}
+
 /* Kiểm tra độc lập 6 tiêu chí */
 .checks-list {
   list-style: none;

@@ -436,3 +436,16 @@ def test_charts_beside_map_and_editor_popup_in_both_tabs() -> None:
     assert 'renderBatteryChart(this._el("battery-chart")' in editor
     # Khu vực kết quả không vẽ lại hai biểu đồ, tránh trùng id.
     assert "renderGanttChart" not in results and "renderBatteryChart" not in results
+
+
+def test_standard_plan_summary_sits_under_gantt() -> None:
+    """Tab 1: tóm tắt kết quả nằm dưới Gantt và được truyền vào ``renderResultsSection``."""
+    editor = (WEB_DIR / "js" / "editor.js").read_text(encoding="utf-8")
+    results = (WEB_DIR / "js" / "results.js").read_text(encoding="utf-8")
+    gantt = editor.index('this._id("gantt-chart")')
+    assert (
+        gantt < editor.index('this._id("plan-summary")') < editor.index("this.container.innerHTML")
+    )
+    assert "summaryEl = null" in results
+    for block in ("headerRow", "diagBox", "statsStrip", "expBox", "checksWrap"):
+        assert f"summary.appendChild({block});" in results

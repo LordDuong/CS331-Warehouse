@@ -255,8 +255,13 @@ export function buildLegQualityAlert(mode, plan) {
 /**
  * Hiển thị toàn bộ khu vực kết quả của một chế độ (`base` hoặc `energy`).
  */
-export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo) {
+/**
+ * Vẽ kết quả lập lịch vào ``rootEl``. Nếu có ``summaryEl`` (tab Standard), phần tóm tắt (trạng thái,
+ * chẩn đoán, thống kê, giải thích, 6 điều kiện) vẽ gọn vào đó; ``rootEl`` chỉ còn các bảng chi tiết.
+ */
+export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo, summaryEl = null) {
   rootEl.innerHTML = "";
+  if (summaryEl) summaryEl.innerHTML = "";
   if (!plan) {
     rootEl.innerHTML = '<div class="card"><p class="muted">No planning result yet.</p></div>';
     return;
@@ -265,6 +270,7 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
   const card = document.createElement("div");
   card.className = "card";
   card.id = `${mode}-results-card`;
+  const summary = summaryEl || card;
 
   // 1. Tiêu đề + huy hiệu trạng thái
   const headerRow = document.createElement("div");
@@ -292,7 +298,7 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
       <span>${escapeHtml(STATUS_LABELS[plan.status] || plan.status)}</span>
     </div>
   `;
-  card.appendChild(headerRow);
+  summary.appendChild(headerRow);
 
   // Cảnh báo chất lượng bảng chặng (C12 sửa đổi, C17) khi thuật toán không tối ưu
   const lqAlert = buildLegQualityAlert(mode, plan);
@@ -324,7 +330,7 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
       parts.push('<div style="margin-top: 4px;"><strong>Charging stations:</strong> none is active.</div>');
     }
     diagBox.innerHTML = parts.join("");
-    card.appendChild(diagBox);
+    summary.appendChild(diagBox);
   }
 
   // 3. Dải chỉ số thống kê
@@ -350,14 +356,14 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
       <div class="stat-value">${escapeHtml(formatMs(stats.legs_time_ms))}</div>
     </div>
   `;
-  card.appendChild(statsStrip);
+  summary.appendChild(statsStrip);
 
   const clockCaption = document.createElement("p");
-  clockCaption.className = "muted";
-  clockCaption.style.margin = "-8px 0 12px";
-  clockCaption.innerHTML =
-    "Note: the browser clock (<code>perf_counter</code>) only resolves about 0.1 ms; to compare the methods accurately, see Exp 1 / Exp 2 (CPython, <code>results/</code>) in the <strong>Experiments</strong> tab.";
-  card.appendChild(clockCaption);
+  clockCaption.className = "muted clock-caption";
+  clockCaption.innerHTML = summaryEl
+    ? "Browser clock resolves about 0.1 ms; for accurate timings see the <strong>Experiments</strong> tab."
+    : "Note: the browser clock (<code>perf_counter</code>) only resolves about 0.1 ms; to compare the methods accurately, see Exp 1 / Exp 2 (CPython, <code>results/</code>) in the <strong>Experiments</strong> tab.";
+  summary.appendChild(clockCaption);
 
   // 4. Hộp "Vì sao?" (từ plan.explain + liên kết sang từ điển chẩn đoán Bước 1..5)
   if (Array.isArray(plan.explain) && plan.explain.length > 0) {
@@ -379,14 +385,14 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
          </div>`
       : "";
     expBox.innerHTML = `<h4>Why this result?</h4><ul class="explain-list">${listItems}</ul>${diagLinkHtml}`;
-    card.appendChild(expBox);
+    summary.appendChild(expBox);
   }
 
   // 5. Kiểm tra 6 tiêu chí (chỉ Base); Gantt và biểu đồ pin nằm cạnh bản đồ, do editor.js vẽ
   if (mode === "base") {
     const checksWrap = document.createElement("div");
-    checksWrap.style.marginTop = "14px";
-    checksWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Independent schedule check (6 Standard conditions)</h4>';
+    checksWrap.style.marginTop = "8px";
+    checksWrap.innerHTML = '<h4 style="margin: 0 0 5px;">Independent schedule check (6 Standard conditions)</h4>';
     const checksDiv = document.createElement("div");
     checksDiv.id = "base-validation-panel";
     if (plan.status === "solved" && Array.isArray(plan.checks) && plan.checks.length > 0) {
@@ -413,7 +419,7 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
       checksDiv.innerHTML = '<p class="muted">The independent check only runs when a feasible timetable is found.</p>';
     }
     checksWrap.appendChild(checksDiv);
-    card.appendChild(checksWrap);
+    summary.appendChild(checksWrap);
   }
 
   // 6. Thời gian biểu chi tiết

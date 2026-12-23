@@ -77,7 +77,7 @@ Sau đó mở trình duyệt tại **`http://localhost:8600`**.
 
 - **Tab 1 — `Standard`** (bài toán Standard của đề) và **Tab 2 — `Extended`** (thêm pin và trạm sạc):
   - Vẽ địa hình trực tiếp bằng chuột (kéo thả kệ `#`, ô thường `.`, ô chậm `~`), đặt/chọn Depot, Task, Trạm sạc (Tab 2) và Xoá điểm; đổi kích thước lưới `2–30`, tạo kho mới trống, sinh kho ngẫu nhiên theo seed (`8–20`), hoàn tác/làm lại (`Ctrl+Z` / `Ctrl+Y`), xuất/nhập tệp JSON chuẩn `data/*.json`.
-  - Biểu đồ Gantt (và biểu đồ pin ở Tab 2) nằm ngay bên phải bản đồ; nút **Edit slots, robots & tasks** (Tab 2: **Edit slots, robots, battery & tasks**) mở popup sửa slot, robot, task và thông số pin, trạm sạc (bấm vào task có sẵn bằng công cụ Task cũng mở popup này).
+  - Biểu đồ Gantt (và biểu đồ pin ở Tab 2) nằm ngay bên phải bản đồ; ở Tab 1, tóm tắt kết quả và 6 điều kiện kiểm tra nằm gọn ngay dưới Gantt; nút **Edit slots, robots & tasks** (Tab 2: **Edit slots, robots, battery & tasks**) mở popup sửa slot, robot, task và thông số pin, trạm sạc (bấm vào task có sẵn bằng công cụ Task cũng mở popup này).
   - Kiểm tra hợp lệ trực tiếp qua `instance_io` sau mỗi chỉnh sửa (hiển thị thông báo lỗi dưới lưới và khoá nút **Plan** khi chưa hợp lệ).
   - Đầy đủ 5 bước demo Standard và 7 bước demo Extended kèm thanh đối chiếu `Expected … • Actual … ✓/✗`, tô nhấn ô `(6, 6)` ở bước 4b, và nút **Stop** để ngắt phép tính dài mà vẫn giữ nguyên kho đang sửa.
   - **Hoạt hình robot theo thời gian:** chạy/tạm dừng, bước `±1′`, tốc độ `×0.5–×8`, thanh kéo `0…horizon`; robot di chuyển mượt kèm nhãn task, thanh pin (đổi màu vàng khi sạc, đỏ khi `≤ μ + 2` ở Tab 2), dấu `✓` trên task đã lấy, thanh playhead đồng bộ trên biểu đồ Gantt/pin và tô sáng slot hiện tại trên thời gian biểu.
