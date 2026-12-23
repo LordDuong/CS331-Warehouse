@@ -22,9 +22,8 @@ def test_base_default_loads_demo_instance() -> None:
 
 
 def test_base_steps_ids_and_metadata() -> None:
-    """BASE_STEPS chứa đủ 5 bước demo Base chuẩn và bước nạp kho thứ hai theo đúng thứ tự."""
+    """BASE_STEPS chứa đủ 4 bước demo Base chuẩn và bước nạp kho thứ hai theo đúng thứ tự."""
     assert [step.id for step in BASE_STEPS] == [
-        "base-1",
         "base-2",
         "base-3",
         "base-4a",

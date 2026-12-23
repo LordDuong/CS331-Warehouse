@@ -96,16 +96,15 @@ def test_app_loads_with_both_tabs_solved_and_tables() -> None:
     assert all(val == "—" for val in direct_rows["E1 (pin)"])
 
 
-def test_demo_steps_1_through_3_and_reset() -> None:
-    """Kiểm tra bước 1, 2, 3 (Vô nghiệm kèm danh sách Task A, D) và nút Khôi phục mặc định."""
+def test_demo_steps_2_and_3_and_reset() -> None:
+    """Kiểm tra bước 2, 3 (Vô nghiệm kèm danh sách Task A, D) và nút Khôi phục mặc định."""
     at = AppTest.from_file(APP_PATH, default_timeout=60).run()
     assert not at.exception
 
-    for step_key in ("base_step_base-1", "base_step_base-2"):
-        at.button(key=step_key).click().run()
-        assert not at.exception
-        assert any("Khả thi" in msg.value for msg in at.success)
-        assert any("✓" in info.value for info in at.info)
+    at.button(key="base_step_base-2").click().run()
+    assert not at.exception
+    assert any("Khả thi" in msg.value for msg in at.success)
+    assert any("✓" in info.value for info in at.info)
 
     at.button(key="base_step_base-3").click().run()
     assert not at.exception

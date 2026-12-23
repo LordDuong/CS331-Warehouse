@@ -67,22 +67,13 @@ def _load_cross_aisle(_instance: Instance) -> Instance:
 
 BASE_STEPS: tuple[DemoStep, ...] = (
     DemoStep(
-        id="base-1",
-        title="Load the sample warehouse and route every task",
-        apply=_identity,
-        expect_status="solved",
-        note=(
-            "Loads the sample warehouse and builds the round-trip table for the 4 tasks A, B, C, D "
-            "(round trips of 16, 12, 8 and 16 minutes with A*/UCS)."
-        ),
-    ),
-    DemoStep(
         id="base-2",
         title="Build a feasible schedule and draw every trip",
         apply=_identity,
         expect_status="solved",
         note=(
-            "Solves the Standard CSP for a feasible timetable that respects every window, "
+            "Routes the 4 tasks A, B, C, D (round trips of 16, 12, 8 and 16 minutes with A*/UCS), "
+            "then solves the Standard CSP for a feasible timetable that respects every window, "
             "the order B after A, and the rule that only R2 may do task C."
         ),
     ),

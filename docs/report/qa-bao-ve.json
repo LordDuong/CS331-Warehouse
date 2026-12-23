@@ -156,7 +156,7 @@
     "question": "Bảng chặng là gì, vì sao không giả định đối xứng?",
     "answer": "Bảng chặng lưu thời gian, năng lượng và đường đi giữa mọi cặp điểm có thứ tự (depot, ô lấy hàng, trạm); bộ xếp lịch chỉ đọc thời lượng từ đây. Vì τ là chi phí đi vào ô nên hai chiều có thể khác nhau, ví dụ lưới '.~.' cho 5 phút và 1 phút.",
     "source": "docs/milestones/MS01-grid-search-legs.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
-    "show": { "view": "base", "step": "base-1" }
+    "show": { "view": "base", "step": "base-2" }
   },
   {
     "id": "ms01-q9",
@@ -288,7 +288,7 @@
     "question": "Vì sao bảng 'slot khả thi' của B là [2, 3] trong khi miền CSP của B có cả slot 1?",
     "answer": "Bảng hiển thị lan truyền thêm quan hệ 'B sau A' (vì A chỉ ở Slot 1) để khớp bảng trong đề bài. Miền CSP chỉ lọc ràng buộc đơn; ràng buộc C2 do bộ giải xử lý.",
     "source": "docs/milestones/MS03-base-scheduling-planner.md#92-câu-có-thể-bị-hỏi-và-gợi-ý-trả-lời",
-    "show": { "view": "base", "step": "base-1" }
+    "show": { "view": "base", "step": "base-2" }
   },
   {
     "id": "ms03-q6",
