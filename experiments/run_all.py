@@ -1,14 +1,4 @@
-"""Trình điều khiển chạy toàn bộ 4 thí nghiệm (Exp 1, 2, 3, 4) và xuất README (§4.6).
-
-Chạy toàn bộ thí nghiệm ở chế độ đầy đủ (lưu vào ``results/``) hoặc chế độ nhanh (``--quick``,
-lưu vào ``results/quick/``) và ghi tệp ``README.md`` tóm tắt các file sinh ra, chỉ số chính và
-thời gian chạy của từng thí nghiệm. Tùy chọn ``--reuse-base`` cho phép tái sử dụng kết quả Exp 1
-và Exp 2 đã có trong ``results/``; ``--only NAME[,NAME…]`` tổng quát hóa cơ chế này bằng cách
-chỉ chạy các module được liệt kê và tái sử dụng CSV hiện có của các module còn lại cho README.
-
-Chạy dòng lệnh:
-    uv run python -m experiments.run_all [--quick] [--seed 0] [--reuse-base] [--only NAME,...]
-"""
+"""Run all experiments and write a summary README next to the results."""
 
 from __future__ import annotations
 
@@ -30,13 +20,13 @@ from experiments import (
 from experiments.common import results_dir, save_fig, write_csv
 
 _BASE_MODULES: tuple[tuple[str, ModuleType], ...] = (
-    ("Exp 1 — Tìm đường Standard (5 thuật toán)", exp1_search),
-    ("Exp 2 — Xếp lịch CSP Standard (3 phương pháp)", exp2_csp),
+    ("Exp 1 — Search on random grids (5 algorithms)", exp1_search),
+    ("Exp 2 — Standard CSP (3 solvers)", exp2_csp),
 )
 
 _ENERGY_MODULES: tuple[tuple[str, ModuleType], ...] = (
-    ("Exp 3 — Xếp lịch CSP Extended", exp2p_energy_csp),
-    ("Exp 4 — Ngưỡng pin, đội robot và dùng chung trạm sạc", exp3p_battery),
+    ("Exp 3 — Extended CSP (3 solvers)", exp2p_energy_csp),
+    ("Exp 4 — Battery size, fleet size and shared stations", exp3p_battery),
 )
 
 ALL_MODULES: tuple[tuple[str, ModuleType], ...] = _BASE_MODULES + _ENERGY_MODULES
@@ -44,7 +34,7 @@ ALL_MODULES: tuple[tuple[str, ModuleType], ...] = _BASE_MODULES + _ENERGY_MODULE
 
 @dataclass(frozen=True)
 class ExperimentRecord:
-    """Thông tin tóm tắt sau khi chạy hoặc đọc lại một module thí nghiệm."""
+    """Summary of one experiment that was run or read back."""
 
     title: str
     name: str
@@ -56,27 +46,25 @@ class ExperimentRecord:
 
 
 def _parse_run_all_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Phân tích đối số dòng lệnh ``--quick``, ``--seed``, ``--reuse-base`` và ``--only``."""
-    parser = argparse.ArgumentParser(
-        description="Chạy toàn bộ 4 thí nghiệm (Exp 1, 2, 3, 4) và ghi README.md."
-    )
+    """Parse the command-line options."""
+    parser = argparse.ArgumentParser(description="Run all four experiments and write README.md.")
     parser.add_argument(
         "--quick",
         action="store_true",
-        help="Chạy cấu hình nhanh cho các thí nghiệm và lưu vào results/quick/.",
+        help="Run small, fast configurations and save them to results/quick/.",
     )
     parser.add_argument(
         "--seed",
         type=int,
         default=0,
-        help="Seed gốc cho mọi thí nghiệm (mặc định: 0).",
+        help="Base random seed of all experiments (default: 0).",
     )
     parser.add_argument(
         "--reuse-base",
         action="store_true",
         help=(
-            "Chỉ áp dụng khi chạy đầy đủ: tái sử dụng kết quả Exp 1 và Exp 2 hiện có trong "
-            "results/ mà không ghi đè, chỉ chạy lại Exp 3 và Exp 4."
+            "Full runs only: reuse the saved results of Exp 1 and Exp 2 in "
+            "results/ and run only Exp 3 and Exp 4."
         ),
     )
     parser.add_argument(
@@ -84,15 +72,15 @@ def _parse_run_all_args(argv: Sequence[str] | None = None) -> argparse.Namespace
         type=str,
         default=None,
         help=(
-            "Chỉ chạy các module được liệt kê (phân tách bằng dấu phẩy, ví dụ "
-            "`exp3p_battery` hoặc `exp2p_energy_csp,exp3p_battery`) và tái sử dụng CSV hiện có "
-            "của các module còn lại khi sinh README.md."
+            "Run only the listed experiments (comma-separated, for example "
+            "`exp3p_battery` or `exp2p_energy_csp,exp3p_battery`) and reuse the saved CSV files "
+            "of the others for README.md."
         ),
     )
     parser.add_argument(
         "--readme-only",
         action="store_true",
-        help="Chỉ đọc lại các CSV hiện có để tái tạo README.md, không chạy lại thí nghiệm nào.",
+        help="Rebuild README.md from the saved CSV files without running anything.",
     )
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -100,7 +88,7 @@ def _parse_run_all_args(argv: Sequence[str] | None = None) -> argparse.Namespace
 def _extract_highlights(
     name: str, raw_df: pd.DataFrame, summary_df: pd.DataFrame
 ) -> tuple[str, ...]:
-    """Trích xuất các chỉ số tóm tắt chính của từng thí nghiệm cho tệp ``README.md``."""
+    """Extract the main figures of an experiment for the README."""
     if name == exp1_search.NAME:
         mismatches = summary_df.attrs["ucs_astar_mismatches"]
         unreach = summary_df.attrs["unreachable_detection_rate"] * 100.0
@@ -108,16 +96,15 @@ def _extract_highlights(
         max_size = int(weighted["size"].max()) if not weighted.empty else 0
         sub = weighted[weighted["size"] == max_size].set_index("algo_or_method")
         lines = [
-            f"Kiểm tra UCS = A*: `{mismatches}` sai lệch; "
-            f"nhận diện ca không tới được: `{unreach:.1f}%`.",
+            f"UCS and A* mismatches: `{mismatches}`; unreachable cases detected: `{unreach:.1f}%`.",
         ]
         if "ucs" in sub.index and "astar" in sub.index:
             ucs_exp = float(sub.loc["ucs", "mean_expanded"])
             ast_exp = float(sub.loc["astar", "mean_expanded"])
             ratio = ucs_exp / ast_exp if ast_exp > 0 else 0.0
             lines.append(
-                f"Lưới có trọng số lớn nhất ({max_size}×{max_size}): A* mở rộng TB `{ast_exp:.2f}` "
-                f"so với UCS `{ucs_exp:.2f}` (giảm `{ratio:.2f}×`)."
+                f"Largest weighted grid ({max_size}×{max_size}): A* expands `{ast_exp:.2f}` "
+                f"nodes on average, UCS `{ucs_exp:.2f}` (`{ratio:.2f}×` more)."
             )
         return tuple(lines)
 
@@ -128,9 +115,9 @@ def _extract_highlights(
         max_bt = int(raw_df[raw_df["algo_or_method"] == "bt"]["calls"].max())
         max_fc = int(raw_df[raw_df["algo_or_method"] == "bt_mrv_fc"]["calls"].max())
         return (
-            f"Mâu thuẫn kết luận giữa các phương pháp: `{disag}`; số lượt timeout: `{n_to}`.",
-            f"Tỷ lệ khả thi nhỏ nhất trên mọi điểm dữ liệu: `{min_solved * 100:.1f}%`.",
-            f"Số lời gọi đệ quy cực đại: `bt` = `{max_bt}` vs `bt_mrv_fc` = `{max_fc}`.",
+            f"Status disagreements between solvers: `{disag}`; timeouts: `{n_to}`.",
+            f"Lowest solved share over all settings: `{min_solved * 100:.1f}%`.",
+            f"Most recursive calls: `bt` = `{max_bt}` vs `bt_mrv_fc` = `{max_fc}`.",
         )
 
     if name == exp2p_energy_csp.NAME:
@@ -145,13 +132,13 @@ def _extract_highlights(
         bt_mean = float(bt_rows["calls"].astype(float).mean())
         fc_mean = float(fc_rows["calls"].astype(float).mean())
         lines = [
-            f"Mâu thuẫn kết luận giữa các phương pháp: `{disag}`; tổng lượt timeout: `{n_to}`.",
-            f"Trung vị lời gọi toàn bộ: `bt` = `{bt_med:.1f}`, `bt_mrv_fc` = `{fc_med:.1f}` "
-            f"(trung bình: `{bt_mean:.1f}` vs `{fc_mean:.1f}`).",
-            f"Phân bố chẩn đoán vô nghiệm (`bt_mrv_fc`): `{diag_dist}`.",
+            f"Status disagreements between solvers: `{disag}`; timeouts: `{n_to}`.",
+            f"Median calls over all runs: `bt` = `{bt_med:.1f}`, `bt_mrv_fc` = `{fc_med:.1f}` "
+            f"(means: `{bt_mean:.1f}` vs `{fc_mean:.1f}`).",
+            f"Diagnoses of infeasible runs (`bt_mrv_fc`): `{diag_dist}`.",
         ]
         if non_mixed:
-            lines.append(f"Cảnh báo điểm họ chưa có đủ cả solved và infeasible: `{non_mixed}`.")
+            lines.append(f"Values without both solved and infeasible runs: `{non_mixed}`.")
         return tuple(lines)
 
     if name == exp3p_battery.NAME:
@@ -159,7 +146,7 @@ def _extract_highlights(
         skipped = summary_df.attrs.get("skipped_base_infeasible", {})
         if skipped:
             skip_desc = ", ".join(f"{p}={skipped.get(p, 0)}" for p in exp3p_battery.PARTS)
-            lines_3p.append(f"Lọc Standard-feasible — số lượt bỏ qua theo phần: `{skip_desc}`.")
+            lines_3p.append(f"Standard-infeasible draws skipped per part: `{skip_desc}`.")
 
         if "case" in raw_df.columns:
             raw_a = raw_df[(raw_df["part"] == "A") & (raw_df["case"] == "random")]
@@ -180,11 +167,11 @@ def _extract_highlights(
             )
             cp_desc = ", ".join(f"`{k}`={demo_cp.get(k, '?')}" for k in cp_keys)
             lines_3p.append(
-                f"Phần A — ngưỡng pin trên `{n_kept}` instance Standard-feasible: mâu thuẫn "
-                f"`{disag}`; vùng khó nhất (`bt_mrv_fc`): `α = {hardest}` "
-                f"(theo phương pháp: `{hardest_map}`)."
+                f"Part A, `{n_kept}` Standard-feasible instances: disagreements "
+                f"`{disag}`; hardest region (`bt_mrv_fc`): `α = {hardest}` "
+                f"(per solver: `{hardest_map}`)."
             )
-            lines_3p.append(f"Phần A — mốc kiểm chứng demo: {cp_desc}.")
+            lines_3p.append(f"Part A, demo thresholds: {cp_desc}.")
 
         def _fmt_min_alpha(row: pd.Series) -> str:
             if pd.isna(row["median_min_alpha"]):
@@ -212,7 +199,7 @@ def _extract_highlights(
             r1 = part_b[part_b["robots"] == 1]
             if not r1.empty:
                 bi_pct = float(r1["share_base_infeasible"].mean()) * 100.0
-                b_fragments.append(f"1 robot vô nghiệm Standard `{bi_pct:.0f}%`")
+                b_fragments.append(f"1 robot is Standard-infeasible in `{bi_pct:.0f}%` of cases")
             r2 = part_b[part_b["robots"] == 2].sort_values("stations")
             if not r2.empty:
                 s0 = r2[r2["stations"] == 0]
@@ -221,16 +208,17 @@ def _extract_highlights(
                 s0_val = _fmt_min_alpha(s0.iloc[0]) if not s0.empty else "—"
                 smax_val = _fmt_min_alpha(s_max)
                 b_fragments.append(
-                    f"2 robot cần pin trung vị `{s0_val}` (0 trạm) và `{smax_val}` ({s_max_n} trạm)"
+                    f"2 robots need a median battery of `{s0_val}` (0 stations) and "
+                    f"`{smax_val}` ({s_max_n} stations)"
                 )
             r3 = part_b[part_b["robots"] == 3].sort_values("stations")
             if not r3.empty:
                 r3_0 = r3.iloc[0]
                 r3_val = _fmt_min_alpha(r3_0)
-                b_fragments.append(f"3 robot cần `{r3_val}` ({int(r3_0['stations'])} trạm)")
+                b_fragments.append(f"3 robots need `{r3_val}` ({int(r3_0['stations'])} stations)")
             if b_fragments:
                 lines_3p.append(
-                    f"Phần B — với {b_tasks} task / {b_slots} slot: " + "; ".join(b_fragments) + "."
+                    f"Part B, {b_tasks} tasks / {b_slots} slots: " + "; ".join(b_fragments) + "."
                 )
 
         part_c = summary_df.attrs.get("part_c", pd.DataFrame())
@@ -256,10 +244,11 @@ def _extract_highlights(
                 mean_21 = float(s21["share_solved"].mean()) * 100.0 if not s21.empty else 0.0
                 mean_12 = float(s12["share_solved"].mean()) * 100.0 if not s12.empty else 0.0
                 lines_3p.append(
-                    f"Phần C — 1 trạm cho {c_robots} robot (`α={ref_alpha:g}`): tỷ lệ khả thi từ "
-                    f"`{p_lo:.1f}%` (`N={n_min}`) đến `{p_hi:.1f}%` (`N={n_max}`); "
-                    f"TB qua các mức `N`: 1 trạm `{mean_11:.1f}%`, thêm trạm thứ 2 "
-                    f"`{mean_21:.1f}%`, sạc nhanh `ρ=2` `{mean_12:.1f}%`."
+                    f"Part C, 1 station for {c_robots} robots (`α={ref_alpha:g}`): solved "
+                    "share from "
+                    f"`{p_lo:.1f}%` (`N={n_min}`) to `{p_hi:.1f}%` (`N={n_max}`); "
+                    f"means over `N`: 1 station `{mean_11:.1f}%`, 2 stations "
+                    f"`{mean_21:.1f}%`, fast charging `ρ=2` `{mean_12:.1f}%`."
                 )
 
         return tuple(lines_3p)
@@ -274,7 +263,7 @@ def _run_module(
     quick: bool,
     seed: int,
 ) -> ExperimentRecord:
-    """Chạy một module thí nghiệm, lưu CSV/PNG và trả về ``ExperimentRecord``."""
+    """Run one experiment and save its files."""
     t0 = time.perf_counter()
     raw_df = mod.run(quick=quick, seed=seed)
     summary_df = mod.summarize(raw_df)
@@ -289,9 +278,9 @@ def _run_module(
     elapsed_s = time.perf_counter() - t0
     files = (raw_path.name, sum_path.name, *(p.name for p in fig_paths))
     highlights = _extract_highlights(mod.NAME, raw_df, summary_df)
-    print(f"[{mod.NAME}] Xong sau {elapsed_s:.2f}s ({len(raw_df)} dòng).")
+    print(f"[{mod.NAME}] Done in {elapsed_s:.2f}s ({len(raw_df)} rows).")
     if "part_elapsed_s" in raw_df.attrs:
-        print(f"[{mod.NAME}] Thời gian theo phần (s): {raw_df.attrs['part_elapsed_s']}")
+        print(f"[{mod.NAME}] Time per part (s): {raw_df.attrs['part_elapsed_s']}")
     return ExperimentRecord(
         title=title,
         name=mod.NAME,
@@ -308,7 +297,7 @@ def _reuse_existing_module(
     mod: ModuleType,
     target_dir: Path,
 ) -> ExperimentRecord | None:
-    """Đọc lại CSV hiện có trong ``target_dir`` để tóm tắt vào README mà không ghi đè file."""
+    """Read back an experiment's CSV files without running it."""
     raw_path = target_dir / f"{mod.NAME}_raw.csv"
     sum_path = target_dir / f"{mod.NAME}_summary.csv"
     if not (raw_path.exists() and sum_path.exists()):
@@ -325,7 +314,7 @@ def _reuse_existing_module(
         ),
     )
     highlights = _extract_highlights(mod.NAME, raw_df, summary_df)
-    print(f"[{mod.NAME}] Tái sử dụng kết quả hiện có ({len(raw_df)} dòng).")
+    print(f"[{mod.NAME}] Reused saved results ({len(raw_df)} rows).")
     return ExperimentRecord(
         title=title,
         name=mod.NAME,
@@ -344,23 +333,24 @@ def write_results_readme(
     seed: int,
     total_elapsed_s: float,
 ) -> Path:
-    """Ghi ``results/README.md`` (hoặc ``results/quick/README.md``) tổng hợp mọi thí nghiệm."""
+    """Write the README of the results folder."""
     target_dir = results_dir(quick=quick)
     readme_path = target_dir / "README.md"
-    mode_desc = "bản nhanh (`--quick`)" if quick else "bản đầy đủ (`full`)"
+    mode_desc = "quick (`--quick`)" if quick else "full"
     cmd = (
         f"uv run python -m experiments.run_all --quick --seed {seed}"
         if quick
         else f"uv run python -m experiments.run_all --seed {seed}"
     )
 
+    all_reused = all(rec.reused for rec in records)
     lines: list[str] = [
-        "# Kết quả thí nghiệm — Smart Warehouse Robot Simulator (Standard & Extended)",
+        "# Experiment results",
         "",
-        f"- **Chế độ:** {mode_desc}",
-        f"- **Seed gốc:** `{seed}`",
-        f"- **Tổng thời gian chạy:** `{total_elapsed_s:.2f} s`",
-        f"- **Lệnh tái lập:** `{cmd}`",
+        f"- **Mode:** {mode_desc}",
+        f"- **Base seed:** `{seed}`",
+        *([] if all_reused else [f"- **Total time:** `{total_elapsed_s:.2f} s`"]),
+        f"- **Command:** `{cmd}`",
         "",
     ]
 
@@ -368,13 +358,11 @@ def write_results_readme(
         lines.append(f"## {rec.title}")
         lines.append("")
         if rec.reused or rec.elapsed_s is None:
-            lines.append(
-                f"- **Thời gian chạy:** tái sử dụng kết quả hiện có (`{rec.n_rows}` dòng)."
-            )
+            lines.append(f"- **Rows:** `{rec.n_rows}` (saved results).")
         else:
-            lines.append(f"- **Thời gian chạy:** `{rec.elapsed_s:.2f} s` (`{rec.n_rows}` dòng).")
+            lines.append(f"- **Time:** `{rec.elapsed_s:.2f} s` (`{rec.n_rows}` rows).")
         files_md = ", ".join(f"`{fname}`" for fname in rec.files)
-        lines.append(f"- **Tệp sinh ra:** {files_md}")
+        lines.append(f"- **Files:** {files_md}")
         for hl in rec.highlights:
             lines.append(f"- {hl}")
         lines.append("")
@@ -384,24 +372,23 @@ def write_results_readme(
 
 
 def _parse_only_names(only_arg: str | None) -> set[str] | None:
-    """Phân tích và kiểm tra danh sách tên module truyền qua ``--only``."""
+    """Parse and check the names given to ``--only``."""
     if only_arg is None:
         return None
     valid_names = {mod.NAME for _, mod in ALL_MODULES}
     selected = {item.strip() for item in only_arg.split(",") if item.strip()}
     if not selected:
-        raise ValueError("Tham số --only không được rỗng.")
+        raise ValueError("--only must not be empty.")
     unknown = sorted(selected - valid_names)
     if unknown:
         raise ValueError(
-            f"Tên module không hợp lệ trong --only: {unknown}. "
-            f"Giá trị hợp lệ: {sorted(valid_names)}."
+            f"Unknown experiments in --only: {unknown}. Valid names: {sorted(valid_names)}."
         )
     return selected
 
 
 def main(argv: Sequence[str] | None = None) -> list[ExperimentRecord]:
-    """Điểm vào dòng lệnh: chạy toàn bộ 4 thí nghiệm (hoặc tập con ``--only``) và ghi README."""
+    """Run the selected experiments and write the README."""
     args = _parse_run_all_args(argv)
     only_names = _parse_only_names(args.only)
     target_dir = results_dir(quick=args.quick)
@@ -440,7 +427,7 @@ def main(argv: Sequence[str] | None = None) -> list[ExperimentRecord]:
         seed=args.seed,
         total_elapsed_s=total_elapsed_s,
     )
-    print(f"[run_all] Hoàn thành sau {total_elapsed_s:.2f}s. Đã ghi {readme_path}.")
+    print(f"[run_all] Done in {total_elapsed_s:.2f}s. Wrote {readme_path}.")
     return records
 
 

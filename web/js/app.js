@@ -1,6 +1,4 @@
-/**
- * Điểm vào chính của trang web tương tác Smart Warehouse Robot Simulator (MS15 Phase 1 + 2).
- */
+// Entry point of the page: tabs, global options and startup.
 
 import { WarehouseWorkspace } from "./editor.js";
 import { ExperimentsView } from "./experiments_view.js";
@@ -31,6 +29,7 @@ const globalErrEl = document.getElementById("global-error-banner");
 let activeTab = "base";
 let pyodideReady = false;
 
+// Return the algorithm, solver and time limit chosen in the top bar.
 function getGlobalConfig() {
   return {
     algo: globalAlgoEl.value,
@@ -39,6 +38,7 @@ function getGlobalConfig() {
   };
 }
 
+// Show the loading and running status.
 function updateStatusUi({ state, source, version, loadMs, busy, error }) {
   stopBtnEl.disabled = !busy && state !== "loading";
 
@@ -112,12 +112,14 @@ const experimentsView = new ExperimentsView({
   container: document.getElementById("view-experiments"),
 });
 
+// Pause every replay.
 function pauseAllAnimations() {
   workspaces.base.animator.pause();
   workspaces.energy.animator.pause();
   searchView.pause();
 }
 
+// Show one tab and hide the others.
 function switchTab(tabName) {
   if (!TABS.includes(tabName)) return;
   if (tabName !== activeTab) {
@@ -150,16 +152,17 @@ document.getElementById("tab-nav").addEventListener("click", (ev) => {
   switchTab(btn.dataset.tab);
 });
 
-// Điều khiển toàn cục trên thanh đỉnh
 globalTimeLimitEl.addEventListener("input", () => {
   globalTimeLimitValEl.textContent = `${globalTimeLimitEl.value}s`;
 });
 
+// Link the solver label to its glossary entry.
 function syncMethodExplainKey() {
   if (!globalMethodLabelEl) return;
   globalMethodLabelEl.setAttribute("data-explain", METHOD_EXPLAIN[globalMethodEl.value] || "method_fc");
 }
 
+// Plan again after a global option changes.
 function replanVisibleWorkspaces() {
   if (workspaces.base.instance && workspaces.base.valid) {
     workspaces.base.runPlan();
@@ -188,7 +191,6 @@ stopBtnEl.addEventListener("click", async () => {
   }
 });
 
-// Phím tắt hoàn tác / làm lại (Ctrl+Z / Ctrl+Y) cho tab đang mở
 window.addEventListener("keydown", (ev) => {
   const tag = ev.target && ev.target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -207,7 +209,7 @@ window.addEventListener("keydown", (ev) => {
   }
 });
 
-// Khởi động song song nội dung giải thích tĩnh và Pyodide Worker
+// Load the glossary and start Pyodide.
 async function bootstrap() {
   const contentPromise = glossary.load("content/glossary.json").catch(() => null);
   try {
@@ -219,7 +221,6 @@ async function bootstrap() {
     if (activeTab === "search") {
       await searchView.syncFromBaseAndRun();
     }
-    // Phơi nhẹ trạng thái phục vụ kiểm thử / chẩn đoán (không chứa logic thuật toán)
     window.__warehouseApp = {
       readyInfo,
       workspaces,

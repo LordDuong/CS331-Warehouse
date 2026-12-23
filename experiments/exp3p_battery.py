@@ -1,29 +1,4 @@
-"""Experiment 4 — Pin, đội robot và trạm sạc: 3 phần trên cùng mã nguồn bản Extended (đặc tả §16.2).
-
-Tên module và tiền tố ``exp3p`` được giữ nguyên cho ổn định tên tệp; tên hiển thị là "Exp 4".
-
-- Phần A (battery threshold): 30 instance 10×10 khả thi ở bản Base (4 task, 2 robot, 3 slot,
-  1 trạm), quét 15 mức ``α ∈ {0.5, 0.75, …, 4.0}`` với ``B_max = max(1, round(α × mean_rt))``,
-  giải bằng cả 3 phương pháp CSP (cộng ``mac`` nếu có), tìm vùng khó nhất; kèm các mốc kiểm
-  chứng demo (``demo.ENERGY_CHECKPOINTS`` và quét demo không trạm ``B_max = 24…30``).
-- Phần B (fleet sizing): với 6 task / 4 slot, quét hệ số pin ``α ∈ [1.0, 4.0]`` tăng dần
-  (dừng ở lần ``solved`` đầu tiên nhờ Tính chất 1 §8.2) theo cặp ``(số robot k, số trạm s)``.
-- Phần C (station sharing): 2 robot, 3 slot, tăng khối lượng ``N ∈ {2..6}`` trên cùng bản đồ
-  và cùng ``B_max`` (tính từ round trip TB của đủ 6 task), so sánh 4 cấu hình trạm
-  ``(0,1), (1,1), (2,1), (1,2)`` ở ``α ∈ {1.5, 2.5}`` kèm phân bố chẩn đoán 5 bước.
-
-Seed của lượt rút ``idx`` trong phần ``P``: ``base_seed * 1_000_000 + PART_OFFSETS[P] + idx``;
-lượt rút có CSP Base không ``solved`` (``bt_mrv_fc``, ngoài phép đo) bị bỏ qua và đếm vào
-``attrs["skipped_base_infeasible"]``. Các offset giữ nguyên nên số liệu tái lập.
-
-Quy ước cột chuẩn:
-- Cột ``cost`` trong Phần C lưu tổng ``charge_minutes`` của phương án ``solved`` (để ``summarize``
-  tính ``mean_charge_minutes`` trực tiếp từ CSV thô mà không thêm cột ngoài ``EXTRA_COLUMNS``).
-- Cột ``case`` chỉ dùng ở Phần A: ``random``, ``demo_checkpoint`` hoặc ``demo_sweep``.
-
-Chạy dòng lệnh:
-    uv run python -m experiments.exp3p_battery [--quick] [--seed 0]
-"""
+"""Experiment 4: battery size, fleet size and charging stations."""
 
 from __future__ import annotations
 
@@ -89,7 +64,6 @@ METHOD_LABELS: dict[str, str] = {
     "bt": "Backtracking",
     "bt_mrv": "BT + MRV",
     "bt_mrv_fc": "BT + MRV + FC",
-    "mac": "MAC (AC-3)",
 }
 METHOD_COLORS: dict[str, str] = {method: PALETTE[idx] for idx, method in enumerate(METHOD_ORDER)}
 
@@ -98,7 +72,6 @@ _MAX_DRAW_MULTIPLIER = 100
 _GRID_SIZE = 10
 _CSP_METHOD = "bt_mrv_fc"
 
-# Cấu hình Phần A (ngưỡng pin; bộ sinh giữ xác suất ràng buộc phụ mặc định của bộ sinh)
 _A_N_TASKS = 4
 _A_N_ROBOTS = 2
 _A_N_SLOTS = 3
@@ -109,7 +82,6 @@ _A_FULL_N_INST = 30
 _A_FULL_TIME_LIMIT_S = 10.0
 _A_QUICK_TIME_LIMIT_S = 2.0
 
-# Cấu hình Phần B
 _B_N_TASKS = 6
 _B_N_SLOTS = 4
 _B_DRAW_ROBOTS = 4
@@ -121,7 +93,6 @@ _B_QUICK_K: tuple[int, ...] = (2, 3)
 _B_QUICK_S: tuple[int, ...] = (0, 1)
 _B_QUICK_ALPHAS: tuple[float, ...] = (1.0, 1.25, 3.0, 4.0)
 
-# Cấu hình Phần C
 _C_DRAW_TASKS = 6
 _C_N_SLOTS = 3
 _C_N_ROBOTS = 2
@@ -131,7 +102,6 @@ _C_QUICK_N: tuple[int, ...] = (2, 4)
 _C_SETUPS: tuple[tuple[int, int], ...] = ((0, 1), (1, 1), (2, 1), (1, 2))
 _C_ALPHAS: tuple[float, ...] = (1.5, 2.5)
 
-# Số lượng instance & giới hạn thời gian cho Phần B–C (Phần A có cấu hình riêng ở trên)
 _FULL_N_INST = 20
 _FULL_TIME_LIMIT_S = 3.0
 _QUICK_N_INST = 2
@@ -139,15 +109,12 @@ _QUICK_TIME_LIMIT_S = 1.0
 
 
 def _part_seed(base_seed: int, part: str, idx: int) -> int:
-    """Tính seed tất định cho lượt rút ``idx`` của phần ``part`` (đặc tả §16.2)."""
+    """Return the seed of draw ``idx`` in a part."""
     return base_seed * _SEED_STRIDE + PART_OFFSETS[part] + idx
 
 
 def _infer_skipped_draws(df: pd.DataFrame) -> dict[str, int]:
-    """Suy ra số lượt rút Base-infeasible đã bỏ qua cho từng phần từ cột ``seed``.
-
-    Dòng mốc demo của Phần A không có seed nên bị loại trước khi suy luận.
-    """
+    """Infer how many Standard-infeasible draws each part skipped."""
     skipped: dict[str, int] = {}
     for part, offset in PART_OFFSETS.items():
         sub = df[df["part"] == part]
@@ -164,19 +131,19 @@ def _infer_skipped_draws(df: pd.DataFrame) -> dict[str, int]:
 
 
 def _mean_round_trip(instance: Instance, legs: LegTable) -> float:
-    """Tính năng lượng đi-về trung bình (A*) của các task hiện có trong ``instance`` (§4.1)."""
+    """Return the mean round-trip energy of the tasks."""
     rts: list[int] = []
     for task in instance.tasks:
         out_leg = legs[("depot", task.id)]
         back_leg = legs[(task.id, "depot")]
         if out_leg.energy is None or back_leg.energy is None:
-            raise ValueError(f"Task '{task.id}' không liên thông với depot trong Exp 4.")
+            raise ValueError(f"Task '{task.id}' cannot be reached from the depot.")
         rts.append(out_leg.energy + back_leg.energy)
     return sum(rts) / len(rts)
 
 
 def _b_max_from_alpha(alpha: float, mean_rt: float) -> int:
-    """Quy đổi hệ số ``alpha`` sang dung lượng pin nguyên ``max(1, round(alpha * mean_rt))``."""
+    """Convert ``alpha`` to an integer battery size."""
     return max(1, round(alpha * mean_rt))
 
 
@@ -188,11 +155,7 @@ def _make_variant(
     n_tasks: int | None = None,
     rho: int | None = None,
 ) -> Instance:
-    """Tạo biến thể từ ``base`` qua ``instance_io.to_dict`` → sửa → ``from_dict`` (§4.1).
-
-    Giữ ``n_robots`` robot đầu, ``n_stations`` trạm đầu, ``n_tasks`` task đầu, cập nhật
-    ``eligible``/``after`` tương ứng và (tùy chọn) đổi ``rho``.
-    """
+    """Build a modified copy of an instance."""
     data = instance_io.to_dict(base)
 
     if n_robots is not None:
@@ -230,7 +193,7 @@ def _draw_base_feasible(
     n_stations: int,
     time_limit_s: float,
 ) -> tuple[list[tuple[int, Instance, LegTable]], int]:
-    """Rút ``target`` instance Base-feasible (không ràng buộc phụ) cho phần ``part`` (§4.1)."""
+    """Draw instances that are feasible without batteries."""
     kept: list[tuple[int, Instance, LegTable]] = []
     skipped = 0
     idx = 0
@@ -238,8 +201,8 @@ def _draw_base_feasible(
     while len(kept) < target:
         if idx >= max_draws:
             raise RuntimeError(
-                f"Không tìm đủ {target} instance Standard-feasible cho Exp 4 Phần {part} "
-                f"sau {max_draws} lượt rút (seed={base_seed})."
+                f"Could not find {target} Standard-feasible instances for Exp 4 part {part} "
+                f"after {max_draws} draws (seed={base_seed})."
             )
         inst_seed = _part_seed(base_seed, part, idx)
         idx += 1
@@ -265,13 +228,12 @@ def _draw_base_feasible(
 
 
 def _demo_cases() -> list[tuple[str, str, Instance]]:
-    """Dựng danh sách ``(instance_id, case, Instance)`` cho các mốc demo và quét B_max 24…30."""
+    """List the demo cases and the battery sweep from 24 to 30."""
     demo_base = energy_default()
     cp_by_id = {step.id: step for step in ENERGY_CHECKPOINTS}
     cases: list[tuple[str, str, Instance]] = []
     emitted_ids: set[str] = set()
 
-    # Quét demo không trạm cho B_max = 24…30 (dùng trực tiếp checkpoint cho 27 và 28).
     for b_max in range(24, 31):
         cp_id = f"no-station-{b_max}"
         if cp_id in cp_by_id:
@@ -283,7 +245,6 @@ def _demo_cases() -> list[tuple[str, str, Instance]]:
             case_kind = "demo_sweep"
         cases.append((f"demo-{cp_id}", case_kind, inst))
 
-    # Các mốc khoảng cách trạm còn lại từ demo.ENERGY_CHECKPOINTS (station-x1, x2, x3).
     for step in ENERGY_CHECKPOINTS:
         if step.id in emitted_ids:
             continue
@@ -304,7 +265,7 @@ def _part_a_row(
     alpha: float,
     b_max: int,
 ) -> dict[str, Any]:
-    """Tạo một dòng CSV thô của Phần A từ kết quả ``solve`` (đặc tả §14.4)."""
+    """Build one raw row of part A."""
     return {
         "exp": "exp3p",
         "instance_id": instance_id,
@@ -332,13 +293,7 @@ def _run_part_a(
     *,
     quick: bool,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Chạy Phần A — Quét ngưỡng dung lượng pin B_max và vùng khó nhất (đặc tả §12.2, §16.2).
-
-    Rút lần lượt ``idx = 0, 1, 2, …``, bỏ qua instance mà CSP Base không đạt ``solved``
-    cho tới khi đủ số lượng mục tiêu (30 / quick 2). Mỗi mức ``α`` được giải bằng mọi phương
-    pháp trong ``METHOD_ORDER``. Các mốc demo (``no-station-24..30`` và ``station-x1..x3``)
-    luôn có mặt ở cả hai chế độ.
-    """
+    """Part A: sweep the battery size."""
     alphas = _A_QUICK_ALPHAS if quick else _A_FULL_ALPHAS
     target = _QUICK_N_INST if quick else _A_FULL_N_INST
     time_limit_s = _A_QUICK_TIME_LIMIT_S if quick else _A_FULL_TIME_LIMIT_S
@@ -351,8 +306,8 @@ def _run_part_a(
     while kept < target:
         if idx >= max_draws:
             raise RuntimeError(
-                f"Không tìm đủ {target} instance Standard-feasible cho Exp 4 Phần A "
-                f"sau {max_draws} lượt rút (seed={base_seed})."
+                f"Could not find {target} Standard-feasible instances for Exp 4 part A "
+                f"after {max_draws} draws (seed={base_seed})."
             )
         inst_seed = _part_seed(base_seed, "A", idx)
         idx += 1
@@ -391,7 +346,6 @@ def _run_part_a(
                     )
                 )
 
-    # Các mốc kiểm chứng demo (ENERGY_CHECKPOINTS + quét không trạm B_max = 24…30)
     demo_base = energy_default()
     demo_legs = build_leg_table(demo_base, "astar")
     demo_mean_rt = _mean_round_trip(demo_base, demo_legs)
@@ -433,7 +387,7 @@ def _run_part_b(
     quick: bool,
     time_limit_s: float,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Chạy Phần B — Quy mô đội robot × số trạm × quét α tăng dần (đặc tả §16.2)."""
+    """Part B: vary the number of robots and stations."""
     target = _QUICK_N_INST if quick else _FULL_N_INST
     k_values = _B_QUICK_K if quick else _B_FULL_K
     s_values = _B_QUICK_S if quick else _B_FULL_S
@@ -452,7 +406,6 @@ def _run_part_b(
 
     rows: list[dict[str, Any]] = []
     for inst_seed, base_inst, _base_legs in draws:
-        # Dựng bảng chặng A* một lần theo số trạm s (bảng chặng không phụ thuộc k hay B_max).
         legs_by_s: dict[int, LegTable] = {}
         for s in s_values:
             ref_var = _make_variant(base_inst, n_robots=k_values[0], n_stations=s)
@@ -538,7 +491,6 @@ def _run_part_b(
                         break
 
                 if not solved_any:
-                    # Chưa giải được tới α = 4.0: chạy plan_energy 1 lần ở α lớn nhất để chẩn đoán.
                     last_alpha = alphas[-1]
                     last_b_max = _b_max_from_alpha(last_alpha, mean_rt)
                     last_inst = with_battery(variant, B_max=last_b_max)
@@ -564,7 +516,7 @@ def _run_part_c(
     quick: bool,
     time_limit_s: float,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Chạy Phần C — Dùng chung 1 trạm sạc cho 2 robot khi khối lượng N tăng (đặc tả §16.2)."""
+    """Part C: share one station between two robots as tasks increase."""
     target = _QUICK_N_INST if quick else _FULL_N_INST
     n_values = _C_QUICK_N if quick else _C_FULL_N
 
@@ -581,7 +533,6 @@ def _run_part_c(
 
     rows: list[dict[str, Any]] = []
     for inst_seed, base_inst, base_legs in draws:
-        # Ngoại lệ §4.3: B_max tính từ round trip TB của đủ 6 task, giữ cố định khi đổi N.
         mean_rt_all6 = _mean_round_trip(base_inst, base_legs)
 
         for n_tasks in n_values:
@@ -644,11 +595,7 @@ def _run_part_c(
 
 
 def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
-    """Chạy toàn bộ 3 phần (A–C) của Experiment 4 (đặc tả §16.2).
-
-    Bảng chặng được tính ngoài phép đo thời gian giải CSP; ``attrs`` giữ số lượt rút bị bỏ
-    qua (``skipped_base_infeasible``) và thời gian chạy (``part_elapsed_s``) theo từng phần.
-    """
+    """Run parts A to C."""
     time_limit_s = _QUICK_TIME_LIMIT_S if quick else _FULL_TIME_LIMIT_S
     runners = {
         "A": lambda: _run_part_a(seed, quick=quick),
@@ -672,7 +619,7 @@ def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
 
 
 def status_disagreements(df: pd.DataFrame) -> int:
-    """Đếm số instance Phần A (gồm demo) có hai phương pháp không timeout kết luận trái ngược."""
+    """Count the part A instances where two finished solvers disagree."""
     disagreements = 0
     for _, grp in df[df["part"] == "A"].groupby("instance_id", sort=True):
         conclusive = set(grp["status"]) - {"timeout"}
@@ -682,7 +629,7 @@ def status_disagreements(df: pd.DataFrame) -> int:
 
 
 def _top_diagnosis(values: Sequence[object]) -> str:
-    """Trả về mã chẩn đoán phổ biến nhất (rỗng nếu không có); phá hòa theo thứ tự từ điển."""
+    """Return the most common diagnosis code."""
     counts = Counter(str(v) for v in values if pd.notna(v) and str(v).strip() != "")
     if not counts:
         return ""
@@ -690,11 +637,7 @@ def _top_diagnosis(values: Sequence[object]) -> str:
 
 
 def _summarize_part_a(df_a: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Tổng hợp Phần A theo ``(alpha, algo_or_method)`` trên instance ngẫu nhiên.
-
-    Trả về bảng tổng hợp và dict ``hardest_alpha``, ``hardest_alpha_by_method``,
-    ``demo_checkpoints`` (trạng thái ``bt_mrv_fc`` của từng mốc demo).
-    """
+    """Summarise part A by battery factor and solver."""
     info: dict[str, Any] = {
         "hardest_alpha": None,
         "hardest_alpha_by_method": {},
@@ -763,7 +706,6 @@ def _summarize_part_a(df_a: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]
         summary[col] = summary[col].round(digits)
     summary["max_calls"] = summary["max_calls"].astype(int)
 
-    # Vùng khó nhất: α có median_time_ms lớn nhất cho từng phương pháp.
     hardest_by_method: dict[str, float] = {}
     for method in METHOD_ORDER:
         sub = summary[summary["algo_or_method"] == method]
@@ -787,7 +729,7 @@ def _summarize_part_a(df_a: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]
 
 
 def _summarize_part_b(df_b: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp Phần B theo từng cặp ``(robots, stations)`` (§4.2)."""
+    """Summarise part B by robots and stations."""
     records: list[dict[str, Any]] = []
     if df_b.empty:
         return pd.DataFrame()
@@ -819,7 +761,6 @@ def _summarize_part_b(df_b: pd.DataFrame) -> pd.DataFrame:
                 if ub_val is True or str(ub_val).lower() == "true":
                     n_ub += 1
             else:
-                # Không giải được ở mọi α ≤ 4.0: lấy chẩn đoán trên dòng cuối.
                 diag_vals = [
                     str(v) for v in sub["diagnosis"] if pd.notna(v) and str(v).strip() != ""
                 ]
@@ -854,7 +795,7 @@ def _summarize_part_b(df_b: pd.DataFrame) -> pd.DataFrame:
 
 
 def _summarize_part_c(df_c: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp Phần C theo ``(n_tasks, stations, rho, alpha)`` (§4.3)."""
+    """Summarise part C by tasks, stations, charge rate and battery factor."""
     if df_c.empty:
         return pd.DataFrame()
 
@@ -906,19 +847,13 @@ def _summarize_part_c(df_c: pd.DataFrame) -> pd.DataFrame:
 
 
 def summarize(df: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp cả 3 phần Exp 4 thành một bảng duy nhất có cột ``part`` (đặc tả §16.2).
-
-    Gắn vào ``summary.attrs``: ``skipped_base_infeasible`` (dict theo phần),
-    ``status_disagreements``, ``hardest_alpha``, ``hardest_alpha_by_method``,
-    ``demo_checkpoints`` (Phần A) và các bảng con ``part_a``, ``part_b``, ``part_c``.
-    """
+    """Combine the summaries of all parts into one table."""
     sum_a, info_a = _summarize_part_a(df[df["part"] == "A"])
     sum_b = _summarize_part_b(df[df["part"] == "B"])
     sum_c = _summarize_part_c(df[df["part"] == "C"])
     non_empty = [f for f in (sum_a, sum_b, sum_c) if not f.empty]
     combined = pd.concat(non_empty, ignore_index=True) if non_empty else pd.DataFrame()
 
-    # Đặt cột "part" đầu tiên để dễ đọc trên CSV và UI.
     if not combined.empty and "part" in combined.columns:
         cols = ["part", *(c for c in combined.columns if c != "part")]
         combined = combined[cols]
@@ -938,7 +873,7 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _plot_threshold(df_a: pd.DataFrame, sum_a: pd.DataFrame, hardest_alpha: Any) -> Figure:
-    """Phần A — % khả thi theo α (trái) và mốc kiểm chứng demo (phải) (đặc tả §12.2)."""
+    """Draw the feasible share by battery size and the demo thresholds."""
     methods = [m for m in METHOD_ORDER if m in set(sum_a.get("algo_or_method", []))]
     ref_method = (
         _CSP_METHOD if _CSP_METHOD in methods else (methods[-1] if methods else _CSP_METHOD)
@@ -1019,7 +954,7 @@ def _plot_threshold(df_a: pd.DataFrame, sum_a: pd.DataFrame, hardest_alpha: Any)
 
 
 def _plot_hardness(sum_a: pd.DataFrame, hardest_alpha: Any) -> Figure:
-    """Phần A — trung vị số lời gọi (trái) và thời gian giải (phải) theo α cho 4 phương pháp."""
+    """Draw calls and solving time by battery size."""
     methods = [m for m in METHOD_ORDER if m in set(sum_a.get("algo_or_method", []))]
     fig, axes = new_figure(1, 2, figsize=(11.8, 4.5))
 
@@ -1097,7 +1032,7 @@ def _plot_hardness(sum_a: pd.DataFrame, hardest_alpha: Any) -> Figure:
 
 
 def _plot_fleet(sum_b: pd.DataFrame) -> Figure:
-    """Vẽ biểu đồ ``fleet`` (Phần B): trung vị min α và tỷ lệ khả thi theo (k, s) (§4.2)."""
+    """Draw the smallest battery factor and feasible share by fleet size."""
     fig, axes = new_figure(1, 2, figsize=(11.8, 4.6))
     ax_l, ax_r = axes[0], axes[1]
 
@@ -1137,7 +1072,6 @@ def _plot_fleet(sum_b: pd.DataFrame) -> Figure:
                     zorder=4,
                 )
                 txt = f"≤{ry:.2f} ({n_ub})" if is_ub else f"{ry:.2f}"
-                # Tách nhãn theo s để tránh chồng nhau tại k=2 (s=1,2) và k=4 (s=0,1).
                 if s == 0:
                     y_off = 12 if is_ub else 8
                 elif s == 1:
@@ -1204,7 +1138,7 @@ def _plot_fleet(sum_b: pd.DataFrame) -> Figure:
 
 
 def _plot_sharing(sum_c: pd.DataFrame) -> Figure:
-    """Vẽ biểu đồ ``sharing`` (Phần C): tỷ lệ khả thi theo N (utilisation) và cấu hình trạm."""
+    """Draw the feasible share by number of tasks and station setup."""
     alphas = sorted(float(a) for a in sum_c["alpha"].unique())
     n_panels = max(1, len(alphas))
     fig, axes = new_figure(1, n_panels, figsize=(6.0 * n_panels, 4.6), sharey=True)
@@ -1268,7 +1202,7 @@ def _plot_sharing(sum_c: pd.DataFrame) -> Figure:
 
 
 def plot(df: pd.DataFrame) -> list[Figure]:
-    """Vẽ 4 biểu đồ Exp 4 theo đúng thứ tự ``CHART_NAMES`` (A: 2 hình; B, C: mỗi phần 1)."""
+    """Draw the four charts of Experiment 4."""
     summary = summarize(df)
     hardest_alpha = summary.attrs.get("hardest_alpha")
     return [
@@ -1280,10 +1214,10 @@ def plot(df: pd.DataFrame) -> list[Figure]:
 
 
 def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Điểm vào dòng lệnh: chạy Exp 4, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
+    """Run Experiment 4 and save its CSV files and charts."""
     args = parse_args(
         argv,
-        description=("Experiment 4 — Ngưỡng pin, quy mô đội robot và dùng chung trạm sạc."),
+        description=("Experiment 4 — Battery size, fleet size and shared stations."),
     )
     t0 = time.perf_counter()
     raw_df = run(quick=args.quick, seed=args.seed)
@@ -1300,15 +1234,15 @@ def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]
 
     attrs = summary_df.attrs
     part_elapsed = raw_df.attrs.get("part_elapsed_s", {})
-    mode_label = "nhanh (quick)" if args.quick else "đầy đủ (full)"
-    print(f"[Exp 4 — {mode_label}] Hoàn thành sau {elapsed_s:.2f}s ({len(raw_df)} dòng).")
-    print(f"  Thời gian theo phần (s): {part_elapsed}")
-    print(f"  Bỏ qua Standard-infeasible: {attrs['skipped_base_infeasible']}")
+    mode_label = "quick" if args.quick else "full"
+    print(f"[Exp 4 — {mode_label}] Done in {elapsed_s:.2f}s ({len(raw_df)} rows).")
+    print(f"  Time per part (s): {part_elapsed}")
+    print(f"  Skipped Standard-infeasible draws: {attrs['skipped_base_infeasible']}")
     print(
-        f"  Phần A — nhất quán (status_disagreements): {attrs['status_disagreements']}  |  "
-        f"vùng khó nhất ({_CSP_METHOD}): α = {attrs['hardest_alpha']}"
+        f"  Part A, status disagreements: {attrs['status_disagreements']}  |  "
+        f"hardest region ({_CSP_METHOD}): α = {attrs['hardest_alpha']}"
     )
-    print(f"  Phần A — mốc demo: {attrs['demo_checkpoints']}")
+    print(f"  Part A, demo thresholds: {attrs['demo_checkpoints']}")
     print(f"  CSV: {raw_path.name}, {sum_path.name}")
     print(f"  PNG: {', '.join(p.name for p in fig_paths)}")
     return raw_df, summary_df

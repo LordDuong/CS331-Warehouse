@@ -1,7 +1,4 @@
-/**
- * Các hàm vẽ SVG thuần cho bản đồ kho, Gantt, biểu đồ pin và đường đi có pin (MS15 §4.3).
- * Chỉ hiển thị dữ liệu do Python bridge trả về, không tính toán thuật toán tìm đường/CSP/pin.
- */
+// SVG drawings: warehouse map, Gantt chart and battery chart.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -28,6 +25,7 @@ const CHARGE_EDGE_COLOR = "#B45309";
 const STATION_ACTIVE_COLOR = "#7C3AED";
 const STATION_INACTIVE_COLOR = "#94A3B8";
 
+// Return the route colours defined in the style sheet.
 export function getRouteColors() {
   const styles = getComputedStyle(document.documentElement);
   return FALLBACK_ROUTE_COLORS.map((fallback, idx) => {
@@ -36,6 +34,7 @@ export function getRouteColors() {
   });
 }
 
+// Give each task a colour.
 export function buildTaskColorMap(instance) {
   const palette = getRouteColors();
   const map = new Map();
@@ -45,6 +44,7 @@ export function buildTaskColorMap(instance) {
   return map;
 }
 
+// Create an SVG element.
 function svgEl(tag, attrs = {}, text = null) {
   const el = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -58,6 +58,7 @@ function svgEl(tag, attrs = {}, text = null) {
   return el;
 }
 
+// Mix two colours.
 function lerpHex(hexA, hexB, t) {
   const clamped = Math.max(0, Math.min(1, t));
   const parse = (h) => [
@@ -73,6 +74,7 @@ function lerpHex(hexA, hexB, t) {
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+// Return the colour of an energy map value.
 function energyHeatColor(value, maxVal) {
   const ratio = maxVal > 0 ? Math.min(1, value / maxVal) : 0;
   if (ratio <= 0.5) {
@@ -81,9 +83,7 @@ function energyHeatColor(value, maxVal) {
   return lerpHex("#FEF3C7", "#FECACA", (ratio - 0.5) * 2);
 }
 
-/**
- * Vẽ lưới kho SVG tương tác cùng địa hình, lớp energy map, lộ trình, điểm nhấn và hit-targets.
- */
+// Draw the warehouse map with its routes and stations.
 export function renderWarehouseGrid(svg, legendContainer, instance, options = {}) {
   const {
     mode = "base",
@@ -120,7 +120,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
   const highlightSet = new Set(highlightCells.map(([r, c]) => `${r},${c}`));
   const diagTaskSet = new Set(diagTasks || []);
 
-  // Tính max cho lớp energy map nếu bật
   let energyMax = 0;
   if (Array.isArray(energyLayer)) {
     for (const rowVals of energyLayer) {
@@ -132,7 +131,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
     }
   }
 
-  // Nhãn cột (trên) và hàng (trái)
   const axisGroup = svgEl("g", { class: "grid-axes" });
   const axisFont = cellSize < 28 ? 9 : 11;
   for (let c = 0; c < width; c++) {
@@ -169,7 +167,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
   }
   svg.appendChild(axisGroup);
 
-  // Lớp ô địa hình
   const cellsGroup = svgEl("g", { class: "grid-cells" });
   for (let r = 0; r < height; r++) {
     const rowStr = rows[r];
@@ -198,7 +195,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
         })
       );
 
-      // Ký hiệu ô chậm nhẹ khi hiển thị
       if (kind === "slow") {
         cellsGroup.appendChild(
           svgEl(
@@ -216,7 +212,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
         );
       }
 
-      // Số năng lượng tới trạm gần nhất khi bật lớp energy map
       if (Array.isArray(energyLayer) && kind !== "shelf") {
         const label = typeof energyVal === "number" ? String(energyVal) : "∞";
         cellsGroup.appendChild(
@@ -234,7 +229,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
         );
       }
 
-      // Tô nhấn ô vừa thay đổi / bước 4b (6, 6)
       if (highlightSet.has(`${r},${c}`)) {
         cellsGroup.appendChild(
           svgEl("rect", {
@@ -254,7 +248,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
   }
   svg.appendChild(cellsGroup);
 
-  // Lớp lộ trình
   const legendItems = [];
   const routesGroup = svgEl("g", { class: "grid-routes" });
   const chargePoints = [];
@@ -367,12 +360,10 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
   }
   svg.appendChild(routesGroup);
 
-  // Lớp điểm đánh dấu (Depot, Trạm sạc, Task)
   const markersGroup = svgEl("g", { class: "grid-markers" });
   const badgeR = Math.max(8, Math.round(cellSize * 0.34));
   const badgeFont = Math.max(9, Math.round(cellSize * 0.28));
 
-  // Depot
   if (Array.isArray(instance.depot) && instance.depot.length === 2) {
     const [dr, dc] = instance.depot;
     if (dr >= 0 && dr < height && dc >= 0 && dc < width) {
@@ -407,7 +398,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
     }
   }
 
-  // Trạm sạc (Base + pin)
   const stations = instance.energy && Array.isArray(instance.energy.stations)
     ? instance.energy.stations
     : [];
@@ -460,7 +450,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
     }
   }
 
-  // Các ô lấy hàng của Task
   for (const task of instance.tasks || []) {
     if (!Array.isArray(task.pickup) || task.pickup.length !== 2) continue;
     const [tr, tc] = task.pickup;
@@ -469,7 +458,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
     const cy = padTop + tr * cellSize + cellSize / 2;
     const color = taskColors.get(task.id) || "#2563EB";
 
-    // Vòng đỏ nổi bật cho task bị chẩn đoán vô nghiệm
     if (diagTaskSet.has(task.id)) {
       markersGroup.appendChild(
         svgEl("circle", {
@@ -485,7 +473,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
       );
     }
 
-    // Vòng chọn khi người dùng bấm chọn task
     if (selectedTaskId === task.id) {
       markersGroup.appendChild(
         svgEl("circle", {
@@ -527,7 +514,6 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
   }
   svg.appendChild(markersGroup);
 
-  // Lớp hit-target trong suốt trên cùng để click & kéo vẽ mượt mà
   const hitGroup = svgEl("g", { class: "grid-hits" });
   for (let r = 0; r < height; r++) {
     for (let c = 0; c < width; c++) {
@@ -547,10 +533,8 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
   }
   svg.appendChild(hitGroup);
 
-  // Lớp hoạt hình robot và dấu ✓ task đã lấy (không chặn sự kiện chuột)
   svg.appendChild(svgEl("g", { class: "grid-anim-overlay", "pointer-events": "none" }));
 
-  // Chú giải lộ trình
   if (legendContainer) {
     legendContainer.innerHTML = "";
     for (const item of legendItems) {
@@ -571,9 +555,7 @@ export function renderWarehouseGrid(svg, legendContainer, instance, options = {}
   }
 }
 
-/**
- * Vẽ biểu đồ Gantt SVG từ ``plan.segments`` (đoạn di chuyển màu task, đoạn sạc gạch chéo).
- */
+// Draw the timetable as a Gantt chart.
 export function renderGanttChart(container, instance, plan, idPrefix) {
   container.innerHTML = "";
   if (!plan || plan.status !== "solved") {
@@ -603,7 +585,6 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
     "aria-label": "Gantt chart of robot assignments",
   });
 
-  // Mẫu gạch chéo cho đoạn sạc
   const patternId = `${idPrefix}-charge-hatch`;
   const defs = svgEl("defs");
   const pat = svgEl("pattern", {
@@ -620,7 +601,6 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
   defs.appendChild(pat);
   svg.appendChild(defs);
 
-  // Vẽ ranh giới slot
   let acc = 0;
   slots.forEach((len, idx) => {
     const x1 = xOf(acc);
@@ -676,7 +656,6 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
     acc += len;
   });
 
-  // Vạch kết thúc cuối cùng
   const xEnd = xOf(horizon);
   svg.appendChild(
     svgEl("line", {
@@ -704,7 +683,6 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
     )
   );
 
-  // Ánh xạ dòng timetable và đoạn segments
   const rowByKey = new Map();
   for (const row of plan.timetable || []) {
     rowByKey.set(`${row.robot}|${row.slot}`, row);
@@ -790,7 +768,6 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
         }
       }
 
-      // Nhãn tổng của thanh hoạt động
       const totalX1 = xOf(row.start);
       const totalX2 = xOf(row.end);
       const totalW = totalX2 - totalX1;
@@ -833,7 +810,6 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
     }
   });
 
-  // Thanh playhead đồng bộ với hoạt hình robot
   const playheadG = svgEl("g", { class: "anim-playhead-group", "pointer-events": "none" });
   playheadG.appendChild(
     svgEl("line", {
@@ -863,9 +839,7 @@ export function renderGanttChart(container, instance, plan, idPrefix) {
   container.appendChild(svg);
 }
 
-/**
- * Vẽ biểu đồ pin theo thời gian từ ``plan.events`` (đường nét đứt μ, nét chấm B_max).
- */
+// Draw the battery level of each robot over time.
 export function renderBatteryChart(container, instance, plan) {
   container.innerHTML = "";
   if (!plan || plan.status !== "solved" || !plan.events) {
@@ -899,7 +873,6 @@ export function renderBatteryChart(container, instance, plan) {
     "aria-label": "Battery level of each robot over time",
   });
 
-  // Lưới nền ngang
   const yTicks = 5;
   for (let i = 0; i <= yTicks; i++) {
     const val = Math.round((yMax * i) / yTicks);
@@ -923,7 +896,6 @@ export function renderBatteryChart(container, instance, plan) {
     );
   }
 
-  // Ranh giới slot
   let acc = 0;
   slots.forEach((len, idx) => {
     const x = xOf(acc);
@@ -982,7 +954,6 @@ export function renderBatteryChart(container, instance, plan) {
     )
   );
 
-  // Đường μ (nét đứt đỏ)
   const yMu = yOf(mu);
   svg.appendChild(
     svgEl("line", {
@@ -1010,7 +981,6 @@ export function renderBatteryChart(container, instance, plan) {
     )
   );
 
-  // Đường B_max (nét chấm)
   const uniqueBMax = [...new Set(robots.map((r) => Number(r.B_max || 0)))];
   for (const bVal of uniqueBMax) {
     const yB = yOf(bVal);
@@ -1041,7 +1011,6 @@ export function renderBatteryChart(container, instance, plan) {
     );
   }
 
-  // Đường pin từng robot từ plan.events
   const dashPatterns = [null, "7,3", "4,2,1,2", "2,2"];
   robots.forEach((robot, rIdx) => {
     const evs = plan.events[robot.id] || [];
@@ -1053,7 +1022,6 @@ export function renderBatteryChart(container, instance, plan) {
     for (let i = 0; i < evs.length; i++) {
       const ev = evs[i];
       if (ev.battery === null || typeof ev.battery === "undefined") continue;
-      // Nếu slot trước kết thúc sớm hơn T_j của slot sau, vẽ đoạn ngang giữ mức pin cho tới T_j
       if (pts.length > 0 && ev.phase === "start" && ev.t > pts[pts.length - 1][0]) {
         pts.push([ev.t, pts[pts.length - 1][1]]);
       }
@@ -1075,7 +1043,6 @@ export function renderBatteryChart(container, instance, plan) {
       })
     );
 
-    // Chấm tròn tại các mốc start / end / charge cuối
     for (const ev of evs) {
       if (ev.phase === "start" || ev.phase === "end") {
         svg.appendChild(
@@ -1092,7 +1059,6 @@ export function renderBatteryChart(container, instance, plan) {
     }
   });
 
-  // Thanh playhead đồng bộ với hoạt hình robot
   const playheadG = svgEl("g", { class: "anim-playhead-group", "pointer-events": "none" });
   playheadG.appendChild(
     svgEl("line", {
@@ -1121,7 +1087,6 @@ export function renderBatteryChart(container, instance, plan) {
 
   container.appendChild(svg);
 
-  // Chú giải robot
   const legend = document.createElement("div");
   legend.className = "route-legend";
   robots.forEach((robot, rIdx) => {
@@ -1137,9 +1102,7 @@ export function renderBatteryChart(container, instance, plan) {
   container.appendChild(legend);
 }
 
-/**
- * Vẽ mini-map SVG cho kết quả truy vấn độc lập 'Tìm đường có pin' (M2).
- */
+// Draw the map of one battery-aware path.
 export function renderEnergyPathSvg(container, instance, res, startCell, goalCell) {
   container.innerHTML = "";
   const rows = instance.grid || [];
@@ -1175,7 +1138,6 @@ export function renderEnergyPathSvg(container, instance, res, startCell, goalCel
     }
   }
 
-  // Trạm sạc
   const stations = (instance.energy && instance.energy.stations) || [];
   for (const st of stations) {
     const [sr, sc] = st.cell;
@@ -1206,7 +1168,6 @@ export function renderEnergyPathSvg(container, instance, res, startCell, goalCel
     );
   }
 
-  // Lộ trình tìm thấy
   if (res.found && Array.isArray(res.path) && res.path.length > 0) {
     const pts = res.path
       .map(([r, c]) => `${(pad + c * cellSize + cellSize / 2).toFixed(1)},${(pad + r * cellSize + cellSize / 2).toFixed(1)}`)
@@ -1222,7 +1183,6 @@ export function renderEnergyPathSvg(container, instance, res, startCell, goalCel
       })
     );
 
-    // Đánh dấu ô sạc từ states (khi hai trạng thái liên tiếp cùng tọa độ)
     const states = res.states || [];
     const chargedCells = new Set();
     for (let i = 1; i < states.length; i++) {
@@ -1249,7 +1209,6 @@ export function renderEnergyPathSvg(container, instance, res, startCell, goalCel
     }
   }
 
-  // Điểm đầu S và đích G
   const drawPin = (cell, label, fill) => {
     const [r, c] = cell;
     if (r < 0 || r >= height || c < 0 || c >= width) return;
@@ -1279,10 +1238,7 @@ export function renderEnergyPathSvg(container, instance, res, startCell, goalCel
   container.appendChild(svg);
 }
 
-/**
- * Cập nhật lớp hoạt hình trên bản đồ kho SVG: vị trí robot (kèm nhãn task & thanh pin ở View 2)
- * và dấu ✓ trên các task đã được lấy ở thời điểm hiện tại (MS15 §4.4).
- */
+// Move the robots on the map.
 export function renderRobotOverlay(svg, instance, frame, mode) {
   const overlay = svg && svg.querySelector(".grid-anim-overlay");
   if (!overlay) return;
@@ -1294,7 +1250,6 @@ export function renderRobotOverlay(svg, instance, frame, mode) {
   const padTop = Number(svg.dataset.padTop) || 26;
   const palette = getRouteColors();
 
-  // 1. Dấu ✓ xanh lá cạnh các ô lấy hàng của task đã hoàn tất lấy hàng
   const picked = frame.pickedTasks || new Set();
   for (const task of instance.tasks || []) {
     if (!picked.has(task.id)) continue;
@@ -1327,7 +1282,6 @@ export function renderRobotOverlay(svg, instance, frame, mode) {
     );
   }
 
-  // 2. Vẽ từng robot (nếu hai robot gần như trùng vị trí thì tách lệch nhẹ ngang cho dễ nhìn)
   const robots = frame.robots || [];
   robots.forEach((rb, idx) => {
     let overlapIdx = 0;
@@ -1377,7 +1331,6 @@ export function renderRobotOverlay(svg, instance, frame, mode) {
       )
     );
 
-    // View 2: thanh pin nhỏ kèm con số (vàng hổ phách khi sạc, đỏ khi pin ≤ μ + 2)
     if (mode === "energy" && rb.battery !== null && typeof rb.battery === "number") {
       const bVal = Math.round(rb.battery);
       const bMax = Math.max(1, Number(rb.bMax || bVal || 1));
@@ -1436,9 +1389,7 @@ export function renderRobotOverlay(svg, instance, frame, mode) {
   });
 }
 
-/**
- * Di chuyển thanh playhead dọc trên biểu đồ Gantt và biểu đồ pin theo phút ``minute``.
- */
+// Move the time marker of the charts.
 export function updateChartPlayhead(container, minute) {
   if (!container) return;
   const svg = container.querySelector("svg");

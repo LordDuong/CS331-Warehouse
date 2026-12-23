@@ -1,4 +1,4 @@
-"""Kiểm tra độc lập 6 điều kiện hợp lệ của thời gian biểu Base (MS14 §4.3, ASSIGNMENT Figure 1)."""
+"""Independent checks of a Standard timetable."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from warehouse.models import Instance, Plan, TimetableRow
 
 @dataclass(frozen=True)
 class Check:
-    """Kết quả một mục kiểm tra ràng buộc trên thời gian biểu Base (MS14 §4.3)."""
+    """Result of one check."""
 
     label: str
     ok: bool
@@ -17,11 +17,7 @@ class Check:
 
 
 def base_checks(instance: Instance, plan: Plan) -> list[Check]:
-    """Kiểm tra độc lập 6 ràng buộc Base chỉ từ ``plan.timetable``, ``instance`` và ``plan.legs``.
-
-    Trả về danh sách rỗng nếu ``plan.status != "solved"``. Không gọi ``scheduling``, ``csp`` hay
-    ``plan_base`` để bảo đảm tính kiểm chứng độc lập (MS14 §4.3, đặc tả §2 B2).
-    """
+    """Check the six Standard rules from the finished plan alone."""
     if plan.status != "solved":
         return []
 
@@ -29,7 +25,6 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
     tasks_by_id = {task.id: task for task in instance.tasks}
     robots_by_id = {robot.id: robot for robot in instance.robots}
 
-    # 1. Mọi task được giao đúng một lần
     counts: dict[str, int] = {task.id: 0 for task in instance.tasks}
     unknown_ids: list[str] = []
     for row in task_rows:
@@ -58,7 +53,6 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
         detail="; ".join(c1_issues),
     )
 
-    # 2. Không robot nào làm hai task trong một slot
     by_robot_slot: dict[tuple[str, int], list[str]] = {}
     for row in task_rows:
         by_robot_slot.setdefault((row.robot, row.slot), []).append(row.task_id or "?")
@@ -74,7 +68,6 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
         detail="; ".join(c2_issues),
     )
 
-    # 3. Đúng cửa sổ slot và robot đủ điều kiện
     c3_issues: list[str] = []
     for row in task_rows:
         if row.task_id is None or row.task_id not in tasks_by_id:
@@ -93,7 +86,6 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
         detail="; ".join(c3_issues),
     )
 
-    # 4. Robot chỉ làm việc trong slot sẵn sàng
     c4_issues: list[str] = []
     for row in task_rows:
         robot = robots_by_id.get(row.robot)
@@ -109,7 +101,6 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
         detail="; ".join(c4_issues),
     )
 
-    # 5. Thứ tự trước–sau được tôn trọng
     slots_by_task: dict[str, list[int]] = {}
     for row in task_rows:
         if row.task_id is not None:
@@ -133,7 +124,6 @@ def base_checks(instance: Instance, plan: Plan) -> list[Check]:
         detail="; ".join(c5_issues),
     )
 
-    # 6. Đi-về vừa độ dài slot
     c6_issues: list[str] = []
     for row in task_rows:
         if row.task_id is None or row.task_id not in tasks_by_id:

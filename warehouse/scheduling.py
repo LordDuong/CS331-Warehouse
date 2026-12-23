@@ -1,4 +1,4 @@
-"""Mô hình hóa bài toán xếp lịch Base thành CSP — Module M4 (đặc tả §2 B2, §14.3)."""
+"""CSP model of the Standard scheduling problem."""
 
 from __future__ import annotations
 
@@ -8,20 +8,17 @@ from warehouse.models import CSP, BinaryConstraint, Instance, LegTable, Var
 
 
 def _different_robot_slot(a: tuple[str, int], b: tuple[str, int]) -> bool:
-    """Ràng buộc C1: hai task không được gán cùng cặp (robot, slot) (đặc tả §8.5)."""
+    """Two tasks must not share a robot and a slot."""
     return a != b
 
 
 def _strictly_earlier_slot(val_u: tuple[str, int], val_t: tuple[str, int]) -> bool:
-    """Ràng buộc C2: task đứng trước u phải ở slot nhỏ hơn hẳn slot của task t (đặc tả §8.5)."""
+    """A predecessor must be in an earlier slot."""
     return val_u[1] < val_t[1]
 
 
 def round_trip(legs: LegTable, task_id: str) -> int | None:
-    """Tính thời gian đi-về T(depot, t) + T(t, depot) từ bảng chặng (đặc tả §6; ARCHITECTURE §5.5).
-
-    Trả về ``None`` nếu chặng đi hoặc chặng về không tới được.
-    """
+    """Return the round-trip time between the depot and a task."""
     out_leg = legs[("depot", task_id)]
     back_leg = legs[(task_id, "depot")]
     if out_leg.time is None or back_leg.time is None:
@@ -30,14 +27,7 @@ def round_trip(legs: LegTable, task_id: str) -> int | None:
 
 
 def build_base_csp(instance: Instance, legs: LegTable) -> CSP:
-    """Dựng bài toán CSP Base từ bảng chặng M1 (đặc tả §2 B2, §14.3; ARCHITECTURE §5.5, C14).
-
-    Biến là mã task theo thứ tự trong ``instance``; miền gồm các cặp ``(robot_id, slot)``
-    theo thứ tự robot trong ``instance`` rồi slot tăng dần, đã lọc theo ràng buộc đơn U1/U2
-    (robot đủ điều kiện, robot sẵn sàng, cửa sổ ``[e_t, l_t]``, ``round_trip ≤ L_j``).
-    Ràng buộc đôi gồm C1 (chỉ thêm giữa các cặp task có miền giao nhau) và C2 (thứ tự
-    ``slot(u) < slot(t)`` cho mọi ``u ∈ t.after``).
-    """
+    """Build the Standard CSP from the leg table."""
     variables: list[Var] = [task.id for task in instance.tasks]
     domains: dict[Var, list[Any]] = {}
 
@@ -64,7 +54,6 @@ def build_base_csp(instance: Instance, legs: LegTable) -> CSP:
 
     binary_constraints: list[BinaryConstraint] = []
 
-    # C1: chỉ thêm ràng buộc xung đột (robot, slot) khi hai miền thực sự có phần tử chung.
     domain_sets: dict[str, set[tuple[str, int]]] = {
         task.id: set(domains[task.id]) for task in instance.tasks
     }
@@ -77,7 +66,6 @@ def build_base_csp(instance: Instance, legs: LegTable) -> CSP:
             if not dom_i.isdisjoint(domain_sets[tid_k]):
                 binary_constraints.append((tid_i, tid_k, _different_robot_slot))
 
-    # C2: thứ tự thực hiện slot(u) < slot(t) cho mọi u thuộc t.after.
     for task in instance.tasks:
         for pred_id in dict.fromkeys(task.after):
             binary_constraints.append((pred_id, task.id, _strictly_earlier_slot))

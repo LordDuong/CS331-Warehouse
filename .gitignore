@@ -1,29 +1,16 @@
 # Python
 __pycache__/
 *.py[cod]
-*.egg-info/
 .venv/
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
 
-# Kết quả chạy nhanh (nút "chạy bản nhanh" trên UI, test) — không commit
+# Generated files
 results/quick/
-
-# Gói đóng gói Pyodide và bản Pyodide offline cho trang web tương tác (MS15)
 web/bundle/
 web/vendor/
 
-# Streamlit
-.streamlit/secrets.toml
-
-# Claude Code: cấu hình cá nhân và lưu trữ cấu hình của dự án cũ
-.claude/settings.local.json
-.claude/_archive/
-
-# OS / editor
+# Editors and OS
 .DS_Store
 .idea/
 .vscode/
-docs/ON-TAP-TV3-EXP3P-EXP5P.md
-docs/ON-TAP-TV3-EXP3P-EXP5P.pdf

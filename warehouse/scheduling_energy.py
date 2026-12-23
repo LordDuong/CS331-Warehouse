@@ -1,17 +1,4 @@
-"""Mô hình hóa bài toán xếp lịch Base + pin thành CSP — Module M5 (đặc tả §8.3–§8.6, §10, §14.3).
-
-Mở rộng CSP Base (``warehouse/scheduling.py``) với tài nguyên pin mang qua slot và trạm sạc
-tách khỏi depot:
-- Biến task ``("X", task_id)`` với giá trị ``(robot_id, slot, Activity)`` gồm chế độ ``direct``,
-  ``pre(t, k)``, ``post(t, k)``; lọc miền đơn theo U1 (Base), U2 (thời gian ``τ_a ≤ L_j``),
-  và U3 (pin khả thi tại cận trên ``b̄_j(r)``).
-- Biến sạc ``("Y", robot_id, slot)`` với giá trị ``None`` hoặc mã trạm ``k`` đang bật; lọc miền
-  theo U4 (robot sẵn sàng và ``charge(k)`` khả thi tại ``b̄_j(r)``).
-- Ràng buộc đôi C1 (1 task/robot/slot), C2 (thứ tự ``slot(u) < slot(t)``), C3 (slot sạc không
-  làm task), C4 (mỗi trạm tối đa 1 robot mỗi slot cho X–X, X–Y, Y–Y; bỏ qua nếu ``drop_station``).
-- Ràng buộc toàn cục C5 (``BATTERY_OK`` / ``ACTIVITY``, đặc tả §8.6, §10) kiểm tra pin theo
-  chuỗi trên phép gán dở dang mà vẫn bảo toàn tính đầy đủ nhờ Tính chất 1 và Tính chất 3 (§8.2).
-"""
+"""CSP model of the Extended scheduling problem."""
 
 from __future__ import annotations
 
@@ -47,22 +34,22 @@ _XVal = tuple[str, int, Activity]
 
 
 def _is_exact_int(value: object) -> bool:
-    """Kiểm tra giá trị là số nguyên thuần (loại trừ kiểu bool)."""
+    """Return whether a value is an integer and not a bool."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
 def xvar(task_id: str) -> tuple[str, str]:
-    """Trả về tên biến CSP của task ``task_id`` dạng ``("X", task_id)`` (ARCHITECTURE C14)."""
+    """Return the variable of a task."""
     return ("X", task_id)
 
 
 def yvar(robot_id: str, slot: int) -> tuple[str, str, int]:
-    """Trả về tên biến sạc CSP cho cặp ``(robot_id, slot)`` dạng ``("Y", r, j)`` (C14)."""
+    """Return the charging variable of a robot and slot."""
     return ("Y", robot_id, slot)
 
 
 def _require_energy_enabled(instance: Instance) -> EnergyConfig:
-    """Kiểm tra ``instance`` đã bật cấu hình pin hợp lệ trước khi dựng hoặc kiểm tra CSP (§8)."""
+    """Return the battery settings, or raise if they are disabled."""
     if instance.energy is None or not instance.energy.enabled:
         raise ValueError(
             "The battery configuration of this instance is off (instance.energy must be set and "
@@ -77,7 +64,7 @@ def _require_energy_enabled(instance: Instance) -> EnergyConfig:
 
 
 def _require_robot_battery(robot: Robot, mu: int) -> tuple[int, int]:
-    """Kiểm tra và trích xuất ``(B_max, b0)`` hợp lệ của một robot (đặc tả §4, §14.1)."""
+    """Return a robot's battery size and start level."""
     if not _is_exact_int(robot.B_max) or robot.B_max is None or robot.B_max < 1:
         raise ValueError(
             f"Robot '{robot.id}' needs an integer B_max ≥ 1 when the battery is on, got "
@@ -96,7 +83,7 @@ def _require_robot_battery(robot: Robot, mu: int) -> tuple[int, int]:
 
 
 def _normalize_modes(modes: Sequence[str]) -> frozenset[str]:
-    """Kiểm tra danh sách chế độ task hợp lệ và luôn bao gồm ``"direct"`` (ARCHITECTURE §5.12)."""
+    """Check the task modes and make sure ``direct`` is included."""
     if isinstance(modes, (str, bytes)):
         raise ValueError(
             "Parameter 'modes' must be a sequence of mode names (e.g. ('direct', 'pre', 'post')), "
@@ -116,7 +103,7 @@ def _build_task_domains_with_costs(
     battery_filter: bool,
     modes: Sequence[str],
 ) -> tuple[dict[str, list[_XVal]], dict[Activity, ActivityCost]]:
-    """Dựng miền biến task (U1–U2, thêm U3 nếu ``battery_filter=True``) và cache chi phí (§8.4)."""
+    """Build the task domains and keep the activity costs."""
     energy = _require_energy_enabled(instance)
     allowed_modes = _normalize_modes(modes)
 
@@ -152,7 +139,6 @@ def _build_task_domains_with_costs(
                 continue
             b_max, b0 = robot_bounds[robot.id] if battery_filter else (0, 0)
             for slot in range(1, instance.m + 1):
-                # U1: robot sẵn sàng ở slot và slot nằm trong cửa sổ [e_t, l_t].
                 if slot not in robot.available or not (e_t <= slot <= l_t):
                     continue
                 slot_len = instance.slots[slot - 1]
@@ -162,10 +148,8 @@ def _build_task_domains_with_costs(
                     else 0
                 )
                 for act, cost in act_costs:
-                    # U2: thời gian di chuyển không vượt độ dài slot.
                     if cost.tau > slot_len:
                         continue
-                    # U3: hoạt động phải khả thi ngay tại cận trên pin đầu slot b̄_j(r).
                     if battery_filter and not is_feasible(
                         act, cost, b_bar, slot_len, b_max, rho, mu
                     ):
@@ -183,16 +167,7 @@ def task_domains(
     battery_filter: bool,
     modes: Sequence[str] = ("direct", "pre", "post"),
 ) -> dict[str, list[_XVal]]:
-    """Trả về miền các biến task theo mã task sau lọc U1–U2 hoặc U1–U3 (đặc tả §8.4, §9).
-
-    Dùng cho bước dựng CSP và cho chẩn đoán vô nghiệm bước 1–2 (ARCHITECTURE §5.12):
-    - ``battery_filter=False``: chỉ áp dụng U1 (điều kiện/sẵn sàng/cửa sổ) và U2 (``τ_a ≤ L_j``).
-    - ``battery_filter=True``: áp dụng thêm U3 (khả thi pin tại cận trên ``b̄_j(r)``).
-
-    Giá trị trong mỗi miền có dạng ``(robot_id, slot, Activity)``, sắp theo thứ tự robot trong
-    ``instance``, slot tăng dần, rồi thứ tự ``battery.task_activities`` lọc bởi ``modes``
-    (luôn bao gồm ``"direct"``).
-    """
+    """Return the domain of every task variable."""
     domains_by_task, _ = _build_task_domains_with_costs(
         instance,
         legs,
@@ -203,17 +178,17 @@ def task_domains(
 
 
 def _c1_different_robot_slot(val_a: _XVal, val_b: _XVal) -> bool:
-    """Ràng buộc C1 (X–X): hai task không được gán vào cùng cặp ``(robot, slot)`` (đặc tả §8.5)."""
+    """Two tasks must not share a robot and a slot."""
     return val_a[0] != val_b[0] or val_a[1] != val_b[1]
 
 
 def _c2_strictly_earlier_slot(val_u: _XVal, val_t: _XVal) -> bool:
-    """Ràng buộc C2 (X–X): task đứng trước ``u`` phải ở slot nhỏ hơn hẳn ``t`` (đặc tả §8.5)."""
+    """A predecessor must be in an earlier slot."""
     return val_u[1] < val_t[1]
 
 
 def _make_c3(robot_id: str, slot: int) -> Callable[[str | None, _XVal], bool]:
-    """Tạo C3 (Y–X): khi ``Y(r, j)`` chọn trạm thì không task nào gán vào ``(r, j)`` (§8.5)."""
+    """A robot that only charges in a slot has no task in it."""
 
     def _c3(y_val: str | None, x_val: _XVal) -> bool:
         return y_val is None or x_val[0] != robot_id or x_val[1] != slot
@@ -222,7 +197,7 @@ def _make_c3(robot_id: str, slot: int) -> Callable[[str | None, _XVal], bool]:
 
 
 def _c4_xx_different_station(val_a: _XVal, val_b: _XVal) -> bool:
-    """Ràng buộc C4 (X–X): hai robot khác nhau cùng slot không dùng chung một trạm (đặc tả §8.5)."""
+    """Two tasks must not use one station in the same slot."""
     st_a = val_a[2].station
     if st_a is None or st_a != val_b[2].station:
         return True
@@ -230,7 +205,7 @@ def _c4_xx_different_station(val_a: _XVal, val_b: _XVal) -> bool:
 
 
 def _make_c4_xy(robot_id: str, slot: int) -> Callable[[_XVal, str | None], bool]:
-    """Tạo ràng buộc C4 (X–Y): task của robot khác cùng ``slot`` không dùng chung trạm (§8.5)."""
+    """A task and a charging robot must not share a station."""
 
     def _c4_xy(x_val: _XVal, y_val: str | None) -> bool:
         if y_val is None:
@@ -241,7 +216,7 @@ def _make_c4_xy(robot_id: str, slot: int) -> Callable[[_XVal, str | None], bool]
 
 
 def _c4_yy_different_station(y_a: str | None, y_b: str | None) -> bool:
-    """Ràng buộc C4 (Y–Y): hai robot khác nhau cùng slot không cùng chỉ sạc tại một trạm (§8.5)."""
+    """Two charging robots must not share a station."""
     return y_a is None or y_b is None or y_a != y_b
 
 
@@ -254,23 +229,19 @@ def _activity_for_robot_slot(
     assignment: Mapping[Any, Any],
     domains: Mapping[Any, Sequence[Any]],
 ) -> Activity | None:
-    """Hàm nội bộ phân loại hoạt động của ``(robot_id, slot)`` theo quy tắc ACTIVITY (§8.6, §10)."""
-    # 1. Có task X_t đã gán vào đúng (robot_id, slot) -> hoạt động của task đó.
+    """Return a robot's activity in a slot, or ``None`` if still unknown."""
     for xv in x_vars:
         if xv in assignment:
             val = assignment[xv]
             if val[0] == robot_id and val[1] == slot:
                 return val[2]
 
-    # 2. Y_(robot_id, slot) đã gán một mã trạm k -> charge(k).
     if y_var in assignment:
         y_val = assignment[y_var]
         if y_val is not None:
             cached = charge_act_by_station.get(y_val)
             return cached if cached is not None else Activity(kind="charge", station=y_val)
 
-        # 3. Y_(robot_id, slot) == None chỉ được coi là idle khi KHÔNG còn task chưa gán nào
-        #    có thể rơi vào (robot_id, slot) trong miền hiện tại (quy tắc sửa lỗi v1, §8.6).
         for xv in x_vars:
             if xv in assignment:
                 continue
@@ -279,7 +250,6 @@ def _activity_for_robot_slot(
                     return None
         return _IDLE_ACTIVITY
 
-    # 4. Còn lại -> UNKNOWN (None).
     return None
 
 
@@ -290,20 +260,7 @@ def activity_of(
     assignment: Mapping[Any, Any],
     domains: Mapping[Any, Sequence[Any]],
 ) -> Activity | None:
-    """Xác định hoạt động đã biết của ``(robot_id, slot)`` hoặc ``None`` (UNKNOWN) (§8.6, §10).
-
-    Áp dụng đúng quy tắc ``ACTIVITY`` đã sửa lỗi của bản v1:
-    1. Nếu có biến task ``X_t`` đã gán giá trị ``(robot_id, slot, a)`` -> trả về ``a``.
-    2. Nếu ``Y_(robot_id, slot)`` đã gán mã trạm ``k`` -> trả về ``Activity("charge", station=k)``.
-    3. Nếu ``Y_(robot_id, slot)`` đã gán ``None`` **và** không có biến ``X_t`` chưa gán nào còn
-       giá trị ``(robot_id, slot, ·)`` trong ``domains`` -> trả về ``Activity("idle")``.
-    4. Trong mọi trường hợp khác -> trả về ``None`` (``UNKNOWN``).
-
-    Vì sao ``Y_(r, j) = None`` không được xem ngay là ``idle`` khi còn task chưa gán có thể rơi vào
-    ``(r, j)`` (chú ý lỗi v1, đặc tả §8.6): task đó có thể được gán sau với chế độ ``pre`` hoặc
-    ``post`` và rời slot với mức pin **cao hơn** pin đầu slot, nên ``idle`` không phải cận trên và
-    xem sớm là ``idle`` sẽ cắt mất lời giải hợp lệ.
-    """
+    """Return a robot's activity in a slot, or ``None`` if still unknown."""
     instance.robot(robot_id)
     if not (1 <= slot <= instance.m):
         raise ValueError(f"Slot {slot} is invalid; it must be in the range [1, {instance.m}].")
@@ -327,22 +284,7 @@ def battery_ok(
     assignment: Mapping[Any, Any],
     domains: Mapping[Any, Sequence[Any]],
 ) -> bool:
-    """Kiểm tra ràng buộc pin theo chuỗi C5 (``BATTERY_OK``) trên phép gán dở dang (§8.6, §10).
-
-    Duyệt lần lượt ``j = 1..m`` từ ``b = b0(r)`` (nếu bật ``refill``, đặt lại ``b = B_max(r)`` đầu
-    mỗi slot):
-    - Nếu ``activity_of(...)`` trả về ``None`` (``UNKNOWN``): thay mức pin cuối slot bằng cận trên
-      lạc quan ``one_slot_upper_bound(b, L_j, B_max, rho) = min(B_max, b + ρ·L_j)``.
-    - Ngược lại, áp dụng hàm chuyển pin ``F_a(b)``; nếu hoạt động không khả thi (không đủ thời gian,
-      thiếu pin hoặc chặng đứt) thì trả về ``False``, ngược lại cập nhật ``b = F_a(b)``.
-
-    Tính đầy đủ (completeness, đặc tả §8.2 & §8.6): theo Tính chất 3, mọi hoạt động khả thi trong
-    slot ``j`` đều có ``F_a(b) ≤ min(B_max, b + ρ·L_j)``; kết hợp Tính chất 1 (``F_a`` đơn điệu
-    không giảm và khả thi tại ``b`` kéo theo khả thi tại mọi ``b̃ ≥ b``), nếu chuỗi bị vi phạm ngay
-    cả khi các slot chưa biết dùng cận trên lạc quan thì mọi phép hoàn tất đều chắc chắn vô nghiệm.
-    Do đó việc cắt nhánh không bao giờ loại bỏ lời giải hợp lệ nào, còn trên phép gán đầy đủ mọi
-    slot đều đã biết nên phép kiểm tra là chính xác tuyệt đối.
-    """
+    """Check a robot's battery over the slots of a partial assignment."""
     energy = _require_energy_enabled(instance)
     robot = instance.robot(robot_id)
     b_max, b0 = _require_robot_battery(robot, energy.mu)
@@ -358,6 +300,7 @@ def battery_ok(
         slot_len = instance.slots[slot - 1]
         act = activity_of(instance, robot_id, slot, assignment, domains)
         if act is None:
+            # Unknown activity: assume the best case, so no solution is lost.
             b = one_slot_upper_bound(b, slot_len, b_max, rho)
             continue
         cost = activity_cost(act, legs)
@@ -386,7 +329,7 @@ def _make_battery_check(
     cost_cache: Mapping[Activity, ActivityCost],
     partial_check: bool,
 ) -> Callable[[dict[Any, Any], dict[Any, Any]], bool]:
-    """Tạo hàm kiểm tra toàn cục C5 cho một robot với ``ActivityCost`` đã tính sẵn (§8.6, §10)."""
+    """Build the battery check of one robot."""
     robot_id = robot.id
     m = len(slots)
 
@@ -409,6 +352,7 @@ def _make_battery_check(
                 domains,
             )
             if act is None:
+                # Unknown activity: assume the best case, so no solution is lost.
                 b = one_slot_upper_bound(b, slot_len, b_max, rho)
                 continue
             cost = cost_cache.get(act)
@@ -432,20 +376,7 @@ def build_energy_csp(
     modes: Sequence[str] = ("direct", "pre", "post"),
     partial_check: bool = True,
 ) -> CSP:
-    """Dựng bài toán CSP Base + pin từ bảng chặng M1 (đặc tả §8.3–§8.6, §14.3; ARCHITECTURE §5.12).
-
-    - Yêu cầu ``instance.energy`` được bật (ném ``ValueError`` nếu không).
-    - Nếu ``drop_battery=True``: trả về trực tiếp ``build_base_csp(instance, legs)`` (C2).
-    - Biến: toàn bộ ``("X", t)`` theo thứ tự task trong ``instance``, tiếp theo là toàn bộ
-      ``("Y", r, j)`` theo thứ tự robot và slot tăng dần.
-    - Lọc miền đơn: U1–U3 cho ``X`` (chế độ lọc theo ``modes``, luôn bao gồm ``"direct"``) và U4
-      cho ``Y`` (``[None]`` kèm các trạm ``k`` đang bật khả thi tại ``b̄_j(r)``).
-    - Ràng buộc đôi: C1, C2, C3 và (trừ khi ``drop_station=True``) C4 trên X–X, X–Y, Y–Y; chỉ
-      thêm giữa những cặp biến có miền thực sự có thể xung đột.
-    - Ràng buộc toàn cục: mỗi robot một kiểm tra ``BATTERY_OK`` trên phạm vi gồm mọi ``Y(r, j)``
-      và mọi ``X_t`` có giá trị thuộc robot ``r``; dùng ``ActivityCost`` tính sẵn một lần khi dựng.
-      Khi ``partial_check=False``, kiểm tra chỉ kích hoạt khi toàn bộ phạm vi đã được gán.
-    """
+    """Build the Extended CSP from the leg table."""
     energy = _require_energy_enabled(instance)
     if drop_battery:
         return build_base_csp(instance, legs)
@@ -467,7 +398,6 @@ def build_energy_csp(
         modes=modes,
     )
 
-    # Dựng biến và miền X, sau đó tới biến và miền Y (U4).
     variables: list[Var] = [xvar(task.id) for task in instance.tasks]
     domains: dict[Var, list[Any]] = {
         xvar(task.id): list(x_doms_by_task[task.id]) for task in instance.tasks
@@ -505,7 +435,6 @@ def build_energy_csp(
             domains[yv] = dom_y
             y_stations[(robot.id, slot)] = st_set
 
-    # Tiền xử lý tập (robot, slot), tập slot và mức dùng trạm để chỉ thêm ràng buộc khi có xung đột.
     task_ids = [task.id for task in instance.tasks]
     task_robot_slots: dict[str, set[tuple[str, int]]] = {}
     task_slots: dict[str, set[int]] = {}
@@ -530,7 +459,6 @@ def build_energy_csp(
 
     binary_constraints: list[BinaryConstraint] = []
 
-    # C1 (X–X): hai task không cùng cặp (robot, slot).
     for i, tid_i in enumerate(task_ids):
         rs_i = task_robot_slots[tid_i]
         if not rs_i:
@@ -540,7 +468,6 @@ def build_energy_csp(
             if not rs_i.isdisjoint(task_robot_slots[tid_k]):
                 binary_constraints.append((xv_i, xvar(tid_k), _c1_different_robot_slot))
 
-    # C2 (X–X): thứ tự slot(u) < slot(t) cho mọi u thuộc t.after.
     for task in instance.tasks:
         slots_t = task_slots[task.id]
         if not slots_t:
@@ -552,7 +479,6 @@ def build_energy_csp(
             if slots_u and max(slots_u) >= min_t:
                 binary_constraints.append((xvar(pred_id), xv_t, _c2_strictly_earlier_slot))
 
-    # C3 (Y–X): nếu Y(r, j) là một trạm sạc thì không task nào gán vào (r, j).
     for robot in instance.robots:
         for slot in range(1, m + 1):
             if not y_stations[(robot.id, slot)]:
@@ -564,9 +490,7 @@ def build_energy_csp(
                 if key in task_robot_slots[tid]:
                     binary_constraints.append((yv, xvar(tid), c3_fn))
 
-    # C4: hai robot khác nhau trong cùng slot không dùng chung một trạm (X–X, X–Y, Y–Y).
     if not drop_station:
-        # C4 (X–X)
         for i, tid_i in enumerate(task_ids):
             use_i = task_station_use[tid_i]
             if not use_i:
@@ -583,7 +507,6 @@ def build_energy_csp(
                 ):
                     binary_constraints.append((xv_i, xvar(tid_k), _c4_xx_different_station))
 
-        # C4 (X–Y)
         for tid in task_ids:
             use_t = task_station_use[tid]
             if not use_t:
@@ -601,7 +524,6 @@ def build_energy_csp(
                             (xv_t, yvar(robot.id, slot), _make_c4_xy(robot.id, slot))
                         )
 
-        # C4 (Y–Y)
         robot_ids = [robot.id for robot in instance.robots]
         for slot in range(1, m + 1):
             for i, r_a in enumerate(robot_ids):
@@ -613,7 +535,6 @@ def build_energy_csp(
                     if not st_a.isdisjoint(y_stations[(r_b, slot)]):
                         binary_constraints.append((yv_a, yvar(r_b, slot), _c4_yy_different_station))
 
-    # C5: mỗi robot một ràng buộc toàn cục BATTERY_OK trên toàn bộ biến liên quan robot đó.
     global_checks: list[GlobalCheck] = []
     for robot in instance.robots:
         b_max, b0 = robot_bounds[robot.id]

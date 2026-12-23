@@ -1,4 +1,4 @@
-"""Kiểm thử mô hình dữ liệu dùng chung trong warehouse/models.py."""
+"""Tests for the shared data classes."""
 
 from __future__ import annotations
 
@@ -26,7 +26,6 @@ from warehouse.models import (
 
 
 def test_slot_start_and_end_on_demo(energy_instance: Instance) -> None:
-    """slot_start/slot_end trên demo khớp T = (0, 16, 28) và kết thúc (16, 28, 44)."""
     assert energy_instance.m == 3
     assert [energy_instance.slot_start(j) for j in (1, 2, 3)] == [0, 16, 28]
     assert [energy_instance.slot_end(j) for j in (1, 2, 3)] == [16, 28, 44]
@@ -42,7 +41,6 @@ def test_slot_start_and_end_on_demo(energy_instance: Instance) -> None:
 
 
 def test_robot_and_task_lookup(energy_instance: Instance) -> None:
-    """Tra cứu robot/task đúng đối tượng và ném KeyError tiếng Việt khi không tồn tại."""
     r1 = energy_instance.robot("R1")
     assert r1.id == "R1"
     assert r1.B_max == 26
@@ -62,7 +60,6 @@ def test_active_stations_and_energy_enabled(
     energy_instance: Instance,
     base_instance: Instance,
 ) -> None:
-    """active_stations() trả về (K,) trên demo pin và không phụ thuộc cờ enabled."""
     assert energy_instance.energy_enabled is True
     active = energy_instance.active_stations()
     assert len(active) == 1
@@ -72,7 +69,6 @@ def test_active_stations_and_energy_enabled(
     assert base_instance.energy_enabled is False
     assert base_instance.active_stations() == ()
 
-    # Khi enabled=False nhưng có energy config, active_stations() vẫn trả về trạm active
     assert energy_instance.energy is not None
     disabled_inst = replace(
         energy_instance,
@@ -83,7 +79,6 @@ def test_active_stations_and_energy_enabled(
 
 
 def test_point_cell_lookup(energy_instance: Instance) -> None:
-    """point_cell tra được depot, task và cả trạm sạc không hoạt động."""
     assert energy_instance.point_cell("depot") == (3, 4)
     assert energy_instance.point_cell("A") == (7, 4)
     assert energy_instance.point_cell("K") == (1, 4)
@@ -94,7 +89,6 @@ def test_point_cell_lookup(energy_instance: Instance) -> None:
 
 
 def test_frozen_dataclasses_raise_frozen_error(energy_instance: Instance) -> None:
-    """Các dataclass bất biến ném FrozenInstanceError khi cố tình gán thuộc tính."""
     with pytest.raises(FrozenInstanceError):
         energy_instance.name = "modified"  # type: ignore[misc]
 
@@ -197,7 +191,6 @@ def test_frozen_dataclasses_raise_frozen_error(energy_instance: Instance) -> Non
 
 
 def test_instance_hashable(energy_instance: Instance, base_instance: Instance) -> None:
-    """hash(instance) hoạt động ổn định nhờ terrain/cost dùng field(hash=False)."""
     h1 = hash(energy_instance)
     h2 = hash(base_instance)
     assert isinstance(h1, int)
@@ -206,14 +199,12 @@ def test_instance_hashable(energy_instance: Instance, base_instance: Instance) -
 
 
 def test_leg_found_property() -> None:
-    """Leg.found trả về False khi time là None và True khi có đường."""
     assert Leg(None, None, ()).found is False
     assert Leg(0, 0, ((3, 4),)).found is True
     assert Leg(8, 8, ((3, 4), (4, 4))).found is True
 
 
 def test_diagnosis_codes_complete() -> None:
-    """DIAGNOSIS_CODES chứa đủ 8 mã chuẩn theo ARCHITECTURE §4."""
     assert DIAGNOSIS_CODES == (
         "task_domain_empty",
         "pairwise_conflict",

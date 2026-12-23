@@ -1,8 +1,4 @@
-/**
- * View 3: "Tìm đường từng bước" — phát lại từng bước quá trình mở rộng của 5 thuật toán (MS15 §4.4).
- * Gọi ``bridge.compare_search(..., true)`` và ``bridge.random_search_case(...)`` qua Pyodide;
- * JavaScript chỉ dựng khung hình từ mảng ``trace`` và bảng kết quả Python trả về.
- */
+// Step-by-step replay of the search algorithms.
 
 import { CancelledError } from "./pyodide_client.js";
 
@@ -15,6 +11,7 @@ const ALGO_LABELS = {
   astar: "A*",
 };
 
+// Escape text for HTML.
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -23,15 +20,13 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+// Format a time in milliseconds.
 function formatMs(ms) {
   const val = Number(ms || 0);
   return val < 0.1 ? "< 0.1 ms" : `${val.toFixed(3)} ms`;
 }
 
-/**
- * Tính trạng thái khung hình tại bước ``stepCount`` từ mảng ``trace``.
- * frontierSize = pushes - expands - skips (đúng bằng độ dài hàng đợi/ngăn xếp/heap theo C16).
- */
+// Return the expanded and waiting cells after a number of steps.
 function buildFrameState(trace, stepCount) {
   const limit = Math.max(0, Math.min(stepCount, trace.length));
   const frontier = new Set();
@@ -73,9 +68,7 @@ function buildFrameState(trace, stepCount) {
   };
 }
 
-/**
- * Vẽ một khung hình phát lại lên phần tử ``<canvas>`` (mượt ngay cả với lưới 50×50).
- */
+// Draw one frame of the replay.
 function drawReplayCanvas(canvas, searchCase, algoResult, stepCount) {
   const rows = searchCase.grid || [];
   const height = rows.length;
@@ -106,7 +99,6 @@ function drawReplayCanvas(canvas, searchCase, algoResult, stepCount) {
   ctx.fillStyle = "#F8FAFC";
   ctx.fillRect(0, 0, cssW, cssH);
 
-  // Vẽ từng ô: địa hình + trạng thái frontier (nhạt) / closed (đậm hơn)
   for (let r = 0; r < height; r++) {
     const rowStr = rows[r];
     for (let c = 0; c < width; c++) {
@@ -140,7 +132,6 @@ function drawReplayCanvas(canvas, searchCase, algoResult, stepCount) {
     }
   }
 
-  // Ô vừa mở rộng: viền nổi bật
   if (frame.currentExpanded) {
     const [er, ec] = frame.currentExpanded;
     const x = pad + ec * cellPx;
@@ -150,7 +141,6 @@ function drawReplayCanvas(canvas, searchCase, algoResult, stepCount) {
     ctx.strokeRect(x + 1, y + 1, cellPx - 2, cellPx - 2);
   }
 
-  // Cuối quá trình phát lại: vẽ đường đi tìm thấy
   if (frame.finished && algoResult && algoResult.found && algoResult.path.length > 0) {
     ctx.beginPath();
     algoResult.path.forEach(([r, c], idx) => {
@@ -166,7 +156,6 @@ function drawReplayCanvas(canvas, searchCase, algoResult, stepCount) {
     ctx.stroke();
   }
 
-  // Đánh dấu S (xuất phát) và G (đích)
   const drawPin = ([r, c], label, fill) => {
     if (r < 0 || r >= height || c < 0 || c >= width) return;
     const cx = pad + c * cellPx + cellPx / 2;
@@ -194,14 +183,15 @@ function drawReplayCanvas(canvas, searchCase, algoResult, stepCount) {
   return { frame, pad, cellPx, width, height };
 }
 
+// Search tab: pick a case, replay it and compare the algorithms.
 export class SearchReplayView {
   constructor({ container, client, getBaseInstance }) {
     this.container = container;
     this.client = client;
     this.getBaseInstance = getBaseInstance;
 
-    this.source = "current"; // "current" | "random"
-    this.clickTarget = null; // null | "start" | "goal"
+    this.source = "current";
+    this.clickTarget = null;
     this.currentStartCell = [3, 4];
     this.currentGoalCell = [7, 4];
     this.randomCase = null;
@@ -211,13 +201,13 @@ export class SearchReplayView {
     this.caseLabel = "";
     this.results = null;
 
-    this.compareMode = true; // true = 2 thuật toán song song, false = 1 thuật toán
+    this.compareMode = true;
     this.leftAlgo = "bfs";
     this.rightAlgo = "astar";
 
     this.stepIndex = 0;
     this.maxSteps = 0;
-    this.speed = 1; // sự kiện / giây
+    this.speed = 1;
     this.playing = false;
     this._rafId = null;
     this._lastTs = null;
@@ -472,7 +462,6 @@ export class SearchReplayView {
       this.setStep(parseInt(ev.target.value, 10) || 0);
     });
 
-    // Click lên canvas để chọn điểm S hoặc G khi đang ở nguồn kho hiện tại
     const bindCanvasClick = (side) => {
       const canvas = this._el(`search-canvas-${side}`);
       canvas.addEventListener("click", (ev) => {
@@ -721,7 +710,6 @@ export class SearchReplayView {
   _tick(ts) {
     if (!this.playing) return;
     if (this._lastTs === null) this._lastTs = ts;
-    // Bù tối đa 1 s (hoặc đúng một bước ở mức chậm) mỗi khung hình: vẫn đúng nhịp khi máy bị lag.
     const dt = Math.min(Math.max(1, 1 / this.speed), (ts - this._lastTs) / 1000);
     this._lastTs = ts;
     this._accSteps += dt * this.speed;

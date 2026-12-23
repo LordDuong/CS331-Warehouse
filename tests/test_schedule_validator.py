@@ -1,4 +1,4 @@
-"""Kiểm thử bộ kiểm chứng độc lập tests/schedule_validator.py (MS09 §5)."""
+"""Tests for the independent plan validator."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from warehouse.planner import plan_base, plan_energy, with_charge_params
 
 
 def _replace_row(plan: Plan, robot: str, slot: int, new_row: TimetableRow) -> Plan:
-    """Tạo bản sao Plan với đúng một TimetableRow thay thế tại ``(robot, slot)``."""
+    """Return a copy of a plan with one timetable row replaced."""
     new_rows = tuple(
         new_row if (r.robot == robot and r.slot == slot) else r for r in plan.timetable
     )
@@ -20,14 +20,13 @@ def _replace_row(plan: Plan, robot: str, slot: int, new_row: TimetableRow) -> Pl
 
 
 def _replace_route(plan: Plan, robot: str, slot: int, new_route: Route) -> Plan:
-    """Tạo bản sao Plan với đúng một Route thay thế tại ``(robot, slot)``."""
+    """Return a copy of a plan with one route replaced."""
     new_routes = dict(plan.routes)
     new_routes[(robot, slot)] = new_route
     return replace(plan, routes=new_routes)
 
 
 def test_valid_base_and_energy_demo_plans_pass() -> None:
-    """Kế hoạch demo Base và các bước giải được của Base + pin đều qua validate_plan."""
     base_inst = base_default()
     base_plan = plan_base(base_inst)
     assert validate_plan(base_inst, base_plan) == []
@@ -42,7 +41,6 @@ def test_valid_base_and_energy_demo_plans_pass() -> None:
 
 
 def test_validator_catches_wrong_battery_end(energy_instance: Instance) -> None:
-    """Phát hiện sai battery_end sau khi phát lại từng ô."""
     plan = plan_energy(energy_instance)
     assert validate_plan(energy_instance, plan) == []
 
@@ -60,7 +58,6 @@ def test_validator_catches_wrong_battery_end(energy_instance: Instance) -> None:
 
 
 def test_validator_catches_broken_battery_continuity(energy_instance: Instance) -> None:
-    """Phát hiện đứt mạch battery_start giữa slot 1 và slot 2 hoặc lệch b0 ở slot 1."""
     plan = plan_energy(energy_instance)
     slot1_r1 = next(r for r in plan.timetable if r.robot == "R1" and r.slot == 1)
     assert slot1_r1.battery_start is not None and slot1_r1.battery_end is not None
@@ -80,11 +77,9 @@ def test_validator_catches_broken_battery_continuity(energy_instance: Instance) 
 
 
 def test_validator_catches_route_through_shelf(energy_instance: Instance) -> None:
-    """Phát hiện lộ trình đi xuyên qua ô kệ hàng '#'."""
     plan = plan_energy(energy_instance)
     charge_row = next(r for r in plan.timetable if r.activity == "charge")
     orig_route = plan.routes[(charge_row.robot, charge_row.slot)]
-    # Thay ô trung gian (2, 4) bằng ô kệ kề cạnh (2, 3) (trong bản đồ demo (2, 3) là '#').
     assert energy_instance.grid[2][3] == "#"
     bad_cells = tuple((2, 3) if c == (2, 4) else c for c in orig_route.cells)
     corrupted = _replace_route(
@@ -95,20 +90,17 @@ def test_validator_catches_route_through_shelf(energy_instance: Instance) -> Non
     )
     errors = validate_plan(energy_instance, corrupted)
     assert errors
-    assert any("kệ hàng" in err or "đi qua được" in err for err in errors)
+    assert any("or a shelf" in err for err in errors)
 
 
 def test_validator_catches_two_robots_on_one_station_same_slot(energy_instance: Instance) -> None:
-    """Phát hiện hai robot dùng chung một trạm sạc K trong cùng một slot."""
     plan = plan_energy(energy_instance)
     charge_row = next(r for r in plan.timetable if r.activity == "charge")
     other_robot = next(r.id for r in energy_instance.robots if r.id != charge_row.robot)
     other_row = next(r for r in plan.timetable if r.robot == other_robot and r.slot == 2)
 
-    # Ép robot còn lại cũng thực hiện charge tại cùng trạm K trong slot 2 (giữ lộ trình hợp lệ).
     k_route = plan.routes[(charge_row.robot, charge_row.slot)]
     assert other_row.battery_start is not None
-    # K cách depot 2 phút, sạc 8 phút (tổng 12 phút): pin tăng +4 như charge_row.
     fake_charge_row = TimetableRow(
         slot=2,
         robot=other_robot,
@@ -126,11 +118,10 @@ def test_validator_catches_two_robots_on_one_station_same_slot(energy_instance: 
     corrupted = _replace_route(corrupted, other_robot, 2, k_route)
     errors = validate_plan(energy_instance, corrupted)
     assert errors
-    assert any("Trạm sạc 'K'" in err and "slot 2" in err for err in errors)
+    assert any("Station 'K'" in err and "slot 2" in err for err in errors)
 
 
 def test_validator_catches_missing_task(energy_instance: Instance) -> None:
-    """Phát hiện thiếu task khi thay một dòng task bằng idle."""
     plan = plan_energy(energy_instance)
     c_row = next(r for r in plan.timetable if r.task_id == "C")
     idle_replacement = TimetableRow(
@@ -150,11 +141,10 @@ def test_validator_catches_missing_task(energy_instance: Instance) -> None:
     corrupted = _replace_route(corrupted, c_row.robot, c_row.slot, Route(cells=(), charge_at=None))
     errors = validate_plan(energy_instance, corrupted)
     assert errors
-    assert any("Task 'C'" in err and "thiếu" in err for err in errors)
+    assert any("Task 'C'" in err and "missing" in err for err in errors)
 
 
 def test_validator_catches_precedence_violation() -> None:
-    """Phát hiện vi phạm ràng buộc thứ tự nghiêm ngặt (u phải ở slot sớm hơn t)."""
     inst = from_dict(
         {
             "name": "prec_check",
@@ -178,7 +168,6 @@ def test_validator_catches_precedence_violation() -> None:
     plan = plan_energy(inst)
     assert validate_plan(inst, plan) == []
 
-    # Đảo T2 lên slot 1 và T1 xuống slot 2 (giữ nguyên lộ trình và mức pin hợp lệ).
     r_slot1 = next(r for r in plan.timetable if r.slot == 1)
     r_slot2 = next(r for r in plan.timetable if r.slot == 2)
     assert r_slot1.task_id == "T1" and r_slot2.task_id == "T2"
@@ -218,16 +207,14 @@ def test_validator_catches_precedence_violation() -> None:
     )
     errors = validate_plan(inst, corrupted)
     assert errors
-    assert any("Vi phạm thứ tự" in err for err in errors)
+    assert any("Precedence broken" in err for err in errors)
 
 
 def test_validator_catches_charging_at_non_station_cell(energy_instance: Instance) -> None:
-    """Phát hiện hành động sạc tại ô không phải tọa độ trạm sạc."""
     plan = plan_energy(energy_instance)
     charge_row = next(r for r in plan.timetable if r.activity == "charge")
     orig_route = plan.routes[(charge_row.robot, charge_row.slot)]
     assert orig_route.charge_at is not None
-    # Dời charge_at sang bước trước (ô (2, 4), không phải trạm K ở (1, 4)).
     bad_charge_at = orig_route.charge_at - 1
     assert orig_route.cells[bad_charge_at] != (1, 4)
     corrupted = _replace_route(
@@ -238,22 +225,19 @@ def test_validator_catches_charging_at_non_station_cell(energy_instance: Instanc
     )
     errors = validate_plan(energy_instance, corrupted)
     assert errors
-    assert any("không phải tọa độ trạm" in err or "không phải trạm" in err for err in errors)
+    assert any("is not the cell of station" in err for err in errors)
 
 
 def test_validator_catches_battery_below_mu_and_base_corruptions(
     base_instance: Instance,
     energy_instance: Instance,
 ) -> None:
-    """Phát hiện pin tụt dưới μ giữa chừng và các lỗi đặc thù của kế hoạch Base."""
-    # Pin tụt dưới μ: nâng μ lên 11 nhưng giữ nguyên kế hoạch cũ của μ=0 (cuối slot 1 còn 10 < 11).
     plan_e = plan_energy(energy_instance)
     tighter_mu = with_charge_params(energy_instance, mu=11)
     errors_mu = validate_plan(tighter_mu, plan_e)
     assert errors_mu
-    assert any("tụt xuống" in err or "< μ=" in err for err in errors_mu)
+    assert any("the battery drops" in err or "< μ=" in err for err in errors_mu)
 
-    # Kế hoạch Base nhưng bị chèn trường pin khác None hoặc charge_minutes != 0.
     plan_b = plan_base(base_instance)
     assert validate_plan(base_instance, plan_b) == []
     first_row = plan_b.timetable[0]
@@ -265,21 +249,19 @@ def test_validator_catches_battery_below_mu_and_base_corruptions(
     )
     errors_base = validate_plan(base_instance, bad_base)
     assert errors_base
-    assert any("kế hoạch Base" in err for err in errors_base)
+    assert any("a Standard plan" in err for err in errors_base)
 
 
 def test_validator_catches_pre_post_pickup_order_and_inactive_station(
     energy_instance: Instance,
     v1_regression_instance: Instance,
 ) -> None:
-    """Phát hiện sai thứ tự ghé pickup của pre/post và việc dùng trạm đang tắt."""
     plan = plan_energy(v1_regression_instance)
     assert validate_plan(v1_regression_instance, plan) == []
 
     t_row = next(r for r in plan.timetable if r.task_id == "t")
     assert t_row.mode in {"pre", "post"}
 
-    # Dựng instance 2D vòng kín không đi lại ô pickup để thử đổi nhãn pre/post.
     ring_inst = from_dict(
         {
             "name": "ring_pre_post",
@@ -299,8 +281,6 @@ def test_validator_catches_pre_post_pickup_order_and_inactive_station(
             },
         }
     )
-    # Lộ trình post đi vòng: (0,0)->(0,1)->(0,2)->(1,2)->(2,2)->(2,1)->(2,0)[charge]->(1,0)->(0,0)
-    # Không đi lại pickup (0,2) sau charge_at=6.
     ring_cells = (
         (0, 0),
         (0, 1),
@@ -336,7 +316,6 @@ def test_validator_catches_pre_post_pickup_order_and_inactive_station(
     )
     assert validate_plan(ring_inst, valid_ring_plan) == []
 
-    # Đổi mode thành 'pre': pickup (0,2) chỉ nằm trước charge_at=6, không nằm sau -> phải báo lỗi.
     wrong_mode = _replace_row(
         valid_ring_plan,
         "R1",
@@ -345,9 +324,8 @@ def test_validator_catches_pre_post_pickup_order_and_inactive_station(
     )
     errors_mode = validate_plan(ring_inst, wrong_mode)
     assert errors_mode
-    assert any("chế độ 'pre'" in err for err in errors_mode)
+    assert any("'pre' of task" in err for err in errors_mode)
 
-    # Dùng trạm đang tắt (L tắt trong energy_instance): phải bị phát hiện.
     plan_e = plan_energy(energy_instance)
     charge_row = next(r for r in plan_e.timetable if r.activity == "charge")
     inactive_station_plan = _replace_row(
@@ -358,4 +336,4 @@ def test_validator_catches_pre_post_pickup_order_and_inactive_station(
     )
     errors_inactive = validate_plan(energy_instance, inactive_station_plan)
     assert errors_inactive
-    assert any("đang tắt" in err or "không phải trạm đang bật" in err for err in errors_inactive)
+    assert any("is off" in err or "is not the active station" in err for err in errors_inactive)

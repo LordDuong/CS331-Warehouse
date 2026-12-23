@@ -1,4 +1,4 @@
-"""Kịch bản demo chuẩn cho Tab 1 Base và Tab 2 Base + pin (đặc tả §12, §15; ARCHITECTURE §5.7)."""
+"""Demo steps and their expected results."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ _DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 @dataclass(frozen=True)
 class DemoStep:
-    """Một bước trong kịch bản demo cùng phép biến đổi và kết quả kỳ vọng (ARCHITECTURE §5.7)."""
+    """One demo step: an edit and its expected result."""
 
     id: str
     title: str
@@ -36,27 +36,27 @@ class DemoStep:
 
 
 def base_default() -> Instance:
-    """Nạp instance demo Base mặc định từ ``data/assignment_instance.json`` (ARCHITECTURE §5.7)."""
+    """Load the Standard demo instance."""
     return load(_DATA_DIR / "assignment_instance.json")
 
 
 def _identity(instance: Instance) -> Instance:
-    """Giữ nguyên instance mặc định không chỉnh sửa."""
+    """Return the instance unchanged."""
     return instance
 
 
 def _apply_slot1_15(instance: Instance) -> Instance:
-    """Giảm độ dài Slot 1 từ 16 phút xuống 15 phút (kịch bản bước 3 của đề)."""
+    """Shorten slot 1 to 15 minutes."""
     return with_slot_length(instance, 1, 15)
 
 
 def _apply_r1_off_slot2(instance: Instance) -> Instance:
-    """Cho robot R1 chỉ sẵn sàng ở Slot 1 và Slot 3, nghỉ ở Slot 2 (kịch bản bước 4a)."""
+    """Make robot R1 unavailable in slot 2."""
     return with_robot_availability(instance, "R1", [1, 3])
 
 
 def _apply_shelf_6_6(instance: Instance) -> Instance:
-    """Đặt thêm kệ hàng tại ô (6, 6) để chặn đường vòng ngắn nhất tới A (kịch bản bước 4b)."""
+    """Put a shelf at (6, 6), which blocks the shortest way to A."""
     return with_cell(instance, (6, 6), "#")
 
 
@@ -120,43 +120,38 @@ BASE_STEPS: tuple[DemoStep, ...] = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Kịch bản demo Tab 2 Base + pin và các mốc kiểm tra ngưỡng (MS09 — §12.2, §15)
-# ---------------------------------------------------------------------------
-
-
 def energy_default() -> Instance:
-    """Nạp instance demo Base + pin mặc định từ ``data/assignment_energy.json`` (§5.7)."""
+    """Load the Extended demo instance."""
     return load(_DATA_DIR / "assignment_energy.json")
 
 
 def _apply_bmax_30(instance: Instance) -> Instance:
-    """Đặt B_max = b0 = 30 cho mọi robot (bước 1, lịch Base vẫn đúng)."""
+    """Set every battery to 30."""
     return with_battery(instance, B_max=30)
 
 
 def _apply_bmax_15(instance: Instance) -> Instance:
-    """Đặt B_max = b0 = 15 cho mọi robot (bước 3, A và D vượt khả năng pin)."""
+    """Set every battery to 15."""
     return with_battery(instance, B_max=15)
 
 
 def _apply_k_off(instance: Instance) -> Instance:
-    """Tắt trạm sạc K, không còn trạm sạc nào hoạt động (bước 4)."""
+    """Turn station K off."""
     return with_station_active(instance, "K", False)
 
 
 def _apply_k_off_refill(instance: Instance) -> Instance:
-    """Tắt trạm sạc K và bật cờ refill pin đầy lại mỗi slot (bước 5)."""
+    """Turn station K off and refill the batteries every slot."""
     return with_refill(with_station_active(instance, "K", False), True)
 
 
 def _apply_r2_b0_22(instance: Instance) -> Instance:
-    """Giảm pin đầu của R2 xuống 22 với chỉ trạm K hoạt động (bước 6a)."""
+    """Start R2 with 22 battery units."""
     return with_battery(instance, b0=22, robot_id="R2")
 
 
 def _apply_r2_b0_22_l_on(instance: Instance) -> Instance:
-    """Giảm pin đầu của R2 xuống 22 và bật thêm trạm sạc L (bước 6b)."""
+    """Start R2 with 22 battery units and turn station L on."""
     return with_station_active(with_battery(instance, b0=22, robot_id="R2"), "L", True)
 
 
@@ -251,22 +246,22 @@ ENERGY_STEPS: tuple[DemoStep, ...] = (
 
 
 def _apply_no_station_27(instance: Instance) -> Instance:
-    """Tắt trạm K và đặt B_max = b0 = 27 (mốc ngưỡng không trạm: vô nghiệm)."""
+    """No station and a battery of 27 (infeasible)."""
     return with_battery(with_station_active(instance, "K", False), B_max=27)
 
 
 def _apply_no_station_28(instance: Instance) -> Instance:
-    """Tắt trạm K và đặt B_max = b0 = 28 (mốc ngưỡng không trạm: khả thi)."""
+    """No station and a battery of 28 (feasible)."""
     return with_battery(with_station_active(instance, "K", False), B_max=28)
 
 
 def _apply_station_x1(instance: Instance) -> Instance:
-    """Dời trạm K lại gần depot (cách 1 phút) tại ô (2, 4) với B_max = 26."""
+    """Move station K to 1 minute from the depot."""
     return with_station_cell(instance, "K", (2, 4))
 
 
 def _apply_station_x3(instance: Instance) -> Instance:
-    """Mở ô (0, 4) thành ô thường và dời trạm K ra đó (cách depot 3 phút) với B_max = 26."""
+    """Move station K to 3 minutes from the depot."""
     return with_station_cell(with_cell(instance, (0, 4), "."), "K", (0, 4))
 
 

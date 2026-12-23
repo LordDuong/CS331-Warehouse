@@ -1,8 +1,4 @@
-/**
- * View 4: "Experiments" (Part F) — mỗi thí nghiệm một tab con (Exp 1–4), hiển thị 4 bảng tổng hợp CSV có sắp xếp cột và 14 biểu đồ PNG
- * đã sao chép vào ``web/bundle/results/`` bởi ``web/build.py`` (MS15 §4.6, MS17). Trang không chạy
- * lại thí nghiệm trên trình duyệt.
- */
+// Experiments tab: result tables and charts.
 
 const EXPERIMENTS = [
   {
@@ -57,6 +53,7 @@ const EXPERIMENTS = [
   },
 ];
 
+// Escape text for HTML.
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -65,9 +62,7 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-/**
- * Phân tích CSV RFC-4180 cơ bản (hỗ trợ dấu ngoặc kép).
- */
+// Parse CSV text.
 function parseCsv(text) {
   const rows = [];
   let row = [];
@@ -93,7 +88,6 @@ function parseCsv(text) {
       row.push(cur);
       cur = "";
     } else if (ch === "\r") {
-      // bỏ qua CR
     } else if (ch === "\n") {
       row.push(cur);
       if (row.some((cell) => cell.length > 0)) {
@@ -114,6 +108,7 @@ function parseCsv(text) {
   return rows;
 }
 
+// Build a table that can be sorted by column.
 function buildSortableTable(container, headers, dataRows) {
   let sortCol = null;
   let sortAsc = true;
@@ -179,6 +174,7 @@ function buildSortableTable(container, headers, dataRows) {
   render();
 }
 
+// One sub-tab per experiment.
 export class ExperimentsView {
   constructor({ container }) {
     this.container = container;
@@ -280,7 +276,6 @@ export class ExperimentsView {
 
       stack.appendChild(card);
 
-      // Nạp CSV song song không chặn giao diện
       const csvWrap = card.querySelector(".exp-csv-wrap");
       fetch(exp.csv, { cache: "no-store" })
         .then((resp) => {
@@ -303,7 +298,6 @@ export class ExperimentsView {
     this.showExperiment(this.activeExp);
   }
 
-  /** Chỉ hiện thí nghiệm được chọn; tab đang mở được giữ khi chuyển qua lại các màn hình khác. */
   showExperiment(expId) {
     this.activeExp = expId;
     for (const btn of this._tabButtons) {

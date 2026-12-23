@@ -1,19 +1,4 @@
-"""Experiment 3 — So sánh các phương pháp giải CSP Base + pin (đặc tả §8.7, §14.4, §16.2).
-
-Chạy ``bt``, ``bt_mrv`` và ``bt_mrv_fc`` (cộng ``mac`` nếu MS13 đã bật trong ``warehouse.csp``)
-trên cùng các instance Base + pin 10×10 (``b_max_factor = 1.0``) theo 4 họ:
-- ``tasks``: 3, 4, 5, 6, 8 task (2 robot, 1 trạm, ``n_slots = ceil(n_tasks / 2) + 1``);
-- ``robots``: 2, 3 robot (5 task, 1 trạm, ``n_slots = ceil(5 / n_robots) + 1``);
-- ``slots``: 3, 4, 5 slot (5 task, 2 robot, 1 trạm);
-- ``stations``: 1, 2 trạm (5 task, 2 robot, 4 slot).
-
-Công thức seed cho từng instance (ghép cặp giữa 1 và 2 trạm ở họ ``stations``):
-    ``inst_seed = base_seed * 10_000_000 + fam_code * 1_000_000 + n_tasks * 10_000
-                  + n_robots * 1_000 + n_slots * 100 + idx``
-
-Chạy dòng lệnh:
-    uv run python -m experiments.exp2p_energy_csp [--quick] [--seed 0]
-"""
+"""Experiment 3: compare CSP solvers on the Extended (battery) problem."""
 
 from __future__ import annotations
 
@@ -58,13 +43,11 @@ METHOD_LABELS: dict[str, str] = {
     "bt": "Backtracking",
     "bt_mrv": "BT + MRV",
     "bt_mrv_fc": "BT + MRV + FC",
-    "mac": "MAC (AC-3)",
 }
 METHOD_SHORT: dict[str, str] = {
     "bt": "BT",
     "bt_mrv": "MRV",
     "bt_mrv_fc": "FC",
-    "mac": "MAC",
 }
 METHOD_COLORS: dict[str, str] = {method: PALETTE[idx] for idx, method in enumerate(METHOD_ORDER)}
 
@@ -126,7 +109,7 @@ def _instance_seed(
     n_slots: int,
     idx: int,
 ) -> int:
-    """Tính seed tất định cho một instance Exp 3 (không phụ thuộc ``n_stations`` để ghép cặp)."""
+    """Return the seed of an instance; station count is left out so that runs are paired."""
     fam_code = _FAMILY_CODES[family]
     return (
         base_seed * 10_000_000
@@ -139,33 +122,24 @@ def _instance_seed(
 
 
 def _configs(quick: bool) -> list[tuple[str, int, int, int, int]]:
-    """Liệt kê cấu hình ``(family, n_tasks, n_robots, n_slots, n_stations)`` (MS11 §4.3)."""
+    """List the ``(family, n_tasks, n_robots, n_slots, n_stations)`` configurations."""
     if quick:
         return [("tasks", n_t, 2, math.ceil(n_t / 2) + 1, 1) for n_t in _QUICK_TASKS]
 
     configs: list[tuple[str, int, int, int, int]] = []
-    # Họ tasks: 3, 4, 5, 6, 8 với 2 robot, 1 trạm, n_slots = ceil(n_tasks / 2) + 1
     for n_t in (3, 4, 5, 6, 8):
         configs.append(("tasks", n_t, 2, math.ceil(n_t / 2) + 1, 1))
-    # Họ robots: 2, 3 với 5 task, 1 trạm, n_slots = ceil(5 / n_robots) + 1
     for n_r in (2, 3):
         configs.append(("robots", 5, n_r, math.ceil(5 / n_r) + 1, 1))
-    # Họ slots: 3, 4, 5 với 5 task, 2 robot, 1 trạm
     for n_s in (3, 4, 5):
         configs.append(("slots", 5, 2, n_s, 1))
-    # Họ stations: 1, 2 với 5 task, 2 robot, 4 slot
     for n_k in (1, 2):
         configs.append(("stations", 5, 2, 4, n_k))
     return configs
 
 
 def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
-    """Chạy Experiment 3 cho các phương pháp CSP Base + pin (đặc tả §16.2, MS11 §4.3).
-
-    Bảng chặng (``build_leg_table`` bằng A*), CSP (``build_energy_csp``) và chẩn đoán nguyên nhân
-    vô nghiệm (``diagnose_detail`` bằng ``bt_mrv_fc``) đều được chạy một lần mỗi instance ngoài
-    phép đo ``time_ms`` của ``warehouse.csp.solve``.
-    """
+    """Run the solvers and return one row per run."""
     n_seeds = _QUICK_SEEDS if quick else _FULL_SEEDS
     time_limit_s = _QUICK_TIME_LIMIT_S if quick else _FULL_TIME_LIMIT_S
 
@@ -228,7 +202,7 @@ def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
 
 
 def status_disagreements(df: pd.DataFrame) -> int:
-    """Đếm số instance có hai phương pháp không timeout cho kết luận trái ngược (phải bằng 0)."""
+    """Count the instances where two finished solvers disagree (must be 0)."""
     disagreements = 0
     for _, grp in df.groupby("instance_id", sort=True):
         conclusive = set(grp["status"]) - {"timeout"}
@@ -238,7 +212,7 @@ def status_disagreements(df: pd.DataFrame) -> int:
 
 
 def _family_value_series(df: pd.DataFrame) -> pd.Series:
-    """Trích xuất giá trị biến thiên tương ứng với từng họ (``tasks/robots/slots/stations``)."""
+    """Return the varied value of each row's family."""
     col_map = {
         "tasks": "n_tasks",
         "robots": "n_robots",
@@ -253,11 +227,7 @@ def _family_value_series(df: pd.DataFrame) -> pd.Series:
 
 
 def summarize(df: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp Exp 3 theo ``(family, family_value, algo_or_method)`` (MS11 §4.3, §8).
-
-    Gắn thêm ``status_disagreements``, ``diagnosis_distribution`` và
-    ``non_mixed_family_values`` vào ``summary.attrs``.
-    """
+    """Summarise the runs by family, size and solver."""
     work = df.copy()
     work["family_value"] = _family_value_series(work)
     work["calls"] = work["calls"].astype(float)
@@ -318,7 +288,6 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
     summary["median_backtracks"] = summary["median_backtracks"].round(2)
     summary["median_time_ms"] = summary["median_time_ms"].round(4)
 
-    # Phân bố mã chẩn đoán tổng thể và kiểm tra từng giá trị họ có đủ cả solved & infeasible.
     ref_method = "bt_mrv_fc" if "bt_mrv_fc" in set(work["algo_or_method"]) else METHOD_ORDER[-1]
     ref_rows = work[work["algo_or_method"] == ref_method]
     diag_dist = {
@@ -340,7 +309,7 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def plot(df: pd.DataFrame) -> list[Figure]:
-    """Vẽ 4 biểu đồ Exp 3: lời gọi trung vị, thời gian trung vị, trạng thái và chẩn đoán (§4.3)."""
+    """Draw median calls, median time, status shares and diagnoses."""
     summary = summarize(df)
     families = [f for f in FAMILY_ORDER if f in set(summary["family"])]
     methods = [m for m in METHOD_ORDER if m in set(summary["algo_or_method"])]
@@ -348,7 +317,6 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     ncols = 2 if n_fams > 1 else 1
     nrows = math.ceil(n_fams / ncols)
 
-    # 1. Trung vị số lời gọi đệ quy theo từng họ (thang log / symlog)
     fig_calls, axes_calls_raw = new_figure(
         nrows, ncols, figsize=(5.8 * ncols, 4.1 * nrows), squeeze=False
     )
@@ -391,7 +359,6 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     )
     fig_calls.tight_layout(rect=(0.0, 0.0, 1.0, 0.95))
 
-    # 2. Trung vị thời gian giải (ms) theo từng họ
     fig_time, axes_time_raw = new_figure(
         nrows, ncols, figsize=(5.8 * ncols, 4.1 * nrows), squeeze=False
     )
@@ -429,7 +396,6 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     )
     fig_time.tight_layout(rect=(0.0, 0.0, 1.0, 0.95))
 
-    # 3. Cột chồng tỷ lệ trạng thái (solved / infeasible / timeout) theo họ và phương pháp
     fig_status, axes_st_raw = new_figure(
         nrows, ncols, figsize=(6.3 * ncols, 4.1 * nrows), squeeze=False
     )
@@ -503,7 +469,6 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     )
     fig_status.tight_layout(rect=(0.0, 0.0, 1.0, 0.91 if nrows > 1 else 0.86))
 
-    # 4. Phân bố nguyên nhân vô nghiệm (chẩn đoán 5 bước trên bt_mrv_fc)
     ref_method = "bt_mrv_fc" if "bt_mrv_fc" in methods else methods[-1]
     ref_sum = summary[summary["algo_or_method"] == ref_method]
     fig_diag, ax_diag = new_figure(1, 1, figsize=(max(8.5, 0.85 * len(ref_sum) + 2.0), 4.6))
@@ -543,10 +508,10 @@ def plot(df: pd.DataFrame) -> list[Figure]:
 
 
 def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Điểm vào dòng lệnh: chạy Exp 3, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
+    """Run Experiment 3 and save its CSV files and charts."""
     args = parse_args(
         argv,
-        description="Experiment 3 — So sánh các phương pháp giải CSP Extended.",
+        description="Experiment 3 — Compare CSP solvers on the Extended problem.",
     )
     t0 = time.perf_counter()
     raw_df = run(quick=args.quick, seed=args.seed)
@@ -565,16 +530,13 @@ def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]
     diag_dist = summary_df.attrs["diagnosis_distribution"]
     non_mixed = summary_df.attrs["non_mixed_family_values"]
 
-    mode_label = "nhanh (quick)" if args.quick else "đầy đủ (full)"
-    print(f"[Exp 3 — {mode_label}] Hoàn thành sau {elapsed_s:.2f}s ({len(raw_df)} lượt giải).")
+    mode_label = "quick" if args.quick else "full"
+    print(f"[Exp 3 — {mode_label}] Done in {elapsed_s:.2f}s ({len(raw_df)} runs).")
     print(f"  CSV: {raw_path.name}, {sum_path.name}")
     print(f"  PNG: {', '.join(p.name for p in fig_paths)}")
-    print(
-        f"  Kiểm tra nhất quán (status_disagreements): {disagreements}  |  "
-        f"Phân bố chẩn đoán: {diag_dist}"
-    )
+    print(f"  Status disagreements: {disagreements}  |  Diagnoses: {diag_dist}")
     if non_mixed:
-        print(f"  CẢNH BÁO: Các điểm chưa đủ cả solved & infeasible: {non_mixed}")
+        print(f"  WARNING: values without both solved and infeasible runs: {non_mixed}")
     print(summary_df.to_string(index=False))
     return raw_df, summary_df
 

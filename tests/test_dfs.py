@@ -1,4 +1,4 @@
-"""Bộ kiểm thử chuyên biệt cho thuật toán DFS — Base và Base + pin (TV5, MS16 §4.7)."""
+"""Tests for DFS on both problems."""
 
 from __future__ import annotations
 
@@ -17,14 +17,13 @@ from warehouse.search_energy import energy_search
 
 
 def _relaxed_energy_demo(slot_len: int, battery_cap: int) -> Instance:
-    """Tạo bản nới lỏng của kho demo Base + pin: mọi slot dài ``slot_len``, ``B_max = b0``."""
+    """Return the Extended demo with long slots and a large battery."""
     inst = energy_default()
     inst = replace(inst, slots=tuple(slot_len for _ in inst.slots))
     return with_battery(inst, B_max=battery_cap, b0=battery_cap)
 
 
 def test_dfs_base_search_completeness_demo_round_trips_and_trace() -> None:
-    """DFS tìm thấy đường iff đường tồn tại, tái lập bảng đi-về demo (§11.1) và khớp trace."""
     for seed in range(20):
         rows, start, goal = generator.search_case(seed, size=10, density=0.25, weighted=True)
         grid = Grid(rows, {"#": "shelf", ".": "normal", "~": "slow"}, {"normal": 1, "slow": 5})
@@ -46,7 +45,6 @@ def test_dfs_base_search_completeness_demo_round_trips_and_trace() -> None:
         assert traced.expanded == dfs_res.expanded
         assert sum(1 for k, _ in events if k == "expand") == dfs_res.expanded
 
-    # Chuyến đi-về trên kho mẫu: A=24, B=36, C=28, D=36 (ARCHITECTURE §11.1)
     demo = base_default()
     legs = build_leg_table(demo, "dfs")
     assert {t.id: round_trip(legs, t.id) for t in demo.tasks} == {
@@ -58,7 +56,6 @@ def test_dfs_base_search_completeness_demo_round_trips_and_trace() -> None:
 
 
 def test_dfs_base_plan_infeasible_all_tasks() -> None:
-    """plan_base(demo, 'dfs') vô nghiệm với cả 4 task A, B, C, D rỗng miền."""
     plan = plan_base(base_default(), algo="dfs", method="bt_mrv_fc")
     assert plan.status == "infeasible"
     assert plan.diagnosis is not None
@@ -67,7 +64,6 @@ def test_dfs_base_plan_infeasible_all_tasks() -> None:
 
 
 def test_dfs_energy_steps_relaxed_table_and_r9() -> None:
-    """DFS trên 7 bước demo pin, bảng nới lỏng L×B (§11.1) và bất biến R9."""
     default_energy = energy_default()
     for step in ENERGY_STEPS:
         inst = step.apply(default_energy)
@@ -78,7 +74,6 @@ def test_dfs_energy_steps_relaxed_table_and_r9() -> None:
         assert plan.diagnosis.code == "task_time_or_base"
         assert plan.diagnosis.tasks == ("A", "B", "C", "D")
 
-    # Bảng nới lỏng §11.1 (cột DFS)
     p_24_26 = plan_energy(_relaxed_energy_demo(24, 26), algo="dfs", method="bt_mrv_fc")
     assert p_24_26.status == "infeasible"
     assert p_24_26.diagnosis is not None
@@ -102,7 +97,6 @@ def test_dfs_energy_steps_relaxed_table_and_r9() -> None:
     assert p_36_40.diagnosis is not None
     assert p_36_40.diagnosis.code == "station_shortage"
 
-    # R9 cho DFS: pin vô hạn và tắt mọi trạm ⇒ cùng trạng thái với plan_base(..., "dfs")
     unlimited = with_battery(default_energy, B_max=10_000, b0=10_000)
     assert unlimited.energy is not None
     for st in unlimited.energy.stations:
@@ -119,7 +113,6 @@ def test_dfs_energy_steps_relaxed_table_and_r9() -> None:
 
 
 def test_dfs_energy_plans_pass_validator_on_seeds_0_19() -> None:
-    """Mọi kế hoạch DFS giải được trên seed 0–19 đều vượt qua schedule_validator."""
     for seed in range(20):
         inst = generator.energy_instance(seed, n_stations=1 + seed % 2)
         plan = plan_energy(inst, algo="dfs", method="bt_mrv_fc", time_limit_s=5.0)
@@ -128,7 +121,6 @@ def test_dfs_energy_plans_pass_validator_on_seeds_0_19() -> None:
 
 
 def test_dfs_energy_search_1b_demo_table() -> None:
-    """Tìm đường có pin (1b) bằng DFS trên demo depot → A, K bật, B_max=26 (§11.1)."""
     inst = energy_default()
     start = inst.depot
     goal = inst.task("A").pickup
@@ -154,7 +146,6 @@ def test_dfs_energy_search_1b_demo_table() -> None:
 
 
 def test_dfs_leg_quality_on_demo() -> None:
-    """leg_quality của DFS trên demo: extra_minutes == 72 (8+24+20+20), 0 vi phạm tam giác."""
     inst = energy_default()
     legs = build_leg_table(inst, "dfs")
     q = leg_quality(inst, legs, "dfs")

@@ -1,8 +1,4 @@
-/**
- * Thành phần trình sửa kho dùng chung cho View 1 (Base) và View 2 (Base + pin) (MS15 §4.3).
- * Mỗi view giữ một bản thể độc lập với lịch sử undo/redo (tối đa 100 bước), trạng thái
- * kiểm hợp lệ tức thì, kịch bản demo và kết quả lập lịch riêng.
- */
+// Warehouse editor and planning view of the Standard and Extended tabs.
 
 import { RobotAnimator } from "./anim.js";
 import {
@@ -31,10 +27,12 @@ const NON_OPTIMAL_ALGOS = new Set(["bfs", "dfs", "greedy"]);
 
 const MAX_HISTORY = 100;
 
+// Copy a JSON value.
 function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
+// Escape text for HTML.
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -43,6 +41,7 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+// Return the character of a terrain type.
 function findTerrainChar(instance, targetKind, fallback) {
   const terrain = instance.terrain || {};
   for (const [ch, kind] of Object.entries(terrain)) {
@@ -51,6 +50,7 @@ function findTerrainChar(instance, targetKind, fallback) {
   return fallback;
 }
 
+// Return the cells that differ between two grids.
 function diffGridCells(beforeInst, afterInst) {
   const gA = beforeInst.grid || [];
   const gB = afterInst.grid || [];
@@ -68,6 +68,7 @@ function diffGridCells(beforeInst, afterInst) {
   return changed;
 }
 
+// Return the next unused task id.
 function nextFreeTaskId(instance) {
   const used = new Set(["depot"]);
   for (const t of instance.tasks || []) used.add(t.id);
@@ -81,6 +82,7 @@ function nextFreeTaskId(instance) {
   return `T${idx}`;
 }
 
+// Return the next unused station id.
 function nextFreeStationId(instance) {
   const used = new Set(["depot"]);
   for (const t of instance.tasks || []) used.add(t.id);
@@ -94,6 +96,7 @@ function nextFreeStationId(instance) {
   return `K${idx}`;
 }
 
+// Return the next unused robot id.
 function nextFreeRobotId(instance) {
   const used = new Set((instance.robots || []).map((r) => r.id));
   let idx = 1;
@@ -101,6 +104,7 @@ function nextFreeRobotId(instance) {
   return `R${idx}`;
 }
 
+// Fill in the missing fields of an uploaded warehouse.
 function normalizeUploadedInstance(parsed) {
   if (!parsed.terrain) parsed.terrain = { "#": "shelf", ".": "normal", "~": "slow" };
   if (!parsed.cost) parsed.cost = { normal: 1, slow: 5 };
@@ -127,9 +131,10 @@ function normalizeUploadedInstance(parsed) {
   return parsed;
 }
 
+// One planning tab: map editor, tables, demo steps and results.
 export class WarehouseWorkspace {
   constructor({ mode, container, client, getGlobalConfig }) {
-    this.mode = mode; // "base" | "energy"
+    this.mode = mode;
     this.container = container;
     this.client = client;
     this.getGlobalConfig = getGlobalConfig;
@@ -442,7 +447,6 @@ export class WarehouseWorkspace {
   }
 
   _bindEvents() {
-    // Công cụ vẽ
     this._el("tool-bar").addEventListener("click", (ev) => {
       const btn = ev.target.closest("button[data-tool]");
       if (!btn) return;
@@ -452,7 +456,6 @@ export class WarehouseWorkspace {
         .forEach((b) => b.classList.toggle("active-tool", b === btn));
     });
 
-    // Tương tác chuột trên lưới SVG (click & kéo vẽ địa hình)
     const svg = this._el("svg-grid");
     svg.addEventListener("mousedown", (ev) => {
       if (ev.button !== 0 || !this.instance) return;
@@ -483,25 +486,21 @@ export class WarehouseWorkspace {
 
     window.addEventListener("mouseup", this._boundMouseUp);
 
-    // Undo / Redo / Reset / Blank / Resize
     this._el("btn-undo").addEventListener("click", () => this.undo());
     this._el("btn-redo").addEventListener("click", () => this.redo());
     this._el("btn-reset").addEventListener("click", () => this.resetToDefault());
     this._el("btn-blank").addEventListener("click", () => this._createBlankWarehouse());
     this._el("btn-resize").addEventListener("click", () => this._resizeGrid());
 
-    // Sinh kho ngẫu nhiên
     this._el("btn-toggle-random").addEventListener("click", () => {
       this._el("random-panel").classList.toggle("hidden");
     });
     this._el("btn-rand-run").addEventListener("click", () => this._generateRandom(false));
     this._el("btn-rand-next").addEventListener("click", () => this._generateRandom(true));
 
-    // So sánh 5 thuật toán & quay về kế hoạch hiện tại
     this._el("btn-compare-algos").addEventListener("click", () => this._runCompareAlgorithms());
     this._el("btn-preview-restore").addEventListener("click", () => this._restoreCurrentPlanPreview());
 
-    // Lập lịch & tuỳ chọn
     this._el("btn-plan").addEventListener("click", () => this.runPlan());
     this._el("chk-auto-replan").addEventListener("change", (ev) => {
       this.autoReplan = ev.target.checked;
@@ -526,17 +525,14 @@ export class WarehouseWorkspace {
       });
     }
 
-    // JSON tải xuống / tải lên
     this._el("btn-download-json").addEventListener("click", () => this._downloadJson());
     this._el("btn-upload-json").addEventListener("click", () => this._el("file-upload").click());
     this._el("file-upload").addEventListener("change", (ev) => this._handleUploadJson(ev));
 
-    // Slot & Robot
     this._el("btn-add-slot").addEventListener("click", () => this._addSlot());
     this._el("btn-del-slot").addEventListener("click", () => this._removeLastSlot());
     this._el("btn-add-robot").addEventListener("click", () => this._addRobot());
 
-    // Thông số pin (View 2)
     if (this.mode === "energy") {
       this.container.querySelector("#energy-btn-bmax-all").addEventListener("click", () => {
         const val = parseInt(this.container.querySelector("#energy-bmax-all").value, 10);
@@ -569,7 +565,6 @@ export class WarehouseWorkspace {
         });
       });
 
-      // Form Tìm đường có pin
       this.container.querySelector("#energy-ep-start").addEventListener("change", () => {
         this._syncEnergyPathCustomVisibility();
       });
@@ -867,7 +862,6 @@ export class WarehouseWorkspace {
       }
       cur.grid = nextGrid;
 
-      // Giữ các điểm còn nằm trong khung mới; dời depot vào góc hợp lệ nếu vượt biên
       const [dr, dc] = cur.depot;
       if (dr >= newRows || dc >= newCols) {
         const nr = Math.min(dr, newRows - 1);
@@ -1201,12 +1195,10 @@ export class WarehouseWorkspace {
     this.instance.robots.forEach((robot, rIdx) => {
       const tr = document.createElement("tr");
 
-      // Mã robot
       const tdId = document.createElement("td");
       tdId.innerHTML = `<strong>${escapeHtml(robot.id)}</strong>`;
       tr.appendChild(tdId);
 
-      // Checkbox slot sẵn sàng
       const tdAvail = document.createElement("td");
       const list = document.createElement("div");
       list.className = "check-list";
@@ -1420,7 +1412,6 @@ export class WarehouseWorkspace {
       tdPos.textContent = `[${task.pickup[0]}, ${task.pickup[1]}]`;
       tr.appendChild(tdPos);
 
-      // Eligible robots
       const tdElig = document.createElement("td");
       const eligList = document.createElement("div");
       eligList.className = "check-list";
@@ -1446,7 +1437,6 @@ export class WarehouseWorkspace {
       tdElig.appendChild(eligList);
       tr.appendChild(tdElig);
 
-      // Window [e, l]
       const tdWin = document.createElement("td");
       tdWin.style.whiteSpace = "nowrap";
       const inE = document.createElement("input");
@@ -1478,7 +1468,6 @@ export class WarehouseWorkspace {
       tdWin.appendChild(inL);
       tr.appendChild(tdWin);
 
-      // Làm sau (after)
       const tdAfter = document.createElement("td");
       const afterList = document.createElement("div");
       afterList.className = "check-list";
@@ -1511,7 +1500,6 @@ export class WarehouseWorkspace {
       tdAfter.appendChild(afterList);
       tr.appendChild(tdAfter);
 
-      // Xoá task
       const tdDel = document.createElement("td");
       const btnDel = document.createElement("button");
       btnDel.type = "button";
@@ -1649,8 +1637,6 @@ export class WarehouseWorkspace {
       return null;
     }
   }
-
-  // ---------- Form "Tìm đường có pin" (View 2) ----------
 
   _pointOptionsForEnergyPath() {
     const inst = this.instance;
@@ -1799,8 +1785,6 @@ export class WarehouseWorkspace {
     }
   }
 
-  // ---------- Đồng bộ hoạt hình robot (Phase 2) ----------
-
   _onAnimationFrame(frame) {
     this.lastFrame = frame;
     renderRobotOverlay(this._el("svg-grid"), this.instance, frame, this.mode);
@@ -1819,8 +1803,6 @@ export class WarehouseWorkspace {
       });
     }
   }
-
-  // ---------- MS16: so sánh 5 thuật toán, bảng khả dụng và đánh dấu thanh đỉnh ----------
 
   _initTopBarNonOptimalBadge() {
     const algoSel = document.getElementById("global-algo");

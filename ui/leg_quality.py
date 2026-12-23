@@ -1,8 +1,4 @@
-"""Đánh giá chất lượng bảng chặng (C17) và so sánh 5 thuật toán tìm đường (MS16 §4.2).
-
-Module thuần chỉ import thư viện chuẩn Python và ``warehouse`` (quy tắc R7), dùng chung
-cho cầu nối trang web ``web/bridge.py`` và giao diện Streamlit ``ui/tab_energy.py``.
-"""
+"""Leg quality and comparison of plans across the five search algorithms."""
 
 from __future__ import annotations
 
@@ -25,19 +21,7 @@ def leg_quality(
     algo: str,
     optimal_legs: LegTable | None = None,
 ) -> dict[str, Any]:
-    """Đánh giá chất lượng bảng chặng ``legs`` so với đường tối ưu A* (ARCHITECTURE C17, §6).
-
-    Trả về từ điển gồm:
-    - ``algo``: tên thuật toán;
-    - ``optimal``: ``True`` nếu ``algo ∈ {"ucs", "astar"}``;
-    - ``round_trips``: danh sách ``{task, algo_minutes, optimal_minutes}`` theo thứ tự task;
-    - ``extra_minutes``: tổng ``algo_minutes - optimal_minutes`` trên các task đều tới được;
-    - ``n_triangle_violations``: tổng số bộ ba ``(u, k, v)`` vi phạm bất đẳng thức tam giác
-      (``u ≠ v`` trong ``{depot} ∪ tasks``, ``k`` là mọi trạm sạc bật hoặc tắt, cả ba chặng
-      đều tới được và ``T(u, k) + T(k, v) < T(u, v)``);
-    - ``triangle_violations``: tối đa 20 bộ ba đầu tiên theo thứ tự ``(u, k, v)`` trong
-      ``leg_points(instance)``.
-    """
+    """Compare every leg with the optimal A* leg."""
     ref_legs = optimal_legs if optimal_legs is not None else build_leg_table(instance, "astar")
 
     round_trips: list[dict[str, Any]] = []
@@ -55,7 +39,6 @@ def leg_quality(
         if algo_min is not None and opt_min is not None:
             extra_minutes += algo_min - opt_min
 
-    # Duyệt (u, k, v) đúng thứ tự vị trí trong leg_points(instance) (C17).
     points = leg_points(instance)
     pos = {pid: idx for idx, pid in enumerate(points)}
     endpoints = ["depot", *(task.id for task in instance.tasks)]
@@ -118,10 +101,7 @@ def compare_plans(
     method: str,
     time_limit_s: float | None,
 ) -> dict[str, Plan]:
-    """Chạy ``plan_base`` hoặc ``plan_energy`` lần lượt cho cả 5 thuật toán (MS16 §4.2).
-
-    Trả về dict theo đúng thứ tự khóa ``ALGO_ORDER`` (``bfs, dfs, ucs, greedy, astar``).
-    """
+    """Make a plan with each of the five search algorithms."""
     if mode not in ("base", "energy"):
         raise ValueError(f"Invalid planning mode: '{mode}'. Choose 'base' or 'energy'.")
 
@@ -139,12 +119,8 @@ def plan_summary_row(
     plan: Plan,
     quality: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Tóm tắt phẳng, an toàn JSON cho một dòng trong bảng so sánh 5 thuật toán (MS16 §4.2).
-
-    Khi ``plan.status != "solved"``, các chỉ số ``travel_minutes``, ``charge_minutes`` và
-    ``n_charges`` mang giá trị ``None``.
-    """
-    del instance, mode  # giữ đúng chữ ký hợp đồng MS16 §4.2
+    """Summarise a plan as one row of the comparison table."""
+    del instance, mode
 
     diag = plan.diagnosis
     n_assigned = sum(1 for row in plan.timetable if row.task_id is not None)

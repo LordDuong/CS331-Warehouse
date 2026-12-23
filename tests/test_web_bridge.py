@@ -1,4 +1,4 @@
-"""Kiểm thử cầu nối JSON ``web/bridge.py`` trên CPython (MS15 §4.2, §5)."""
+"""Tests for the JSON functions used by the web page."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from web import bridge
 
 
 def _position_at_minute(robot_events: list[dict[str, Any]], minute: int) -> tuple[int, int]:
-    """Tra cứu tọa độ của robot tại phút ``minute``: sự kiện cuối cùng có ``t ≤ minute``."""
+    """Return a robot's position at a given minute."""
     last_cell = robot_events[0]["cell"]
     for ev in robot_events:
         if ev["t"] <= minute:
@@ -28,7 +28,7 @@ def _position_at_minute(robot_events: list[dict[str, Any]], minute: int) -> tupl
 
 
 def _assert_events_invariants(instance: Instance, mode: str, data: dict[str, Any]) -> None:
-    """Kiểm tra đủ 6 bất biến của trường ``events`` trên một kế hoạch đã giải (MS15 §4.2.1)."""
+    """Check the events of a solved plan."""
     assert data["status"] == "solved"
     assert data["horizon"] == sum(instance.slots)
 
@@ -46,13 +46,11 @@ def _assert_events_invariants(instance: Instance, mode: str, data: dict[str, Any
 
     for robot in instance.robots:
         evs = events_map[robot.id]
-        assert evs, f"Robot {robot.id} không có sự kiện nào."
+        assert evs
 
-        # 1. Thời điểm không bao giờ giảm
         times = [ev["t"] for ev in evs]
-        assert times == sorted(times), f"Thời điểm giảm ở robot {robot.id}: {times}"
+        assert times == sorted(times)
 
-        # 5. Mức pin luôn >= mu ở mọi sự kiện (với Base thì luôn là None)
         for ev in evs:
             if mode == "base":
                 assert ev["battery"] is None
@@ -60,14 +58,12 @@ def _assert_events_invariants(instance: Instance, mode: str, data: dict[str, Any
                 assert ev["battery"] is not None
                 assert mu is not None and ev["battery"] >= mu
 
-        # Kiểm tra từng slot
         for slot in range(1, instance.m + 1):
             t_start = instance.slot_start(slot)
             t_end_limit = instance.slot_end(slot)
             slot_evs = [ev for ev in evs if ev["slot"] == slot]
-            assert slot_evs, f"Thiếu sự kiện ở ({robot.id}, slot {slot})."
+            assert slot_evs
 
-            # 3. Mọi sự kiện của slot j thỏa T_j <= t <= T_j + L_j
             for ev in slot_evs:
                 assert t_start <= ev["t"] <= t_end_limit
 
@@ -80,24 +76,18 @@ def _assert_events_invariants(instance: Instance, mode: str, data: dict[str, Any
                 assert len(slot_evs) == 1
                 continue
 
-            # 2. Các ô move/pickup liên tiếp là 4-láng giềng (tính từ ô start)
             prev_cell = tuple(slot_evs[0]["cell"])
             for ev in slot_evs[1:]:
                 if ev["phase"] in ("move", "pickup"):
                     cur_cell = tuple(ev["cell"])
-                    assert manhattan(prev_cell, cur_cell) == 1, (
-                        f"Bước không phải 4-láng giềng ở ({robot.id}, slot {slot}): "
-                        f"{prev_cell} -> {cur_cell}"
-                    )
+                    assert manhattan(prev_cell, cur_cell) == 1
                     prev_cell = cur_cell
 
-            # 4. Sự kiện "end" có t == row.end, cell == depot, battery == row.battery_end
             assert slot_evs[-1]["phase"] == "end"
             assert slot_evs[-1]["t"] == row["end"]
             assert slot_evs[-1]["cell"] == depot
             assert slot_evs[-1]["battery"] == row["battery_end"]
 
-            # 6. Sự kiện "charge" chỉ xảy ra trên ô trạm sạc của dòng đó
             charge_evs = [ev for ev in slot_evs if ev["phase"] == "charge"]
             assert len(charge_evs) == row["charge_minutes"]
             if charge_evs:
@@ -107,7 +97,6 @@ def _assert_events_invariants(instance: Instance, mode: str, data: dict[str, Any
 
 
 def test_every_public_bridge_function_returns_valid_json_with_ok() -> None:
-    """Mọi hàm công khai trong ``web/bridge.py`` trả về JSON hợp lệ có khóa ``ok``."""
     base_json = instance_io.dumps(base_default())
     energy_json = instance_io.dumps(energy_default())
     case_json = json.dumps(
@@ -136,7 +125,6 @@ def test_every_public_bridge_function_returns_valid_json_with_ok() -> None:
         assert isinstance(parsed, dict)
         assert parsed["ok"] is True
 
-    # Lỗi trả về {"ok": false, "error": ...}, không ném ngoại lệ ra ngoài
     err_outputs = [
         bridge.check_instance("{invalid"),
         bridge.plan(base_json, "unknown_mode", "astar", "bt_mrv_fc", 10.0),
@@ -153,7 +141,6 @@ def test_every_public_bridge_function_returns_valid_json_with_ok() -> None:
 
 
 def test_demo_catalog_contains_5_base_and_7_energy_steps() -> None:
-    """``demo_catalog`` trả về đúng 5 bước Base và 7 bước Base + pin hợp lệ."""
     data = json.loads(bridge.demo_catalog())
     assert data["ok"] is True
     assert len(data["base"]["steps"]) == 5 == len(BASE_STEPS)
@@ -178,7 +165,6 @@ def test_demo_catalog_contains_5_base_and_7_energy_steps() -> None:
 
 @pytest.mark.parametrize("method", ["bt", "bt_mrv", "bt_mrv_fc"])
 def test_plan_reproduces_all_base_demo_steps_and_invariants(method: str) -> None:
-    """``plan`` tái lập đúng kỳ vọng của 5 bước Base với cả 3 phương pháp CSP và bất biến events."""
     catalog = json.loads(bridge.demo_catalog())
     for step in catalog["base"]["steps"]:
         inst_json = json.dumps(step["instance"], ensure_ascii=False)
@@ -202,7 +188,6 @@ def test_plan_reproduces_all_base_demo_steps_and_invariants(method: str) -> None
 
 
 def test_plan_reproduces_all_energy_demo_steps_and_invariants() -> None:
-    """``plan`` tái lập đúng kỳ vọng của 7 bước Base + pin với ``bt_mrv_fc`` và bất biến events."""
     catalog = json.loads(bridge.demo_catalog())
     for step in catalog["energy"]["steps"]:
         inst_json = json.dumps(step["instance"], ensure_ascii=False)
@@ -226,7 +211,6 @@ def test_plan_reproduces_all_energy_demo_steps_and_invariants() -> None:
 
 
 def test_plan_energy_keeps_requested_algo() -> None:
-    """Chế độ ``energy`` luôn chạy đúng thuật toán người dùng chọn kèm ``leg_quality`` (C12/C17)."""
     catalog = json.loads(bridge.demo_catalog())
     step1_json = json.dumps(catalog["energy"]["steps"][0]["instance"], ensure_ascii=False)
 
@@ -249,7 +233,6 @@ def test_plan_energy_keeps_requested_algo() -> None:
 
 
 def test_compare_plan_algorithms_on_energy_demo() -> None:
-    """compare_plan_algorithms trả về 5 dòng đúng thứ tự, đủ routes và an toàn JSON (MS16 §4.7)."""
     energy_json = instance_io.dumps(energy_default())
     raw = bridge.compare_plan_algorithms(energy_json, "energy", "bt_mrv_fc", 10.0)
     res = json.loads(raw)
@@ -270,7 +253,6 @@ def test_compare_plan_algorithms_on_energy_demo() -> None:
 
 
 def test_compare_energy_paths_reproduces_1b_table() -> None:
-    """compare_energy_paths tái lập bảng 1b (§11.1) tại b0 = 5 và b0 = 12."""
     inst = energy_default()
     energy_json = instance_io.dumps(inst)
     sr, sc = inst.depot
@@ -295,7 +277,6 @@ def test_compare_energy_paths_reproduces_1b_table() -> None:
 
 
 def test_events_spot_values_and_base_timeline_agreement() -> None:
-    """Kiểm tra điểm neo Base, energy-2 và khớp ``ui.timeline.robot_positions`` phút 0..44."""
     base_inst = base_default()
     base_res = json.loads(
         bridge.plan(instance_io.dumps(base_inst), "base", "astar", "bt_mrv_fc", 10.0)
@@ -303,11 +284,9 @@ def test_events_spot_values_and_base_timeline_agreement() -> None:
     assert base_res["status"] == "solved"
     assert base_res["horizon"] == 44
 
-    # Điểm neo Base demo: R1 tại A (7,4) ở t=8 và tại B (5,8) ở t=22
     assert _position_at_minute(base_res["events"]["R1"], 8) == (7, 4)
     assert _position_at_minute(base_res["events"]["R1"], 22) == (5, 8)
 
-    # Đối chiếu chéo với ui.timeline.robot_positions trên mọi phút 0..44
     base_plan = plan_base(base_inst, algo="astar", method="bt_mrv_fc", time_limit_s=10.0)
     for minute in range(45):
         expected = robot_positions(base_inst, base_plan, minute)
@@ -315,9 +294,8 @@ def test_events_spot_values_and_base_timeline_agreement() -> None:
             robot.id: _position_at_minute(base_res["events"][robot.id], minute)
             for robot in base_inst.robots
         }
-        assert actual == expected, f"Sai lệch vị trí ở phút {minute}: {actual} != {expected}"
+        assert actual == expected
 
-    # Điểm neo energy-2: R1 ở slot 2 sạc tại K (1,4)
     energy_inst = energy_default()
     energy_res = json.loads(
         bridge.plan(instance_io.dumps(energy_inst), "energy", "astar", "bt_mrv_fc", 10.0)
@@ -342,7 +320,6 @@ def test_events_spot_values_and_base_timeline_agreement() -> None:
 
 
 def test_events_invariants_on_random_energy_instances_seeds_0_to_29() -> None:
-    """Kiểm tra đủ 6 bất biến của ``events`` trên các ca giải được của seed 0..29 (refill T/F)."""
     solved_count = 0
     for seed in range(30):
         n_stations = 1 + seed % 2
@@ -364,7 +341,6 @@ def test_events_invariants_on_random_energy_instances_seeds_0_to_29() -> None:
 
 
 def test_compare_search_numbers_and_trace_counts() -> None:
-    """``compare_search`` khớp số bảng MS14, số sự kiện trace §4.1 và thứ tự 5 thuật toán."""
     inst = base_default()
     demo_case = json.dumps(
         {
@@ -382,13 +358,11 @@ def test_compare_search_numbers_and_trace_counts() -> None:
     assert list(plain["results"].keys()) == ["bfs", "dfs", "ucs", "greedy", "astar"]
     assert list(traced["results"].keys()) == ["bfs", "dfs", "ucs", "greedy", "astar"]
 
-    # Số chuẩn MS14 cho depot -> A: BFS 4/12/11, A* 8/8/14
     bfs_r = traced["results"]["bfs"]
     assert (bfs_r["moves"], bfs_r["cost"], bfs_r["expanded"]) == (4, 12, 11)
     astar_r = traced["results"]["astar"]
     assert (astar_r["moves"], astar_r["cost"], astar_r["expanded"]) == (8, 8, 14)
 
-    # Số sự kiện expand/push chuẩn §4.1
     expected_counts = {
         "bfs": (11, 13),
         "dfs": (7, 9),
@@ -409,7 +383,6 @@ def test_compare_search_numbers_and_trace_counts() -> None:
         pushes = [ev for ev in t_res["trace"] if ev[0] == "push"]
         assert (len(expands), len(pushes)) == (exp_e, exp_p)
 
-    # Seed 100100 (Exp 1): BFS 5/5/44
     rand_case = json.loads(bridge.random_search_case(10, 0.1, False, 100100, False))
     assert rand_case["ok"] is True
     assert rand_case["case"]["start"] == [3, 2]
@@ -421,7 +394,6 @@ def test_compare_search_numbers_and_trace_counts() -> None:
 
 
 def test_compare_search_seed_201200_passes_skip_events() -> None:
-    """``compare_search(..., True)`` trên seed 201200 truyền đúng 31 skip cho DFS và 4 cho A*."""
     case_resp = json.loads(bridge.random_search_case(20, 0.2, True, 201200, False))
     assert case_resp["ok"] is True
 
@@ -440,7 +412,6 @@ def test_compare_search_seed_201200_passes_skip_events() -> None:
 
 
 def test_random_instance_matches_generator() -> None:
-    """``random_instance`` gọi đúng bộ sinh và khớp ``instance_io.to_dict``."""
     res = json.loads(bridge.random_instance("base", 0, 10, 6, 2, 3, 0))
     assert res["ok"] is True
     expected = instance_io.to_dict(generator.base_instance(0, size=10))
@@ -455,7 +426,6 @@ def test_random_instance_matches_generator() -> None:
 
 
 def test_energy_path_defaults_on_energy_demo() -> None:
-    """``energy_path`` mặc định trên kho pin (depot, pin 5 → A, A*, 2 cắt tỉa): 19 phút, sạc 7."""
     energy_json = instance_io.dumps(energy_default())
     res = json.loads(bridge.energy_path(energy_json, 3, 4, 5, 7, 4, "astar", True, True, 26))
     assert res["ok"] is True
@@ -469,21 +439,19 @@ def test_energy_path_defaults_on_energy_demo() -> None:
 
 
 def test_energy_layer_returns_matrix() -> None:
-    """``energy_layer`` trả về ma trận năng lượng khớp kích thước lưới và 0 tại trạm K bật."""
     inst = energy_default()
     res = json.loads(bridge.energy_layer(instance_io.dumps(inst)))
     assert res["ok"] is True
     matrix = res["matrix"]
     assert len(matrix) == len(inst.grid)
     assert len(matrix[0]) == len(inst.grid[0])
-    assert matrix[1][4] == 0  # trạm K đang bật tại (1, 4)
-    assert matrix[0][0] is None  # kệ hàng
+    assert matrix[1][4] == 0
+    assert matrix[0][0] is None
 
 
 def test_check_instance_rejects_pickup_on_shelf() -> None:
-    """``check_instance`` trả về đúng thông điệp của bộ nạp khi ô pickup đặt lên kệ."""
     bad = instance_io.to_dict(base_default())
-    bad["tasks"][0]["pickup"] = [0, 0]  # (0, 0) là kệ '#'
+    bad["tasks"][0]["pickup"] = [0, 0]
     res = json.loads(bridge.check_instance(json.dumps(bad)))
     assert res["ok"] is False
     expected_errors = instance_io.validate(bad)
@@ -492,10 +460,8 @@ def test_check_instance_rejects_pickup_on_shelf() -> None:
 
 
 def test_explain_sentences_for_base_default_base3_and_energy6a() -> None:
-    """``explain`` sinh đúng câu giải thích cho Base mặc định, bước base-3 và bước energy-6a."""
     catalog = json.loads(bridge.demo_catalog())
 
-    # 1. Base mặc định: 4 dòng assignment, dòng cho A chứa "16"
     base_res = json.loads(
         bridge.plan(
             json.dumps(catalog["base"]["instance"]),
@@ -513,7 +479,6 @@ def test_explain_sentences_for_base_default_base3_and_energy6a() -> None:
     assert len(summaries) == 1
     assert "Feasible" in summaries[0]
 
-    # 2. Bước base-3 (Slot 1 = 15): có dòng reason chứa "A" và "15"
     step_base3 = next(s for s in catalog["base"]["steps"] if s["id"] == "base-3")
     res_base3 = json.loads(
         bridge.plan(json.dumps(step_base3["instance"]), "base", "astar", "bt_mrv_fc", 10.0)
@@ -521,7 +486,6 @@ def test_explain_sentences_for_base_default_base3_and_energy6a() -> None:
     reasons_base3 = [item["text"] for item in res_base3["explain"] if item["kind"] == "reason"]
     assert any("A" in text and "15" in text for text in reasons_base3)
 
-    # 3. Bước energy-6a: dòng reason nhắc tới chẩn đoán bước 4
     step_6a = next(s for s in catalog["energy"]["steps"] if s["id"] == "energy-6a")
     res_6a = json.loads(
         bridge.plan(json.dumps(step_6a["instance"]), "energy", "astar", "bt_mrv_fc", 10.0)

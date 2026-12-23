@@ -1,13 +1,4 @@
-"""Tìm đường trên không gian trạng thái (ô, pin) có sạc và cắt tỉa — M2 (đặc tả §7, §10).
-
-Cài đặt Bài toán con 1b: xác định robot xuất phát từ ``start`` với mức pin ``b_start`` có tới
-được ``goal`` mà không để pin xuống dưới ``μ`` hay không (được sạc tại các trạm đang hoạt động,
-không giới hạn số trạm và thời gian slot), với cả 5 thuật toán (BFS, DFS, UCS, Greedy, A*) và hai
-quy tắc cắt tỉa tùy chọn (energy map và cắt tỉa trội).
-
-Đây là truy vấn độc lập cho ô "Tìm đường có pin" ở tab 2; không được ``planner.py``
-import (đặc tả §9, Phụ lục B).
-"""
+"""Search on (cell, battery) states with charging."""
 
 from __future__ import annotations
 
@@ -27,7 +18,7 @@ _StepAction = Literal["move", "charge"]
 
 
 class _Node(NamedTuple):
-    """Một nút đẩy vào frontier, lưu chỉ số nút cha để truy ngược an toàn khi cắt tỉa trội."""
+    """Search node with a link to its parent."""
 
     cell: Cell
     battery: int
@@ -37,7 +28,7 @@ class _Node(NamedTuple):
 
 
 def _is_exact_int(value: object) -> bool:
-    """Kiểm tra giá trị là số nguyên thuần (loại trừ kiểu bool)."""
+    """Return whether a value is an integer and not a bool."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
@@ -47,7 +38,7 @@ def _validate_inputs(
     algo: str,
     b_max: int | None,
 ) -> tuple[int, int, int]:
-    """Kiểm tra tham số đầu vào và trích xuất ``(B, rho, mu)`` (đặc tả §7, ARCHITECTURE C1)."""
+    """Check the inputs and return the battery settings."""
     if algo not in ALGORITHMS:
         valid = ", ".join(ALGORITHMS)
         raise ValueError(f"Invalid search algorithm: '{algo}'. Choose one of: {valid}.")
@@ -89,11 +80,7 @@ def _build_min_energy_map(
     goal: Cell,
     active_stations: frozenset[Cell],
 ) -> dict[Cell, int]:
-    """Tính ``min(e_g(c), e_K(c))`` cho cắt tỉa theo energy map (đặc tả §7, §10).
-
-    Các ô không tới được cả đích lẫn bất kỳ trạm đang hoạt động nào không có mặt trong từ điển
-    (tương ứng giá trị ``∞``).
-    """
+    """Return the least energy to the goal or a station."""
     e_g = energy_to_goal(grid, goal)
     e_k = energy_to_stations(grid, active_stations)
     min_energy: dict[Cell, int] = dict(e_g)
@@ -115,7 +102,7 @@ def _successors(
     active_stations: frozenset[Cell],
     min_energy: dict[Cell, int] | None,
 ) -> list[tuple[Cell, int, int, _StepAction]]:
-    """Sinh các trạng thái kế tiếp theo đúng thứ tự: đi 4 hướng rồi sạc 1 phút (đặc tả §7)."""
+    """Yield the next states: four moves, then one minute of charging."""
     result: list[tuple[Cell, int, int, _StepAction]] = []
 
     for nxt in grid.neighbors(cell):
@@ -123,7 +110,6 @@ def _successors(
         if b2 < mu:
             continue
         if min_energy is not None:
-            # Cắt tỉa energy map: từ nxt không đủ pin tới đích và cũng không tới được trạm nào.
             req = min_energy.get(nxt)
             if req is None or b2 - mu < req:
                 continue
@@ -131,22 +117,20 @@ def _successors(
 
     if cell in active_stations and battery < b_cap:
         b2 = min(b_cap, battery + rho)
-        # Ô trạm đang hoạt động có e_K[cell] = 0 nên b2 - mu >= 0 luôn vượt qua kiểm tra energy map.
         result.append((cell, b2, cur_g + 1, "charge"))
 
     return result
 
 
 def _is_dominated_cost(entries: list[tuple[int, int]], b: int, g: int) -> bool:
-    """Kiểm tra có ``(b', g')`` nào trội hơn ``(b, g)`` (``b' ≥ b`` và ``g' ≤ g``) không (§7)."""
+    """Return whether a state with more battery and lower cost is known."""
     return any(bp >= b and gp <= g for bp, gp in entries)
 
 
 def _insert_pareto_cost(entries: list[tuple[int, int]], b: int, g: int) -> bool:
-    """Chèn ``(b, g)`` vào biên Pareto của một ô nếu không bị trội; trả về ``True`` nếu chèn."""
+    """Add a state to its cell's Pareto front unless it is dominated."""
     if _is_dominated_cost(entries, b, g):
         return False
-    # Loại các cặp cũ bị (b, g) trội; nhờ tính bắc cầu, tập trạng thái bị chặn không thay đổi.
     entries[:] = [(bp, gp) for bp, gp in entries if not (b >= bp and g <= gp)]
     entries.append((b, g))
     return True
@@ -164,7 +148,7 @@ def _run_bfs(
     min_energy: dict[Cell, int] | None,
     prune_dominance: bool,
 ) -> tuple[list[_Node], int | None, int]:
-    """BFS trên ``(ô, pin)`` dùng hàng đợi FIFO, tối thiểu tổng số hành động đi + sạc (§7)."""
+    """BFS on (cell, battery) states."""
     nodes: list[_Node] = [_Node(start, b_start, 0, -1, "start")]
     frontier: deque[int] = deque([0])
     expanded = 0
@@ -199,7 +183,6 @@ def _run_bfs(
             grid, c, b, g, b_cap, rho, mu, active_stations, min_energy
         ):
             if prune_dominance:
-                # Trong FIFO, trạng thái đẩy trước cùng ô với pin >= b2 luôn được pop trước.
                 if b2 <= max_pushed_b.get(nxt, -1):
                     continue
                 max_pushed_b[nxt] = b2
@@ -227,7 +210,7 @@ def _run_dfs(
     min_energy: dict[Cell, int] | None,
     prune_dominance: bool,
 ) -> tuple[list[_Node], int | None, int]:
-    """DFS trên ``(ô, pin)`` dùng ngăn xếp LIFO, đẩy ngược để nhánh đầu tiên duyệt trước (§7)."""
+    """DFS on (cell, battery) states."""
     nodes: list[_Node] = [_Node(start, b_start, 0, -1, "start")]
     stack: list[int] = [0]
     expanded = 0
@@ -282,7 +265,7 @@ def _run_greedy(
     min_energy: dict[Cell, int] | None,
     prune_dominance: bool,
 ) -> tuple[list[_Node], int | None, int]:
-    """Greedy Best-First trên ``(ô, pin)`` xếp ưu tiên theo ``h(c)`` với phá hòa FIFO (§7)."""
+    """Greedy search on (cell, battery) states."""
     nodes: list[_Node] = [_Node(start, b_start, 0, -1, "start")]
     tie = count()
     heap: list[tuple[int, int, int]] = [(heuristic(grid, start, goal), next(tie), 0)]
@@ -318,7 +301,6 @@ def _run_greedy(
             grid, c, b, g, b_cap, rho, mu, active_stations, min_energy
         ):
             if prune_dominance:
-                # Vì h chỉ phụ thuộc ô nxt, trạng thái đẩy trước với pin >= b2 luôn pop trước.
                 if b2 <= max_pushed_b.get(nxt, -1):
                     continue
                 max_pushed_b[nxt] = b2
@@ -348,11 +330,7 @@ def _run_weighted(
     *,
     use_heuristic: bool,
 ) -> tuple[list[_Node], int | None, int]:
-    """UCS (``use_heuristic=False``) hoặc A* (``use_heuristic=True``) trên ``(ô, pin)`` (§7, §10).
-
-    Với cắt tỉa trội: loại trạng thái ``(c, b, g)`` nếu tại ``c`` đã có ``(b', g')`` thỏa
-    ``b' ≥ b`` và ``g' ≤ g``; bảo toàn chi phí tối ưu vì ``h(c)`` admissible và consistent.
-    """
+    """UCS or A* on (cell, battery) states."""
     nodes: list[_Node] = [_Node(start, b_start, 0, -1, "start")]
     tie = count()
     start_priority = heuristic(grid, start, goal) if use_heuristic else 0
@@ -389,8 +367,6 @@ def _run_weighted(
             grid, c, b, g, b_cap, rho, mu, active_stations, min_energy
         ):
             if prune_dominance:
-                # Vì h chỉ phụ thuộc nxt, cặp (b', g') đã đẩy với b' >= b2 và g' <= ng luôn có
-                # f' <= f và bộ đếm nhỏ hơn nên chắc chắn được pop trước.
                 pareto = pushed_pareto.setdefault(nxt, [])
                 if not _insert_pareto_cost(pareto, b2, ng):
                     continue
@@ -417,7 +393,7 @@ def _reconstruct_found(
     expanded: int,
     elapsed_ms: float,
 ) -> EnergySearchResult:
-    """Truy ngược chuỗi nút từ ``goal_idx`` về gốc và đóng gói ``EnergySearchResult`` (C5)."""
+    """Build the result of a successful search."""
     chain: list[_Node] = []
     cur = goal_idx
     while cur != -1:
@@ -465,10 +441,7 @@ def _not_found_result(
     *,
     check_grid: bool,
 ) -> EnergySearchResult:
-    """Đóng gói kết quả không tìm thấy và phân loại ``no_path`` / ``insufficient_battery`` (§7).
-
-    Lưu ý: ``elapsed_ms`` đã được đo trước bước gọi BFS kiểm tra liên thông lưới (MS07 §4).
-    """
+    """Build the failed result: no path, or not enough battery."""
     if not check_grid:
         outcome: Outcome = "no_path"
     else:
@@ -499,20 +472,7 @@ def energy_search(
     *,
     b_max: int | None = None,
 ) -> EnergySearchResult:
-    """Tìm đường có pin trên không gian trạng thái ``(ô, pin)`` (đặc tả §7, §10, §14.2–§14.4).
-
-    Chạy một trong 5 thuật toán (``bfs``, ``dfs``, ``ucs``, ``greedy``, ``astar``) từ trạng thái
-    đầu ``(start, b_start)`` tới bất kỳ trạng thái nào có ô bằng ``goal`` với pin luôn ``≥ μ``.
-    Tại ô trạm sạc đang hoạt động và ``b < B``, robot có thể sạc thêm 1 phút (tăng ``ρ`` pin,
-    chặn trên bởi ``B``).
-
-    Tham số cắt tỉa:
-    - ``prune_energy_map``: loại trạng thái kế tiếp ``(n, b2)`` khi
-      ``b2 - μ < min(e_g(n), e_K(n))`` (tính bằng Dijkstra ngược từ ``warehouse.energy``).
-    - ``prune_dominance``: với UCS/A*, bỏ nút có ``(b', g')`` đã mở tại cùng ô với
-      ``b' ≥ b, g' ≤ g``; với BFS/DFS/Greedy, bỏ nút có ``b' ≥ b`` đã mở tại cùng ô.
-    - ``b_max``: dung lượng pin tối đa ``B``; mặc định lấy ``instance.robots[0].B_max`` (C1).
-    """
+    """Find a path that respects the battery and may stop to charge."""
     b_cap, rho, mu = _validate_inputs(instance, b_start, algo, b_max)
     grid = Grid.from_instance(instance)
 
@@ -550,7 +510,7 @@ def energy_search(
             prune_dominance,
             use_heuristic=False,
         )
-    else:  # algo == "astar"
+    else:
         nodes, goal_idx, expanded = _run_weighted(
             grid,
             start,

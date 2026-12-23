@@ -1,9 +1,4 @@
-"""Bộ sinh lưới và instance Base / Base + pin theo seed — Module M7 (đặc tả §16.2, §5.8).
-
-Mọi hàm sinh đều nhận một ``seed`` nguyên hoặc một đối tượng ``random.Random`` tường minh,
-không dùng trạng thái toàn cục của mô-đun ``random``, bảo đảm cùng seed luôn cho cùng
-``instance_io.dumps(...)``.
-"""
+"""Seeded generators of grids, search cases and instances."""
 
 from __future__ import annotations
 
@@ -27,12 +22,12 @@ _ENERGY_STATION_SEED_OFFSET = 97_531
 
 
 def _is_exact_int(value: object) -> bool:
-    """Kiểm tra giá trị là số nguyên thuần (loại trừ kiểu bool)."""
+    """Return whether a value is an integer and not a bool."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _check_probability(value: float, name: str, *, strict_upper: bool = False) -> None:
-    """Kiểm tra một tham số xác suất nằm trong [0, 1] (hoặc [0, 1) nếu ``strict_upper``)."""
+    """Check that a value is a valid probability."""
     if strict_upper:
         if not (0.0 <= value < 1.0):
             raise ValueError(f"Parameter '{name}' must be in [0, 1), got {value!r}.")
@@ -47,13 +42,7 @@ def random_grid(
     density: float,
     slow_ratio: float,
 ) -> tuple[str, ...]:
-    """Sinh lưới ngẫu nhiên ``rows × cols`` từ bộ sinh ``rng`` (ARCHITECTURE §5.8).
-
-    Mỗi ô được gán:
-    - ``'#'`` (kệ hàng) với xác suất ``density``;
-    - nếu không phải kệ, gán ``'~'`` (ô chậm) với xác suất ``slow_ratio``;
-    - ngược lại gán ``'.'`` (ô thường).
-    """
+    """Generate a random grid."""
     if rows < 1 or cols < 1:
         raise ValueError(f"The grid size must be positive, got ({rows}, {cols}).")
     _check_probability(density, "density")
@@ -76,11 +65,7 @@ def random_grid(
 
 
 def largest_component(grid_rows: Sequence[str]) -> list[Cell]:
-    """Tìm thành phần liên thông 4 hướng lớn nhất gồm các ô đi được ``'.'`` và ``'~'`` (§5.8).
-
-    Duyệt theo thứ tự hàng-cột cố định; nếu có hai thành phần bằng nhau, chọn thành phần
-    xuất hiện trước. Danh sách ô trả về luôn được sắp tăng dần theo ``(row, col)``.
-    """
+    """Return the largest connected set of passable cells."""
     height = len(grid_rows)
     if height == 0:
         return []
@@ -127,7 +112,7 @@ def _search_case_with_min_dist(
     weighted: bool,
     min_dist: int,
 ) -> tuple[tuple[str, ...], Cell, Cell]:
-    """Sinh một ca tìm đường với khoảng cách Manhattan tối thiểu ``min_dist``."""
+    """Generate a search case with a minimum start-goal distance."""
     if size < 2:
         raise ValueError(f"The grid size must be ≥ 2, got {size}.")
     _check_probability(density, "density", strict_upper=True)
@@ -160,21 +145,12 @@ def search_case(
     density: float,
     weighted: bool,
 ) -> tuple[tuple[str, ...], Cell, Cell]:
-    """Sinh ca tìm đường ngẫu nhiên có lời giải cho Exp 1 (đặc tả §16.2, ARCHITECTURE §5.8).
-
-    Lưới ``size × size`` dùng ``slow_ratio = 0.15`` khi ``weighted=True`` và ``0.0`` khi
-    ``weighted=False``. Điểm xuất phát và đích là hai ô thường (``'.'``) phân biệt trong
-    thành phần liên thông lớn nhất có khoảng cách Manhattan ≥ ``size // 2``.
-    """
+    """Generate a solvable search case."""
     return _search_case_with_min_dist(seed, size, density, weighted, size // 2)
 
 
 def walled_case(seed: int, size: int) -> tuple[tuple[str, ...], Cell, Cell]:
-    """Sinh ca tìm đường không tới được bằng cách bọc kín 4 ô kề đích bằng kệ ``'#'`` (§16.2).
-
-    Dựa trên ca có trọng số với khoảng cách Manhattan ≥ ``max(2, size // 2)`` để bảo đảm
-    ô xuất phát không kề đích và giữ nguyên là ô thường ``'.'``.
-    """
+    """Generate an unreachable case by putting shelves around the goal."""
     if size < 3:
         raise ValueError(f"The grid size for walled_case must be ≥ 3, got {size}.")
 
@@ -210,14 +186,7 @@ def base_instance(
     eligibility_p: float = 0.2,
     unavailable_p: float = 0.1,
 ) -> Instance:
-    """Sinh một ``Instance`` Base hợp lệ theo seed (đặc tả §14.1, §16.2; ARCHITECTURE §5.8).
-
-    Depot và các ô lấy hàng được chọn phân biệt trên các ô thường thuộc thành phần liên thông
-    lớn nhất. Độ dài từng slot được hiệu chỉnh từ bảng chặng UCS
-    (``L_j = max_rt + randint(0, 4)``, với ``max_rt`` là round trip lớn nhất) để mọi task
-    đều vừa mọi slot về độ dài. Các ràng buộc cửa sổ, thứ tự phi chu trình, tập robot đủ
-    điều kiện và tính sẵn sàng của robot được sinh tất định từ ``random.Random(seed)``.
-    """
+    """Generate a Standard instance."""
     if size < 2:
         raise ValueError(f"The grid size 'size' must be ≥ 2, got {size}.")
     if n_tasks < 1:
@@ -260,7 +229,6 @@ def base_instance(
     robot_ids = [f"R{idx}" for idx in range(1, n_robots + 1)]
     task_ids = [f"T{idx}" for idx in range(1, n_tasks + 1)]
 
-    # Dựng instance tạm để tính bảng chặng UCS, rồi hiệu chỉnh độ dài slot L_j.
     prelim_data = {
         "name": f"base-s{seed}",
         "grid": list(grid_rows),
@@ -285,11 +253,9 @@ def base_instance(
             )
         round_trips.append(out_leg.time + back_leg.time)
 
-    # Mỗi slot L_j = max_rt + randint(0, 4) để mọi task vừa mọi slot về độ dài (ARCHITECTURE §5.8).
     max_rt = max(round_trips)
     slots = [max_rt + rng.randint(0, 4) for _ in range(n_slots)]
 
-    # Sinh ràng buộc nhiệm vụ: cửa sổ [e_t, l_t], thứ tự phi chu trình (i < k), tập robot đủ ĐK.
     robot_order = {rid: idx for idx, rid in enumerate(robot_ids)}
     tasks_data: list[dict[str, object]] = []
     for k, (tid, pickup) in enumerate(zip(task_ids, pickups, strict=True)):
@@ -318,7 +284,6 @@ def base_instance(
             }
         )
 
-    # Sinh tính sẵn sàng cho từng robot; mỗi robot luôn giữ ít nhất 1 slot.
     robots_data: list[dict[str, object]] = []
     for rid in robot_ids:
         available = [slot for slot in range(1, n_slots + 1) if rng.random() >= unavailable_p]
@@ -338,17 +303,7 @@ def base_instance(
 
 
 def small_energy_instance(seed: int) -> Instance:
-    """Sinh một ``Instance`` Base + pin cỡ nhỏ hợp lệ theo seed để kiểm chứng vét cạn (§5.8).
-
-    Cấu hình tất định từ ``random.Random(seed)``:
-    - Lưới 6×6 (``density=0.15``, ``slow_ratio=0.1``); depot, ô lấy hàng và trạm sạc là các ô
-      thường phân biệt thuộc thành phần liên thông lớn nhất.
-    - 2 robot, 2–3 slot, 2–3 task, 1–2 trạm sạc đang bật; ``rho ∈ {1, 2}``, ``mu ∈ {0, 0, 1}``,
-      ``refill=False``.
-    - Hiệu chỉnh từ bảng chặng UCS: ``L_j ∈ [min_rt, max_rt + 6]``,
-      ``B_max ∈ [max(1, max_rt // 2), sum_rt + 4]``, ``b0 ∈ [mu, B_max]``; cửa sổ, thứ tự
-      phi chu trình và tập robot đủ điều kiện đều sinh với xác suất 0.2.
-    """
+    """Generate an Extended instance small enough for brute force."""
     rng = random.Random(seed)
     n_robots = 2
     n_slots = rng.randint(2, 3)
@@ -385,7 +340,6 @@ def small_energy_instance(seed: int) -> Instance:
     task_ids = [f"T{idx}" for idx in range(1, n_tasks + 1)]
     station_ids = [f"K{idx}" for idx in range(1, n_stations + 1)]
 
-    # Dựng instance tạm để tính bảng chặng UCS cho toàn bộ task và trạm, rồi hiệu chỉnh L_j, B_max.
     prelim_data = {
         "name": f"small-energy-s{seed}",
         "grid": list(grid_rows),
@@ -481,18 +435,7 @@ def small_energy_instance(seed: int) -> Instance:
 
 
 def energy_search_case(seed: int, size: int, n_stations: int) -> tuple[Instance, Cell, Cell]:
-    """Sinh ca tìm đường có pin dùng cho kiểm thử (đặc tả §16.2, ARCHITECTURE §5.8, MS11 §4.1).
-
-    - Lưới có trọng số (``density=0.2``, ``slow_ratio=0.15``) cùng cặp ``(start, goal)`` được
-      sinh trực tiếp qua ``search_case(seed, size, 0.2, True)``.
-    - ``n_stations`` trạm sạc đang bật (``K1..K{n}``) được chọn trên các ô thường phân biệt
-      thuộc thành phần liên thông lớn nhất, khác ``start`` (làm ``depot``) và ``goal``.
-    - Bộ sinh trạm dùng hạt giống tất định ``seed * 1_000_003 + 17_389`` và xáo danh sách ô
-      thường tự do rồi lấy ``n_stations`` ô đầu, giúp tập trạm ghép cặp lồng nhau khi tăng
-      ``n_stations`` trên cùng ``(seed, size)``.
-    - Trả về ``(Instance, start, goal)`` với một robot ``R1`` (``B_max = b0 = 1`` mặc định để
-      bên gọi tự đặt mức pin qua ``b_max`` hoặc ``with_battery``).
-    """
+    """Generate a battery search case."""
     if not _is_exact_int(n_stations) or n_stations < 0:
         raise ValueError(
             f"The number of stations 'n_stations' must be an integer ≥ 0, got {n_stations!r}."
@@ -558,19 +501,7 @@ def energy_instance(
     slow_ratio: float = 0.1,
     unavailable_p: float = 0.1,
 ) -> Instance:
-    """Sinh một ``Instance`` Base + pin hợp lệ theo seed (đặc tả §16.2, ARCHITECTURE §5.8).
-
-    - Phần Base gọi trực tiếp ``base_instance(seed, ...)`` nên lưới, depot, task, robot và quy tắc
-      hiệu chỉnh slot ``L_j = max_rt + randint(0, 4)`` khớp tuyệt đối với ``base_instance``.
-    - ``n_stations`` trạm sạc đang bật (``K1..K{n}``) được rút trên các ô thường phân biệt của
-      thành phần liên thông lớn nhất (khác depot và mọi ô pickup) bằng bộ sinh phụ có hạt giống
-      tất định ``seed * 1_000_003 + 97_531`` (xáo danh sách ô trống rồi lấy ``n_stations`` ô đầu),
-      không ảnh hưởng trạng thái RNG của phần Base.
-    - Công thức dung lượng pin cho mọi robot:
-      ``B_max = b0 = max(1, round(b_max_factor * mean_round_trip * ceil(n_tasks / n_robots)))``,
-      trong đó ``mean_round_trip`` là năng lượng đi-về UCS trung bình của các task; hệ số ``1.0``
-      xấp xỉ mức pin vừa đủ cho phần task của mỗi robot khi chưa sạc.
-    """
+    """Generate an Extended instance."""
     if not _is_exact_int(n_stations) or n_stations < 0:
         raise ValueError(
             f"The number of stations 'n_stations' must be an integer ≥ 0, got {n_stations!r}."

@@ -1,4 +1,4 @@
-"""Tính vị trí từng robot theo thời điểm t (phút nguyên) trên kế hoạch Base (MS14 §4.5)."""
+"""Robot positions over time."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from warehouse.models import Cell, Instance, Plan
 
 
 def _active_slot(instance: Instance, minute: int) -> tuple[int, int] | None:
-    """Tìm cặp ``(slot_1_based, phút_đã_trôi_trong_slot)`` chứa thời điểm ``minute``."""
+    """Return the slot containing ``minute`` and the minutes elapsed in it."""
     elapsed_before = 0
     for slot_idx, length in enumerate(instance.slots, start=1):
         if elapsed_before <= minute < elapsed_before + length:
@@ -17,14 +17,7 @@ def _active_slot(instance: Instance, minute: int) -> tuple[int, int] | None:
 
 
 def robot_positions(instance: Instance, plan: Plan, minute: int) -> dict[str, Cell]:
-    """Tính tọa độ của từng robot tại phút nguyên ``minute`` theo ``plan.routes`` (MS14 §4.5).
-
-    Với slot ``j`` thỏa ``T_j ≤ minute < T_j + L_j`` và ``e = minute − T_j``:
-    - Nếu robot đang làm task với lộ trình ``plan.routes[(robot, j)].cells``, robot đứng ở ô
-      cuối cùng có thời gian đi vào tích lũy (``Σ τ`` các ô đã đi vào) ``≤ e``.
-    - Robot đang nghỉ, đã quay về depot, kế hoạch chưa khả thi, hoặc ``minute ≥ Σ L_j`` đều
-      đứng tại ``instance.depot``.
-    """
+    """Return every robot's cell at a given minute."""
     if not isinstance(minute, int) or isinstance(minute, bool):
         raise ValueError(f"'minute' must be an integer, got {minute!r}.")
 

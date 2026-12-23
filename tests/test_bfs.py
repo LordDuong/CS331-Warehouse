@@ -1,4 +1,4 @@
-"""Bộ kiểm thử chuyên biệt cho thuật toán BFS — Base và Base + pin (TV4, MS16 §4.7)."""
+"""Tests for BFS on both problems."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from warehouse.search_energy import energy_search
 
 
 def _brute_force_min_moves(grid: Grid, start: Cell, goal: Cell) -> int | None:
-    """Oracle độc lập tính số bước ngắn nhất trên lưới bằng duyệt lớp không dùng ``search.py``."""
+    """Compute the fewest moves without using ``search.py``."""
     if start == goal:
         return 0
     dist: dict[Cell, int] = {start: 0}
@@ -39,15 +39,13 @@ def _brute_force_min_moves(grid: Grid, start: Cell, goal: Cell) -> int | None:
 
 
 def _relaxed_energy_demo(slot_len: int, battery_cap: int) -> Instance:
-    """Tạo bản nới lỏng của kho demo Base + pin: mọi slot dài ``slot_len``, ``B_max = b0``."""
+    """Return the Extended demo with long slots and a large battery."""
     inst = energy_default()
     inst = replace(inst, slots=tuple(slot_len for _ in inst.slots))
     return with_battery(inst, B_max=battery_cap, b0=battery_cap)
 
 
 def test_bfs_base_search_fewest_moves_demo_round_trips_and_trace() -> None:
-    """BFS tìm đường ít bước nhất, tái lập bảng đi-về demo (§11.1) và khớp khi bật trace."""
-    # 1. Ít bước nhất so với oracle trên 20 lưới ngẫu nhiên có trọng số
     for seed in range(20):
         rng = random.Random(1000 + seed)
         rows, start, goal = generator.search_case(seed, size=10, density=0.2, weighted=True)
@@ -60,7 +58,6 @@ def test_bfs_base_search_fewest_moves_demo_round_trips_and_trace() -> None:
         else:
             assert res.found
             assert res.moves == expected_moves
-        # Kiểm tra bất biến với trace
         events: list[tuple[str, Cell]] = []
         traced = bfs(
             grid,
@@ -74,9 +71,8 @@ def test_bfs_base_search_fewest_moves_demo_round_trips_and_trace() -> None:
         assert traced.cost == res.cost
         assert traced.expanded == res.expanded
         assert sum(1 for k, _ in events if k == "expand") == res.expanded
-        _ = rng  # giữ seed tường minh
+        _ = rng
 
-    # 2. Chuyến đi-về trên kho mẫu: A=24, B=12, C=8, D=24 (ARCHITECTURE §11.1)
     demo = base_default()
     legs = build_leg_table(demo, "bfs")
     assert {t.id: round_trip(legs, t.id) for t in demo.tasks} == {
@@ -88,7 +84,6 @@ def test_bfs_base_search_fewest_moves_demo_round_trips_and_trace() -> None:
 
 
 def test_bfs_base_plan_infeasible_a_d() -> None:
-    """plan_base(demo, 'bfs') vô nghiệm vì A và D tốn 24′ đi-về vượt mọi slot cho phép."""
     plan = plan_base(base_default(), algo="bfs", method="bt_mrv_fc")
     assert plan.status == "infeasible"
     assert plan.diagnosis is not None
@@ -97,7 +92,6 @@ def test_bfs_base_plan_infeasible_a_d() -> None:
 
 
 def test_bfs_energy_steps_relaxed_table_and_r9() -> None:
-    """BFS trên 7 bước demo pin, bảng nới lỏng L×B (§11.1) và bất biến R9."""
     default_energy = energy_default()
     for step in ENERGY_STEPS:
         inst = step.apply(default_energy)
@@ -108,7 +102,6 @@ def test_bfs_energy_steps_relaxed_table_and_r9() -> None:
         assert plan.diagnosis.code == "task_time_or_base"
         assert plan.diagnosis.tasks == ("A", "D")
 
-    # Bảng nới lỏng §11.1 (cột BFS)
     for slot_len, b_cap, expected_charge in (
         (24, 26, None),
         (24, 40, 0),
@@ -122,7 +115,6 @@ def test_bfs_energy_steps_relaxed_table_and_r9() -> None:
         if expected_charge is not None:
             assert sum(r.charge_minutes for r in plan.timetable) == expected_charge
 
-    # R9 cho BFS: pin vô hạn và tắt mọi trạm ⇒ cùng trạng thái với plan_base(..., "bfs")
     unlimited = with_battery(default_energy, B_max=10_000, b0=10_000)
     assert unlimited.energy is not None
     for st in unlimited.energy.stations:
@@ -139,7 +131,6 @@ def test_bfs_energy_steps_relaxed_table_and_r9() -> None:
 
 
 def test_bfs_energy_plans_pass_validator_on_seeds_0_19() -> None:
-    """Mọi kế hoạch BFS giải được trên seed 0–19 đều vượt qua schedule_validator."""
     for seed in range(20):
         inst = generator.energy_instance(seed, n_stations=1 + seed % 2)
         plan = plan_energy(inst, algo="bfs", method="bt_mrv_fc", time_limit_s=5.0)
@@ -148,7 +139,6 @@ def test_bfs_energy_plans_pass_validator_on_seeds_0_19() -> None:
 
 
 def test_bfs_energy_search_1b_demo_table() -> None:
-    """Tìm đường có pin (1b) bằng BFS trên demo depot → A, K bật, B_max=26 (§11.1)."""
     inst = energy_default()
     start = inst.depot
     goal = inst.task("A").pickup
@@ -173,7 +163,6 @@ def test_bfs_energy_search_1b_demo_table() -> None:
 
 
 def test_bfs_leg_quality_on_demo() -> None:
-    """leg_quality của BFS trên demo: extra_minutes == 16, A/D 24 vs 16, 0 vi phạm tam giác."""
     inst = energy_default()
     legs = build_leg_table(inst, "bfs")
     q = leg_quality(inst, legs, "bfs")

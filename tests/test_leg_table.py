@@ -1,4 +1,4 @@
-"""Kiểm thử leg_points và build_leg_table trong warehouse/search.py (đặc tả §6, §12.1)."""
+"""Tests for the leg table."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from warehouse.search import build_leg_table, leg_points, path_cost
 
 
 def _with_grid_cell(instance: Instance, cell: tuple[int, int], ch: str) -> Instance:
-    """Trả về bản sao Instance có đúng một ô lưới được thay ký tự."""
+    """Return a copy of an instance with one cell changed."""
     r, c = cell
     rows = list(instance.grid)
     rows[r] = rows[r][:c] + ch + rows[r][c + 1 :]
@@ -20,7 +20,7 @@ def _with_grid_cell(instance: Instance, cell: tuple[int, int], ch: str) -> Insta
 
 
 def _round_trips(instance: Instance, algo: str = "astar") -> dict[str, int | None]:
-    """Tính thời gian đi về T(depot, t) + T(t, depot) cho từng task từ bảng chặng."""
+    """Return each task's round-trip time."""
     legs = build_leg_table(instance, algo=algo)
     result: dict[str, int | None] = {}
     for task in instance.tasks:
@@ -34,7 +34,6 @@ def _round_trips(instance: Instance, algo: str = "astar") -> dict[str, int | Non
 
 
 def test_energy_demo_leg_table_matches_architecture_reference(energy_instance: Instance) -> None:
-    """Bảng chặng demo pin: 49 khóa, khớp ARCHITECTURE §11, đối xứng, energy == time."""
     points = leg_points(energy_instance)
     assert list(points.keys()) == ["depot", "A", "B", "C", "D", "K", "L"]
 
@@ -64,7 +63,6 @@ def test_energy_demo_leg_table_matches_architecture_reference(energy_instance: I
 
 
 def test_base_demo_leg_table_has_25_keys(base_instance: Instance) -> None:
-    """Instance Base không có energy -> đúng 5 điểm (depot + 4 task) và 25 khóa."""
     points = leg_points(base_instance)
     assert list(points.keys()) == ["depot", "A", "B", "C", "D"]
 
@@ -78,21 +76,18 @@ def test_round_trips_across_reference_instances(
     figure2_instance: Instance,
     legacy_instance: Instance,
 ) -> None:
-    """Kiểm tra tổng thời gian đi về trên cả 3 bản đồ chuẩn (ARCHITECTURE §11)."""
     assert _round_trips(energy_instance) == {"A": 16, "B": 12, "C": 8, "D": 16}
     assert _round_trips(figure2_instance) == {"A": 16, "B": 12, "C": 8, "D": 16}
     assert _round_trips(legacy_instance) == {"A": 16, "B": 12, "C": 18, "D": 14}
 
 
 def test_build_leg_table_honours_algorithm_choice(energy_instance: Instance) -> None:
-    """build_leg_table tôn trọng tham số algo (BFS đi qua ô chậm nên depot -> A tốn 12 phút)."""
     legs_bfs = build_leg_table(energy_instance, "bfs")
     assert legs_bfs["depot", "A"].time == 12
     assert legs_bfs["depot", "A"].energy == 12
 
 
 def test_demo_with_shelf_at_6_6_changes_only_task_a(energy_instance: Instance) -> None:
-    """Đặt kệ tại (6, 6) trên demo: depot -> A tăng lên 10, B/C/D giữ nguyên (ARCHITECTURE §11)."""
     modified = _with_grid_cell(energy_instance, (6, 6), "#")
     legs = build_leg_table(modified)
 
@@ -104,14 +99,11 @@ def test_demo_with_shelf_at_6_6_changes_only_task_a(energy_instance: Instance) -
 
 
 def test_legacy_with_shelf_at_9_3_increases_task_c_round_trip(legacy_instance: Instance) -> None:
-    """Đặt kệ tại (9, 3) trên legacy 10x10: round trip task C tăng thành 22 (ARCHITECTURE §11)."""
     modified = _with_grid_cell(legacy_instance, (9, 3), "#")
     assert _round_trips(modified)["C"] == 22
 
 
 def test_walled_in_pickup_yields_unreachable_leg(base_instance: Instance) -> None:
-    """Ô lấy hàng bị chặn kín bởi kệ -> Leg(None, None, ()) và found là False."""
-    # Task D nằm ở góc dưới phải (7, 8); chặn hai ô kề duy nhất (6, 8) và (7, 7).
     blocked = _with_grid_cell(_with_grid_cell(base_instance, (6, 8), "#"), (7, 7), "#")
     legs = build_leg_table(blocked)
 
@@ -119,15 +111,12 @@ def test_walled_in_pickup_yields_unreachable_leg(base_instance: Instance) -> Non
     assert legs["depot", "D"].found is False
     assert legs["D", "depot"] == Leg(time=None, energy=None, path=())
     assert legs["D", "depot"].found is False
-    # Đường chéo của chính điểm đó vẫn là Leg(0, 0, (cell,)).
     assert legs["D", "D"] == Leg(time=0, energy=0, path=((7, 8),))
 
 
 def test_build_leg_table_computes_both_directions_without_assuming_symmetry(
     base_instance: Instance,
 ) -> None:
-    """Kiểm tra bảng chặng tính độc lập cả hai chiều (u, v) và (v, u), không giả định đối xứng."""
-    # Đặt ô lấy hàng A tại (0, 1) là ô chậm trên lưới 1x3 để T(depot, A) = 5 nhưng T(A, depot) = 1.
     asym_inst = replace(
         base_instance,
         grid=(".~.",),
@@ -142,6 +131,5 @@ def test_build_leg_table_computes_both_directions_without_assuming_symmetry(
 
 
 def test_build_leg_table_unknown_algo_raises(base_instance: Instance) -> None:
-    """Thuật toán không hợp lệ trong build_leg_table ném ValueError."""
     with pytest.raises(ValueError, match="astar"):
         build_leg_table(base_instance, algo="invalid")

@@ -1,3 +1,3 @@
-"""Giao diện web tương tác (HTML/JS + Pyodide) cho Smart Warehouse Simulator (MS15)."""
+"""Web page of the warehouse planner."""
 
 from __future__ import annotations

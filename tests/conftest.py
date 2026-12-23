@@ -1,4 +1,4 @@
-"""Fixture dùng chung cho toàn bộ bộ kiểm thử pytest."""
+"""Shared pytest fixtures."""
 
 from __future__ import annotations
 
@@ -17,49 +17,49 @@ DATA_DIR = REPO_ROOT / "data"
 
 @pytest.fixture
 def energy_instance() -> Instance:
-    """Instance demo Base + pin (data/assignment_energy.json)."""
+    """Extended demo instance."""
     return load(DATA_DIR / "assignment_energy.json")
 
 
 @pytest.fixture
 def base_instance() -> Instance:
-    """Instance demo Base (data/assignment_instance.json)."""
+    """Standard demo instance."""
     return load(DATA_DIR / "assignment_instance.json")
 
 
 @pytest.fixture
 def figure2_instance() -> Instance:
-    """Instance bản đồ Figure 2 5x5 (data/figure2_instance.json)."""
+    """5x5 map from Figure 2 of the assignment."""
     return load(DATA_DIR / "figure2_instance.json")
 
 
 @pytest.fixture
 def legacy_instance() -> Instance:
-    """Instance bản đồ 10x10 chuyển đổi từ kho mẫu cũ (data/legacy_10x10.json)."""
+    """10x10 sample map."""
     return load(DATA_DIR / "legacy_10x10.json")
 
 
 @pytest.fixture
 def demo_grid(energy_instance: Instance) -> Grid:
-    """Đối tượng Grid tạo từ bản đồ demo (data/assignment_energy.json)."""
+    """Grid of the demo map."""
     return Grid.from_instance(energy_instance)
 
 
 @pytest.fixture
 def base_legs(base_instance: Instance) -> LegTable:
-    """Bảng chặng A* cho instance demo Base (data/assignment_instance.json)."""
+    """A* leg table of the Standard demo."""
     return build_leg_table(base_instance, "astar")
 
 
 @pytest.fixture
 def energy_legs(energy_instance: Instance) -> LegTable:
-    """Bảng chặng A* cho instance demo Base + pin (data/assignment_energy.json)."""
+    """A* leg table of the Extended demo."""
     return build_leg_table(energy_instance, "astar")
 
 
 @pytest.fixture
 def v1_regression_instance() -> Instance:
-    """Instance hồi quy lỗi v1 của ARCHITECTURE §11 (đặc tả §8.6)."""
+    """Instance that exposed an early battery-check bug."""
     return from_dict(
         {
             "name": "v1_regression",
@@ -96,5 +96,5 @@ def v1_regression_instance() -> Instance:
 
 @pytest.fixture
 def v1_regression_legs(v1_regression_instance: Instance) -> LegTable:
-    """Bảng chặng UCS cho instance hồi quy lỗi v1 (ARCHITECTURE §11)."""
+    """UCS leg table of the regression instance."""
     return build_leg_table(v1_regression_instance, "ucs")

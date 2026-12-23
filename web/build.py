@@ -1,9 +1,4 @@
-"""Đóng gói tất định mã Python và dữ liệu JSON thành ``py.zip`` cho Pyodide (MS15 §4.2.3).
-
-Chỉ dùng thư viện chuẩn Python và không truy cập mạng (quy tắc R7, R13). Chạy hai lần liên
-tiếp luôn tạo ra tệp ``py.zip`` giống hệt nhau từng byte (đã sắp tên mục, cố định mốc thời
-gian ``1980-01-01`` và loại trừ ``__pycache__``).
-"""
+"""Bundle the Python code, data and results for the web page."""
 
 from __future__ import annotations
 
@@ -21,12 +16,12 @@ _UI_PURE_FILES: tuple[str, ...] = ("__init__.py", "validation.py", "timeline.py"
 
 
 def repo_root() -> Path:
-    """Trả về thư mục gốc của kho mã nguồn chứa gói ``warehouse/`` và ``web/``."""
+    """Return the project folder."""
     return Path(__file__).resolve().parent.parent
 
 
 def collect_bundle_entries(root: Path | None = None) -> list[tuple[str, Path]]:
-    """Thu thập danh sách ``(tên_trong_zip, đường_dẫn_nguồn)`` đã sắp thứ tự tất định (§4.2.3)."""
+    """List the files of ``py.zip`` in a fixed order."""
     base = repo_root() if root is None else Path(root).resolve()
     entries: list[tuple[str, Path]] = []
 
@@ -57,7 +52,7 @@ def collect_bundle_entries(root: Path | None = None) -> list[tuple[str, Path]]:
 
 
 def collect_result_files(root: Path | None = None) -> list[Path]:
-    """Thu thập ``results/*_summary.csv`` và ``results/*.png`` theo thứ tự tên (MS15 §4.2.3)."""
+    """List the result tables and charts shown on the page."""
     base = repo_root() if root is None else Path(root).resolve()
     results_dir = base / "results"
     if not results_dir.is_dir():
@@ -70,7 +65,7 @@ def collect_result_files(root: Path | None = None) -> list[Path]:
 
 
 def build_bundle(out_dir: Path | None = None, root: Path | None = None) -> dict[str, Any]:
-    """Tạo ``py.zip`` tất định, sao chép ``results/`` và ghi ``manifest.json`` vào ``out_dir``."""
+    """Write ``py.zip``, the results and ``manifest.json``."""
     base = repo_root() if root is None else Path(root).resolve()
     target_dir = (base / "web" / "bundle") if out_dir is None else Path(out_dir).resolve()
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -86,7 +81,6 @@ def build_bundle(out_dir: Path | None = None, root: Path | None = None) -> dict[
             info.external_attr = 0o644 << 16
             zf.writestr(info, src_path.read_bytes())
 
-    # Sao chép bảng tổng hợp CSV và biểu đồ PNG của 6 thí nghiệm (Part F, MS15 §4.2.3)
     result_src_files = collect_result_files(base)
     result_names: list[str] = []
     if result_src_files:
@@ -112,7 +106,7 @@ def build_bundle(out_dir: Path | None = None, root: Path | None = None) -> dict[
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Điểm vào dòng lệnh: ``uv run python web/build.py [thư_mục_đích]`` (MS15 §4.2.3)."""
+    """Build the bundle from the command line."""
     parser = argparse.ArgumentParser(
         description="Bundle the Python core and JSON data into web/bundle/py.zip for Pyodide.",
     )

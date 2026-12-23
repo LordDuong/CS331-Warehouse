@@ -1,4 +1,4 @@
-"""Tiện ích chung cho khung thí nghiệm M7 (đặc tả §14.4, §16.2; ARCHITECTURE §8)."""
+"""Helpers shared by all experiments."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from matplotlib.figure import Figure  # noqa: E402
 
 REPO_ROOT: Path = Path(__file__).resolve().parent.parent
 
-# 12 cột chuẩn bắt buộc đứng đầu mọi file CSV thí nghiệm (đặc tả §14.4, ARCHITECTURE §8).
 COMMON_COLUMNS: list[str] = [
     "exp",
     "instance_id",
@@ -35,34 +34,31 @@ COMMON_COLUMNS: list[str] = [
 ]
 
 PALETTE: tuple[str, ...] = (
-    "#2563EB",  # xanh dương
-    "#EA580C",  # cam
-    "#059669",  # xanh lá
-    "#9333EA",  # tím
-    "#DC2626",  # đỏ
-    "#0891B2",  # xanh ngọc
-    "#CA8A04",  # vàng đất
+    "#2563EB",
+    "#EA580C",
+    "#059669",
+    "#9333EA",
+    "#DC2626",
+    "#0891B2",
+    "#CA8A04",
 )
 
 STATUS_COLORS: dict[str, str] = {
-    "solved": "#16A34A",  # xanh lá
-    "infeasible": "#DC2626",  # đỏ
-    "timeout": "#D97706",  # hổ phách
+    "solved": "#16A34A",
+    "infeasible": "#DC2626",
+    "timeout": "#D97706",
 }
 
 
 def results_dir(quick: bool = False) -> Path:
-    """Trả về thư mục lưu kết quả (``results/`` hoặc ``results/quick/``) và tạo nếu chưa có (§8)."""
+    """Return the output folder (``results/`` or ``results/quick/``), creating it if needed."""
     target = REPO_ROOT / "results" / "quick" if quick else REPO_ROOT / "results"
     target.mkdir(parents=True, exist_ok=True)
     return target
 
 
 def ordered(df: pd.DataFrame, extra_columns: Sequence[str] = ()) -> pd.DataFrame:
-    """Sắp thứ tự cột chuẩn (``COMMON_COLUMNS`` trước, cột riêng sau); cột không áp dụng để trống.
-
-    Không sửa đổi DataFrame đầu vào (đặc tả §14.4, ARCHITECTURE §8).
-    """
+    """Put the common columns first, then the experiment's own columns."""
     out = df.copy()
     cols: list[str] = list(COMMON_COLUMNS)
     for col in extra_columns:
@@ -77,7 +73,7 @@ def ordered(df: pd.DataFrame, extra_columns: Sequence[str] = ()) -> pd.DataFrame
 
 
 def write_csv(df: pd.DataFrame, name: str, quick: bool = False) -> Path:
-    """Ghi DataFrame ra file CSV trong thư mục kết quả, giá trị trống xuất chuỗi rỗng (§14.4)."""
+    """Write a DataFrame to a CSV file in the output folder."""
     stem = name[:-4] if name.endswith(".csv") else name
     path = results_dir(quick) / f"{stem}.csv"
     df.to_csv(path, index=False, na_rep="")
@@ -85,7 +81,7 @@ def write_csv(df: pd.DataFrame, name: str, quick: bool = False) -> Path:
 
 
 def save_fig(fig: Figure, name: str, quick: bool = False, *, dpi: int = 150) -> Path:
-    """Lưu hình matplotlib ``Figure`` ra file PNG độ phân giải cao trong thư mục kết quả (§8)."""
+    """Save a figure as a PNG file in the output folder."""
     stem = name[:-4] if name.endswith(".png") else name
     path = results_dir(quick) / f"{stem}.png"
     fig.savefig(path, dpi=dpi, bbox_inches="tight")
@@ -97,18 +93,18 @@ def parse_args(
     *,
     description: str = "",
 ) -> argparse.Namespace:
-    """Phân tích đối số dòng lệnh chuẩn ``--quick`` và ``--seed`` cho mọi module thí nghiệm (§8)."""
+    """Parse the ``--quick`` and ``--seed`` options."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument(
         "--quick",
         action="store_true",
-        help="Chạy cấu hình nhanh (lưới/số seed nhỏ) và lưu kết quả vào results/quick/.",
+        help="Run a small, fast configuration and save it to results/quick/.",
     )
     parser.add_argument(
         "--seed",
         type=int,
         default=0,
-        help="Seed gốc cho bộ sinh dữ liệu tái lập (mặc định: 0).",
+        help="Base random seed (default: 0).",
     )
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -121,7 +117,7 @@ def new_figure(
     dpi: int = 150,
     **subplot_kw: Any,
 ) -> tuple[Figure, Any]:
-    """Tạo ``Figure`` và trục vẽ hướng đối tượng gắn backend Agg (không rò rỉ pyplot)."""
+    """Create a figure with an Agg canvas, without pyplot."""
     fig = Figure(figsize=figsize, dpi=dpi)
     FigureCanvasAgg(fig)
     axes = fig.subplots(nrows, ncols, **subplot_kw)
@@ -129,7 +125,7 @@ def new_figure(
 
 
 def style_axes(ax: Axes, *, grid_axis: str = "y") -> None:
-    """Áp dụng phong cách trình bày gọn sạch thống nhất cho trục biểu đồ thí nghiệm."""
+    """Apply the common chart style to an axis."""
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_color("#94A3B8")

@@ -1,4 +1,4 @@
-"""Kiểm thử bộ lập kế hoạch Base, chẩn đoán, bảng round trip và hàm chỉnh sửa (MS03 §5)."""
+"""Tests for Standard planning, diagnosis and instance edits."""
 
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ from warehouse.search import build_leg_table
 
 @pytest.mark.parametrize("method", METHODS)
 def test_plan_base_demo_solved_all_methods(base_instance: Instance, method: str) -> None:
-    """Kho mẫu giải được với cả 3 phương pháp CSP và đạt mọi bất biến Base."""
     plan = plan_base(base_instance, algo="astar", method=method)
     assert_valid_base_plan(base_instance, plan)
 
@@ -40,7 +39,6 @@ def test_plan_base_demo_solved_all_methods(base_instance: Instance, method: str)
 
 
 def test_round_trip_table_demo(base_instance: Instance, base_legs: LegTable) -> None:
-    """round_trip_table trên kho mẫu khớp đúng bảng đề bài (MS03 §5)."""
     table = round_trip_table(base_instance, base_legs)
     assert table == [
         {"task": "A", "outward": 8, "return": 8, "round_trip": 16, "feasible_slots": [1]},
@@ -51,7 +49,6 @@ def test_round_trip_table_demo(base_instance: Instance, base_legs: LegTable) -> 
 
 
 def test_round_trip_table_unreachable_and_feasible_slots_cycle() -> None:
-    """round_trip_table trả về None cho chặng không tới được; feasible_slots dừng trên chu trình."""
     unreachable_inst = from_dict(
         {
             "name": "unreachable_for_table",
@@ -88,7 +85,7 @@ _EMPTY_DOMAIN_HEADER = "No schedule is possible: some tasks have no valid (robot
 
 
 def _assert_empty_domain_format(message: str, expected_tasks: int) -> None:
-    """Kiểm tra định dạng nhiều dòng chuẩn của thông điệp task_domain_empty."""
+    """Check the format of an empty-domain message."""
     lines = message.splitlines()
     assert len(lines) == 1 + expected_tasks
     assert lines[0] == _EMPTY_DOMAIN_HEADER
@@ -101,7 +98,6 @@ def _assert_empty_domain_format(message: str, expected_tasks: int) -> None:
 
 @pytest.mark.parametrize("method", METHODS)
 def test_slot_1_15_infeasible_all_methods(base_instance: Instance, method: str) -> None:
-    """Đổi Slot 1 = 15 phút: vô nghiệm với cả 3 phương pháp, báo đúng cả A và D rỗng miền."""
     edited = with_slot_length(base_instance, 1, 15)
     plan = plan_base(edited, algo="astar", method=method)
 
@@ -129,7 +125,6 @@ def test_slot_1_15_infeasible_all_methods(base_instance: Instance, method: str) 
 
 
 def test_durations_come_from_legs_not_hardcoded(base_instance: Instance) -> None:
-    """Đặt kệ (6, 6) tăng round trip của A lên 20; mở Slot 1 = 20 thì giải được với A dài 20."""
     edited = with_slot_length(with_cell(base_instance, (6, 6), "#"), 1, 20)
     plan = plan_base(edited, algo="astar", method="bt_mrv_fc")
     assert_valid_base_plan(edited, plan)
@@ -143,7 +138,6 @@ def test_figure2_and_legacy_instances_and_legacy_shelf_9_3(
     figure2_instance: Instance,
     legacy_instance: Instance,
 ) -> None:
-    """Bản đồ Figure 2 và kho 10x10 cũ đều giải được; đặt kệ (9, 3) làm task C rỗng miền."""
     fig2_plan = plan_base(figure2_instance)
     assert_valid_base_plan(figure2_instance, fig2_plan)
 
@@ -163,7 +157,6 @@ def test_figure2_and_legacy_instances_and_legacy_shelf_9_3(
 
 
 def test_plan_base_with_bfs_is_infeasible_on_demo(base_instance: Instance) -> None:
-    """Chạy plan_base với BFS trên kho mẫu cho kết quả vô nghiệm do A và D đều cần 24 phút."""
     plan = plan_base(base_instance, algo="bfs", method="bt_mrv_fc")
     assert plan.status == "infeasible"
     assert plan.diagnosis is not None
@@ -175,7 +168,6 @@ def test_plan_base_with_bfs_is_infeasible_on_demo(base_instance: Instance) -> No
 
 
 def test_plan_base_time_limit_zero_returns_timeout(base_instance: Instance) -> None:
-    """time_limit_s=0 trả về status='timeout' và diagnosis.code='inconclusive'."""
     plan = plan_base(base_instance, algo="astar", method="bt_mrv_fc", time_limit_s=0)
     assert plan.status == "timeout"
     assert plan.timetable == ()
@@ -188,8 +180,6 @@ def test_plan_base_time_limit_zero_returns_timeout(base_instance: Instance) -> N
 
 
 def test_explain_base_infeasibility_unreachable_availability_and_pairwise() -> None:
-    """Kiểm tra đủ 3 nhóm lý do rỗng miền (no path, robot không sẵn sàng) và pairwise_conflict."""
-    # 1. Không có đường tới ô lấy hàng
     no_path_inst = from_dict(
         {
             "name": "no_path",
@@ -211,7 +201,6 @@ def test_explain_base_infeasibility_unreachable_availability_and_pairwise() -> N
     )
     assert "no path" in diag1.message.lower()
 
-    # 2. Không có robot đủ điều kiện sẵn sàng trong cửa sổ
     no_avail_inst = from_dict(
         {
             "name": "no_avail",
@@ -233,7 +222,6 @@ def test_explain_base_infeasibility_unreachable_availability_and_pairwise() -> N
     )
     assert "available" in diag2.message.lower()
 
-    # 3. Xung đột ràng buộc đôi C1/C2 khi mọi miền đều khác rỗng
     conflict_inst = from_dict(
         {
             "name": "pairwise_conflict",
@@ -256,15 +244,12 @@ def test_explain_base_infeasibility_unreachable_availability_and_pairwise() -> N
 
 
 def test_edits_are_pure_and_validate_rules(base_instance: Instance) -> None:
-    """Các hàm with_* không sửa instance gốc, kiểm tra lại bằng loader và báo lỗi đúng loại."""
     before_json = dumps(base_instance)
 
-    # Đặt kệ lên depot phải báo InstanceError và không làm đổi instance gốc
     with pytest.raises(InstanceError):
         with_cell(base_instance, base_instance.depot, "#")
     assert dumps(base_instance) == before_json
 
-    # Các lỗi biên cho with_cell, with_slot_length, with_robot_availability
     with pytest.raises(InstanceError):
         with_cell(base_instance, (99, 0), "#")
     with pytest.raises(InstanceError):
@@ -280,7 +265,6 @@ def test_edits_are_pure_and_validate_rules(base_instance: Instance) -> None:
     with pytest.raises(InstanceError):
         with_robot_availability(base_instance, "R1", [1, 99])
 
-    # Chỉnh sửa hợp lệ trả về instance mới, giữ nguyên instance gốc
     r1_edited = with_robot_availability(base_instance, "R1", [1, 3])
     assert r1_edited.robot("R1").available == frozenset({1, 3})
     assert base_instance.robot("R1").available == frozenset({1, 2, 3})
@@ -294,7 +278,6 @@ def test_edits_are_pure_and_validate_rules(base_instance: Instance) -> None:
     assert task_multi.task("C").after == ("A",)
     assert task_multi.task("C").pickup == (4, 6)
 
-    # Khóa lạ trong with_task báo ValueError; giá trị không hợp lệ báo InstanceError
     with pytest.raises(ValueError):
         with_task(base_instance, "A", unknown_key=123)
     with pytest.raises(InstanceError):
@@ -306,6 +289,6 @@ def test_edits_are_pure_and_validate_rules(base_instance: Instance) -> None:
     with pytest.raises(InstanceError):
         with_task(base_instance, "A", after=["A"])
     with pytest.raises(InstanceError):
-        with_task(base_instance, "A", pickup=(0, 0))  # ô kệ
+        with_task(base_instance, "A", pickup=(0, 0))
 
     assert dumps(base_instance) == before_json

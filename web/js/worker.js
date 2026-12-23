@@ -1,9 +1,4 @@
-/* Module Web Worker chạy Pyodide 314.0.8 và cầu nối bridge.py (MS15 §4.3).
- *
- * Bản offline (nếu có): tải pyodide-core-314.0.8.tar.bz2 từ Pyodide release 314.0.8
- * (https://github.com/pyodide/pyodide/releases/tag/314.0.8) và giải nén sao cho tồn tại
- * web/vendor/pyodide/pyodide.mjs. Nếu không có bản offline, worker tự chuyển sang CDN cố định.
- */
+// Web Worker that runs the Python code in Pyodide.
 
 const PYODIDE_VERSION = "314.0.8";
 const CDN_INDEX_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
@@ -28,10 +23,12 @@ let bridgeMod = null;
 const bridgeFns = new Map();
 let readyPromise = null;
 
+// Send the loading progress to the page.
 function postProgress(percent, message) {
   self.postMessage({ type: "progress", percent, message });
 }
 
+// Load Pyodide and the Python bundle.
 async function initPyodide() {
   const t0 = performance.now();
   const localModuleUrl = new URL("../vendor/pyodide/pyodide.mjs", self.location.href).href;

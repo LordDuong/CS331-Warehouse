@@ -1,4 +1,4 @@
-"""Biểu diễn lưới 2D kho hàng, loại địa hình, chi phí và ô kề (đặc tả §4, §6; ARCHITECTURE §5.2)."""
+"""Weighted warehouse grid."""
 
 from __future__ import annotations
 
@@ -7,17 +7,16 @@ from types import MappingProxyType
 
 from warehouse.models import Cell, Instance
 
-# Thứ tự duyệt 4 hướng cố định: lên, xuống, trái, phải (ARCHITECTURE §3, C9).
 NEIGHBOR_ORDER: tuple[tuple[int, int], ...] = ((-1, 0), (1, 0), (0, -1), (0, 1))
 
 
 def _is_positive_int(value: object) -> bool:
-    """Kiểm tra giá trị là số nguyên dương (loại trừ kiểu bool)."""
+    """Return whether a value is a positive integer and not a bool."""
     return isinstance(value, int) and not isinstance(value, bool) and value >= 1
 
 
 class Grid:
-    """Lưới 2D bất biến dùng cho tìm đường trên bản đồ kho hàng (đặc tả §4, §6)."""
+    """Immutable grid with a cost for each terrain type."""
 
     def __init__(
         self,
@@ -25,7 +24,7 @@ class Grid:
         terrain: Mapping[str, str],
         cost: Mapping[str, int],
     ) -> None:
-        """Khởi tạo lưới từ các hàng ký tự, ánh xạ địa hình và bảng chi phí (đặc tả §4, §14.1)."""
+        """Build the grid from rows of characters, a legend and costs."""
         rows_tuple = tuple(rows)
         if not rows_tuple:
             raise ValueError("The grid must not be empty.")
@@ -43,7 +42,6 @@ class Grid:
         terrain_dict = dict(terrain)
         cost_dict = dict(cost)
 
-        # Kiểm tra mọi chi phí của các loại ô đi được phải là số nguyên dương.
         passable_costs: list[int] = []
         for kind_name, val in cost_dict.items():
             if kind_name == "shelf":
@@ -57,7 +55,6 @@ class Grid:
         if not passable_costs:
             raise ValueError("The 'cost' table must contain at least one passable terrain.")
 
-        # Kiểm tra mọi ký tự xuất hiện trên lưới đều có trong terrain và có chi phí nếu đi được.
         for r_idx, row in enumerate(rows_tuple):
             for c_idx, ch in enumerate(row):
                 if ch not in terrain_dict:
@@ -80,42 +77,41 @@ class Grid:
 
     @classmethod
     def from_instance(cls, instance: Instance) -> Grid:
-        """Tạo đối tượng Grid từ một Instance đã đọc (ARCHITECTURE §5.2)."""
+        """Build the grid of an instance."""
         return cls(instance.grid, instance.terrain, instance.cost)
 
     def in_bounds(self, c: Cell) -> bool:
-        """Kiểm tra tọa độ (row, col) có nằm trong phạm vi lưới hay không (đặc tả §14.1)."""
+        """Return whether a cell is inside the grid."""
         r, col = c
         return 0 <= r < self.height and 0 <= col < self.width
 
     def kind(self, c: Cell) -> str:
-        """Trả về loại địa hình ('shelf', 'normal', 'slow') của ô c (đặc tả §4, §14.1)."""
+        """Return the terrain type of a cell."""
         if not self.in_bounds(c):
             raise ValueError(f"Coordinate {c} is outside the {self.height}x{self.width} grid.")
         r, col = c
         return self.terrain[self.rows[r][col]]
 
     def passable(self, c: Cell) -> bool:
-        """Kiểm tra ô c có nằm trong lưới và đi vào được (không phải kệ) hay không (đặc tả §6)."""
+        """Return whether a robot can enter a cell."""
         if not self.in_bounds(c):
             return False
         r, col = c
         return self.terrain[self.rows[r][col]] != "shelf"
 
     def tau(self, c: Cell) -> int:
-        """Trả về thời gian τ(c) (phút) khi đi vào ô c; kệ không đi vào được (đặc tả §4, §6)."""
+        """Return the minutes needed to enter a cell."""
         cell_kind = self.kind(c)
         if cell_kind == "shelf":
             raise ValueError(f"Cell {c} is a shelf and cannot be entered.")
         return self.cost[cell_kind]
 
     def energy(self, c: Cell) -> int:
-        """Trả về năng lượng e(c) tiêu tốn khi đi vào ô c; theo đặc tả §4 thì e(c) = τ(c)."""
-        # Tách riêng khỏi tau(c) có chủ đích để có thể phân tách chi phí thời gian và pin sau này.
+        """Return the energy needed to enter a cell."""
         return self.tau(c)
 
     def neighbors(self, c: Cell) -> Iterator[Cell]:
-        """Sinh các ô kề 4 hướng đi được theo thứ tự lên, xuống, trái, phải (đặc tả §6, C9)."""
+        """Yield the passable neighbours: up, down, left, right."""
         if not self.in_bounds(c):
             return
         r, col = c
@@ -126,5 +122,5 @@ class Grid:
 
     @property
     def min_tau(self) -> int:
-        """Chi phí nhỏ nhất mỗi bước trong các loại ô đi được; dùng cho heuristic A* (đặc tả §6)."""
+        """Return the lowest cost of one move."""
         return self._min_tau

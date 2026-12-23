@@ -1,4 +1,4 @@
-"""Kiểm thử trình đóng gói ``web/build.py`` và khả năng chạy độc lập giống Pyodide (MS15 §5)."""
+"""Tests for the web bundle."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from web import build
 
 
 def test_build_bundle_entries_and_determinism(tmp_path: Path) -> None:
-    """Đóng gói vào ``tmp_path`` chứa đủ tệp quy định và hai lần build giống nhau từng byte."""
     dir_a = tmp_path / "run_a"
     dir_b = tmp_path / "run_b"
 
@@ -48,17 +47,14 @@ def test_build_bundle_entries_and_determinism(tmp_path: Path) -> None:
         assert "data/assignment_instance.json" in names
         assert "data/assignment_energy.json" in names
 
-        # Không chứa __pycache__ hay các module UI phụ thuộc Streamlit/matplotlib
         assert not any("__pycache__" in name for name in names)
         assert "ui/draw.py" not in names
         assert "ui/state.py" not in names
         assert "ui/tab_base.py" not in names
 
-        # Mốc thời gian cố định 1980-01-01 cho mọi mục
         for info in zf.infolist():
             assert info.date_time == (1980, 1, 1, 0, 0, 0)
 
-    # Part F: results/*_summary.csv và results/*.png được sao chép vào <out_dir>/results/
     results_dir = dir_a / "results"
     assert results_dir.is_dir()
     summary_csvs = sorted(p.name for p in results_dir.glob("*_summary.csv"))
@@ -70,7 +66,6 @@ def test_build_bundle_entries_and_determinism(tmp_path: Path) -> None:
 
 
 def test_extracted_bundle_runs_isolated_like_pyodide(tmp_path: Path) -> None:
-    """Giải nén ``py.zip`` và chạy ``python -I`` chỉ có thư mục đó trên ``sys.path``."""
     bundle_dir = tmp_path / "bundle"
     extract_dir = tmp_path / "extracted"
     build.build_bundle(bundle_dir)

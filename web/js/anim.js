@@ -1,8 +1,6 @@
-/**
- * Bộ điều khiển hoạt hình robot theo phút trên View 1 (Base) và View 2 (Base + pin) (MS15 §4.4).
- * Chỉ đọc danh sách sự kiện ``plan.events`` từ Python bridge và nội suy tọa độ hiển thị cho mượt.
- */
+// Minute-by-minute replay of the robots on the map.
 
+// Return each robot's position, battery and activity at a given minute.
 export function sampleRobotStates(instance, plan, minute) {
   const result = [];
   if (!plan || plan.status !== "solved" || !plan.events) {
@@ -34,7 +32,6 @@ export function sampleRobotStates(instance, plan, minute) {
     let isCharging = ev.phase === "charge";
     let activeTask = ev.phase === "end" ? null : ev.task;
 
-    // Nội suy vị trí và pin mượt giữa hai sự kiện kế tiếp trong cùng một slot
     if (
       next &&
       next.t > ev.t &&
@@ -53,7 +50,6 @@ export function sampleRobotStates(instance, plan, minute) {
       }
     }
 
-    // Nếu robot đang ở đầu slot nghỉ (không có sự kiện tiếp theo trong cùng slot), không hiện task
     if (ev.phase === "start" && (!next || next.slot !== ev.slot)) {
       activeTask = null;
       isCharging = false;
@@ -76,6 +72,7 @@ export function sampleRobotStates(instance, plan, minute) {
   return result;
 }
 
+// Return the tasks already picked up at a given minute.
 export function collectedTaskIds(plan, minute) {
   const picked = new Set();
   if (!plan || plan.status !== "solved" || !plan.events) {
@@ -92,6 +89,7 @@ export function collectedTaskIds(plan, minute) {
   return picked;
 }
 
+// Return the slot that contains a given minute.
 export function activeSlotAtMinute(instance, minute) {
   const slots = instance.slots || [];
   let acc = 0;
@@ -105,6 +103,7 @@ export function activeSlotAtMinute(instance, minute) {
   return slots.length > 0 ? slots.length : null;
 }
 
+// Play, pause and step controls of the replay.
 export class RobotAnimator {
   constructor({ mode, controlsRoot, onFrame }) {
     this.mode = mode;

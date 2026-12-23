@@ -1,14 +1,4 @@
-"""Experiment 2 — So sánh 3 phương pháp giải CSP Base (đặc tả §14.4, §16.2; ARCHITECTURE §8).
-
-Chạy ``bt``, ``bt_mrv`` và ``bt_mrv_fc`` trên cùng các instance Base 10×10 theo hai họ:
-- ``tasks``: số task 4, 6, 8, 10, 12 với 2 robot, ``n_slots = ceil(n_tasks / 2) + 1``;
-- ``robots``: số robot 2, 3, 4 với 8 task, ``n_slots = ceil(8 / n_robots) + 1``;
-mỗi cấu hình ở hai mức ràng buộc ``low`` (0.1/0.2/0.1) và ``high`` (0.25/0.4/0.3), 30 seed.
-Bảng chặng và CSP được dựng một lần cho mỗi instance ngoài phép đo thời gian giải.
-
-Chạy dòng lệnh:
-    uv run python -m experiments.exp2_csp [--quick] [--seed 0]
-"""
+"""Experiment 2: compare three CSP solvers on the Standard problem."""
 
 from __future__ import annotations
 
@@ -62,7 +52,6 @@ METHOD_COLORS: dict[str, str] = {method: PALETTE[idx] for idx, method in enumera
 
 LEVEL_ORDER: tuple[str, ...] = ("low", "high")
 LEVEL_PARAMS: dict[str, tuple[float, float, float]] = {
-    # (precedence_p, window_p, eligibility_p)
     "low": (0.1, 0.2, 0.1),
     "high": (0.25, 0.4, 0.3),
 }
@@ -90,7 +79,7 @@ def _instance_seed(
     level: str,
     idx: int,
 ) -> int:
-    """Tính seed tất định, không va chạm cho một instance của Exp 2."""
+    """Return the unique seed of an instance."""
     fam_code = 1 if family == "tasks" else 2
     lvl_code = 0 if level == "low" else 1
     return (
@@ -104,7 +93,7 @@ def _instance_seed(
 
 
 def _count_constraints(instance: Instance) -> int:
-    """Đếm tổng số ràng buộc đang kích hoạt trên instance (thứ tự, cửa sổ, robot, nghỉ slot)."""
+    """Count the active constraints of an instance."""
     n_precedence = sum(len(task.after) for task in instance.tasks)
     n_windows = sum(1 for task in instance.tasks if task.window != (1, instance.m))
     n_eligibility = sum(1 for task in instance.tasks if len(task.eligible) < len(instance.robots))
@@ -113,7 +102,7 @@ def _count_constraints(instance: Instance) -> int:
 
 
 def _configs(quick: bool) -> list[tuple[str, int, int, int]]:
-    """Liệt kê danh sách cấu hình ``(family, n_tasks, n_robots, n_slots)`` cho chế độ chạy."""
+    """List the ``(family, n_tasks, n_robots, n_slots)`` configurations."""
     if quick:
         return [("tasks", n_tasks, 2, math.ceil(n_tasks / 2) + 1) for n_tasks in _QUICK_TASKS]
 
@@ -125,11 +114,7 @@ def _configs(quick: bool) -> list[tuple[str, int, int, int]]:
 
 
 def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
-    """Chạy Experiment 2 cho cả 3 phương pháp CSP và trả về DataFrame kết quả (§16.2, §8).
-
-    Bảng chặng (``build_leg_table`` bằng A*) và bài toán CSP (``build_base_csp``) được dựng
-    một lần cho mỗi instance ngoài phép đo ``time_ms`` của ``warehouse.csp.solve``.
-    """
+    """Run the three solvers and return one row per run."""
     n_seeds = _QUICK_SEEDS if quick else _FULL_SEEDS
     time_limit_s = _QUICK_TIME_LIMIT_S if quick else _FULL_TIME_LIMIT_S
 
@@ -183,7 +168,7 @@ def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
 
 
 def status_disagreements(df: pd.DataFrame) -> int:
-    """Đếm số instance có hai phương pháp không timeout cho kết luận trái ngược (phải bằng 0)."""
+    """Count the instances where two finished solvers disagree (must be 0)."""
     disagreements = 0
     for _, grp in df.groupby("instance_id", sort=True):
         conclusive = set(grp["status"]) - {"timeout"}
@@ -193,10 +178,7 @@ def status_disagreements(df: pd.DataFrame) -> int:
 
 
 def summarize(df: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp Exp 2 theo ``(family, family_value, level, algo_or_method)`` (§16.2, §8).
-
-    Gắn thêm đại lượng vô hướng ``status_disagreements`` vào ``summary.attrs``.
-    """
+    """Summarise the runs by family, size, constraint level and solver."""
     work = df.copy()
     work["family_value"] = work["n_tasks"].where(work["family"] == "tasks", work["n_robots"])
     work["calls"] = work["calls"].astype(float)
@@ -254,12 +236,11 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def plot(df: pd.DataFrame) -> list[Figure]:
-    """Vẽ 3 biểu đồ Exp 2: lời gọi trung vị (log), thời gian trung vị, tỷ lệ trạng thái (§16.2)."""
+    """Draw median calls, median time and status shares."""
     summary = summarize(df)
     tasks_sub = summary[summary["family"] == "tasks"]
     task_vals = sorted(int(v) for v in tasks_sub["n_tasks"].unique())
 
-    # 1. Trung vị số lời gọi đệ quy theo số task (thang log / symlog để hiển thị đúng giá trị 0)
     fig_calls, axes_calls = new_figure(1, 2, figsize=(11.2, 4.4))
     for ax, level in zip(axes_calls, LEVEL_ORDER, strict=True):
         sub = tasks_sub[tasks_sub["level"] == level]
@@ -296,7 +277,6 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     )
     fig_calls.tight_layout()
 
-    # 2. Trung vị thời gian giải (ms) theo số task
     fig_time, axes_time = new_figure(1, 2, figsize=(11.2, 4.4))
     for ax, level in zip(axes_time, LEVEL_ORDER, strict=True):
         sub = tasks_sub[tasks_sub["level"] == level]
@@ -328,7 +308,6 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     )
     fig_time.tight_layout()
 
-    # 3. Biểu đồ cột chồng tỷ lệ trạng thái (solved / infeasible / timeout)
     families = [f for f in ("tasks", "robots") if f in set(summary["family"])]
     n_rows = len(families)
     fig_status, axes_raw = new_figure(
@@ -420,10 +399,10 @@ def plot(df: pd.DataFrame) -> list[Figure]:
 
 
 def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Điểm vào dòng lệnh: chạy Exp 2, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
+    """Run Experiment 2 and save its CSV files and charts."""
     args = parse_args(
         argv,
-        description="Experiment 2 — So sánh 3 phương pháp giải CSP Standard.",
+        description="Experiment 2 — Compare three CSP solvers on the Standard problem.",
     )
     t0 = time.perf_counter()
     raw_df = run(quick=args.quick, seed=args.seed)
@@ -441,13 +420,12 @@ def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]
     disagreements = summary_df.attrs["status_disagreements"]
     min_share_solved = float(summary_df["share_solved"].min()) if not summary_df.empty else 0.0
 
-    mode_label = "nhanh (quick)" if args.quick else "đầy đủ (full)"
-    print(f"[Exp 2 — {mode_label}] Hoàn thành sau {elapsed_s:.2f}s ({len(raw_df)} lượt giải).")
+    mode_label = "quick" if args.quick else "full"
+    print(f"[Exp 2 — {mode_label}] Done in {elapsed_s:.2f}s ({len(raw_df)} runs).")
     print(f"  CSV: {raw_path.name}, {sum_path.name}")
     print(f"  PNG: {', '.join(p.name for p in fig_paths)}")
     print(
-        f"  Kiểm tra nhất quán kết luận (status_disagreements): {disagreements}  |  "
-        f"Tỷ lệ khả thi nhỏ nhất (min share_solved): {min_share_solved:.4f}"
+        f"  Status disagreements: {disagreements}  |  Lowest solved share: {min_share_solved:.4f}"
     )
     print(summary_df.to_string(index=False))
     return raw_df, summary_df

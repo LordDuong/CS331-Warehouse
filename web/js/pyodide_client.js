@@ -1,7 +1,6 @@
-/**
- * Quản lý vòng đời Web Worker chạy Pyodide: giao thức Promise, tiến độ tải và nút Dừng (MS15 §4.3).
- */
+// Connection between the page and the Pyodide worker.
 
+// Raised when the user stops a computation.
 export class CancelledError extends Error {
   constructor(message = "The Python task was stopped at your request.") {
     super(message);
@@ -10,6 +9,7 @@ export class CancelledError extends Error {
   }
 }
 
+// Start the worker, call Python functions and restart it.
 export class PyodideClient {
   constructor({ onProgress, onStatusChange } = {}) {
     this._onProgress = onProgress || (() => {});

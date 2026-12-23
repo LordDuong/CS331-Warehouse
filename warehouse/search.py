@@ -1,4 +1,4 @@
-"""Năm thuật toán tìm đường trên lưới và bảng chặng (đặc tả §6, §14.3–§14.4)."""
+"""BFS, DFS, UCS, Greedy and A* on the grid, and the leg table."""
 
 from __future__ import annotations
 
@@ -13,22 +13,22 @@ from warehouse.models import Cell, Instance, Leg, LegTable, SearchResult
 
 
 def manhattan(a: Cell, b: Cell) -> int:
-    """Tính khoảng cách Manhattan |r1 - r2| + |c1 - c2| giữa hai ô (đặc tả §6)."""
+    """Return the Manhattan distance between two cells."""
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 
 
 def heuristic(grid: Grid, cell: Cell, goal: Cell) -> int:
-    """Tính heuristic h(c) = Manhattan(c, goal) * grid.min_tau, admissible (đặc tả §6)."""
+    """Return the Manhattan distance times the lowest move cost."""
     return manhattan(cell, goal) * grid.min_tau
 
 
 def path_cost(grid: Grid, path: Sequence[Cell]) -> int:
-    """Tính tổng thời gian Σ τ(c) trên các ô đi vào path[1:]; ô xuất phát tốn 0 (đặc tả §4, §6)."""
+    """Return the time of a path; the start cell is free."""
     return sum(grid.tau(c) for c in path[1:])
 
 
 def _reconstruct(parent: Mapping[Cell, Cell | None], goal: Cell) -> tuple[Cell, ...]:
-    """Truy ngược đường đi từ ô đích về ô xuất phát qua bảng cha."""
+    """Rebuild the path from the parent table."""
     cells: list[Cell] = [goal]
     cur = parent[goal]
     while cur is not None:
@@ -46,7 +46,7 @@ def _found_result(
     expanded: int,
     t0: float,
 ) -> SearchResult:
-    """Đóng gói kết quả tìm thấy đường gồm path, moves, cost và runtime (đặc tả §14.4)."""
+    """Build the result of a successful search."""
     path = _reconstruct(parent, goal)
     cost = path_cost(grid, path)
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -62,7 +62,7 @@ def _found_result(
 
 
 def _not_found_result(algo: str, expanded: int, t0: float) -> SearchResult:
-    """Đóng gói kết quả không tìm thấy đường theo quy ước C6 và §14.4."""
+    """Build the result of a failed search."""
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     return SearchResult(
         algo=algo,
@@ -82,13 +82,12 @@ def bfs(
     *,
     trace: Callable[[str, Cell], None] | None = None,
 ) -> SearchResult:
-    """Tìm đường theo chiều rộng (BFS) dùng FIFO, kiểm tra đích khi pop (đặc tả §6, §14.4, C9)."""
+    """Breadth-first search: fewest moves."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
         return _not_found_result("bfs", 0, t0)
 
     frontier: deque[Cell] = deque([start])
-    # Đánh dấu đã chạm ngay khi đẩy vào frontier để mỗi ô chỉ vào hàng đợi một lần.
     parent: dict[Cell, Cell | None] = {start: None}
     expanded = 0
     if trace is not None:
@@ -118,12 +117,11 @@ def dfs(
     *,
     trace: Callable[[str, Cell], None] | None = None,
 ) -> SearchResult:
-    """Tìm đường theo chiều sâu (DFS) dùng LIFO, kiểm tra đích khi pop (đặc tả §6, §14.4, C9)."""
+    """Depth-first search."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
         return _not_found_result("dfs", 0, t0)
 
-    # Lưu (ô, cha) trên ngăn xếp để bảng cha chỉ ghi nhận khi ô thực sự được mở.
     stack: list[tuple[Cell, Cell | None]] = [(start, None)]
     visited: set[Cell] = set()
     parent: dict[Cell, Cell | None] = {}
@@ -144,7 +142,7 @@ def dfs(
             trace("expand", cur)
         if cur == goal:
             return _found_result("dfs", grid, parent, goal, expanded, t0)
-        # Đẩy ngược thứ tự ô kề để hướng đầu tiên (lên) được pop trước.
+        # Push in reverse so that "up" is explored first.
         for nxt in reversed(list(grid.neighbors(cur))):
             if nxt not in visited:
                 stack.append((nxt, cur))
@@ -161,11 +159,12 @@ def ucs(
     *,
     trace: Callable[[str, Cell], None] | None = None,
 ) -> SearchResult:
-    """Tìm đường chi phí đồng nhất (UCS) theo g(c), tối ưu thời gian τ (đặc tả §6, §14.4, C9)."""
+    """Uniform-cost search: lowest cost ``g``."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
         return _not_found_result("ucs", 0, t0)
 
+    # The counter breaks ties in insertion order.
     tie = count()
     best_g: dict[Cell, int] = {start: 0}
     parent: dict[Cell, Cell | None] = {start: None}
@@ -209,11 +208,12 @@ def greedy(
     *,
     trace: Callable[[str, Cell], None] | None = None,
 ) -> SearchResult:
-    """Tìm đường tham lam tốt nhất trước (Greedy Best-First) theo h(c) (đặc tả §6, §14.4, C9)."""
+    """Greedy best-first search: lowest heuristic ``h``."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
         return _not_found_result("greedy", 0, t0)
 
+    # The counter breaks ties in insertion order.
     tie = count()
     parent: dict[Cell, Cell | None] = {start: None}
     heap: list[tuple[int, int, Cell]] = [(heuristic(grid, start, goal), next(tie), start)]
@@ -237,7 +237,6 @@ def greedy(
         for nxt in grid.neighbors(cur):
             if nxt in closed or nxt in parent:
                 continue
-            # Cha được cố định ngay ở lần phát hiện đầu tiên (ARCHITECTURE §5.3).
             parent[nxt] = cur
             heapq.heappush(heap, (heuristic(grid, nxt, goal), next(tie), nxt))
             if trace is not None:
@@ -253,11 +252,12 @@ def astar(
     *,
     trace: Callable[[str, Cell], None] | None = None,
 ) -> SearchResult:
-    """Tìm đường A* theo f(c) = g(c) + h(c), tối ưu tổng thời gian τ (đặc tả §6, §14.4, C9)."""
+    """A* search: lowest ``f = g + h``."""
     t0 = time.perf_counter()
     if not grid.passable(start) or not grid.passable(goal):
         return _not_found_result("astar", 0, t0)
 
+    # The counter breaks ties in insertion order.
     tie = count()
     best_g: dict[Cell, int] = {start: 0}
     parent: dict[Cell, Cell | None] = {start: None}
@@ -313,7 +313,7 @@ def search(
     *,
     trace: Callable[[str, Cell], None] | None = None,
 ) -> SearchResult:
-    """Điều phối gọi một trong 5 thuật toán tìm đường theo tên chuẩn algo (đặc tả §14.3, C16)."""
+    """Run the search algorithm with the given name."""
     fn = ALGORITHMS.get(algo)
     if fn is None:
         valid = ", ".join(ALGORITHMS)
@@ -322,7 +322,7 @@ def search(
 
 
 def leg_points(instance: Instance) -> dict[str, Cell]:
-    """Trả về dict có thứ tự các điểm bảng chặng: depot, task và mọi trạm (đặc tả §6)."""
+    """Return the cells of the depot, tasks and stations."""
     points: dict[str, Cell] = {"depot": instance.depot}
     for task in instance.tasks:
         points[task.id] = task.pickup
@@ -333,14 +333,13 @@ def leg_points(instance: Instance) -> dict[str, Cell]:
 
 
 def build_leg_table(instance: Instance, algo: str = "astar") -> LegTable:
-    """Dựng bảng chặng cho mọi cặp điểm có thứ tự (depot, task, mọi trạm) (đặc tả §6, §14.3)."""
+    """Search a path between every ordered pair of points."""
     if algo not in ALGORITHMS:
         valid = ", ".join(ALGORITHMS)
         raise ValueError(f"Invalid search algorithm: '{algo}'. Choose one of: {valid}.")
 
     grid = Grid.from_instance(instance)
     points = leg_points(instance)
-    # Ghi nhớ theo cặp ô có hướng (cell_u, cell_v) để không giả định đối xứng (đặc tả §6).
     cache: dict[tuple[Cell, Cell], Leg] = {}
     table: LegTable = {}
 
@@ -357,7 +356,6 @@ def build_leg_table(instance: Instance, algo: str = "astar") -> LegTable:
                 if not res.found:
                     leg = Leg(time=None, energy=None, path=())
                 else:
-                    # Tính năng lượng tách biệt qua grid.energy() dù đặc tả §4 chốt e = τ.
                     leg_energy = sum(grid.energy(c) for c in res.path[1:])
                     leg = Leg(time=res.cost, energy=leg_energy, path=res.path)
                 cache[pair] = leg

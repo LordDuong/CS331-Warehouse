@@ -1,4 +1,4 @@
-"""Đọc, ghi và kiểm tra hợp lệ file instance JSON (đặc tả §14.1, ARCHITECTURE §5.1)."""
+"""Loading, saving and validation of JSON instances."""
 
 from __future__ import annotations
 
@@ -15,11 +15,11 @@ _VALID_TERRAIN_KINDS = frozenset({"shelf", "normal", "slow"})
 
 
 class InstanceError(ValueError):
-    """Ngoại lệ khi dữ liệu instance không hợp lệ; thông điệp liệt kê mọi lỗi (đặc tả §14.1)."""
+    """Raised for an invalid instance; the message lists every error."""
 
 
 def _is_int(value: Any) -> bool:
-    """Kiểm tra giá trị là số nguyên thực sự (loại trừ bool)."""
+    """Return whether a value is an integer and not a bool."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
@@ -32,7 +32,7 @@ def _check_cell(
     terrain: Mapping[str, str],
     errors: list[str],
 ) -> Cell | None:
-    """Kiểm tra một tọa độ ô [hàng, cột] hợp lệ, nằm trong lưới và là ô thường."""
+    """Check that a value is a normal cell inside the grid."""
     if not isinstance(raw_cell, (list, tuple)) or len(raw_cell) != 2:
         errors.append(
             f"Coordinate {label} must be a list of exactly 2 integers [row, column], "
@@ -63,13 +63,12 @@ def _check_cell(
 
 
 def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
-    """Áp dụng mặc định và thu thập toàn bộ lỗi kiểm tra của dict instance (không sửa đầu vào)."""
+    """Fill in the defaults and collect every error."""
     errors: list[str] = []
 
     if not isinstance(data, Mapping):
         return None, ["The instance must be a JSON object (dict)."]
 
-    # 1. Tên instance
     raw_name = data.get("name", "")
     if not isinstance(raw_name, str):
         errors.append(f"Field 'name' must be a string, got {type(raw_name).__name__}.")
@@ -77,7 +76,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
     else:
         name = raw_name
 
-    # 2. Bản đồ địa hình (terrain) và chi phí (cost)
     raw_terrain = data.get("terrain")
     if raw_terrain is None:
         terrain: dict[str, str] = dict(DEFAULT_TERRAIN)
@@ -122,7 +120,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
         if kind not in cost:
             errors.append(f"Missing 'cost' for passable terrain '{kind}'.")
 
-    # 3. Lưới 2D (grid)
     raw_grid = data.get("grid")
     grid_rows: list[str] | None = None
     height = 0
@@ -155,14 +152,12 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                                 f"it is not in 'terrain'."
                             )
 
-    # 4. Depot
     if "depot" not in data:
         errors.append("Missing required field 'depot'.")
         depot_cell: Cell | None = None
     else:
         depot_cell = _check_cell(data["depot"], "depot", grid_rows, height, width, terrain, errors)
 
-    # 5. Slots
     raw_slots = data.get("slots")
     slots_list: list[int] = []
     if not isinstance(raw_slots, (list, tuple)) or len(raw_slots) == 0:
@@ -175,7 +170,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                 slots_list.append(val)
     m = len(raw_slots) if isinstance(raw_slots, (list, tuple)) else 0
 
-    # 6. Cấu hình pin (energy) — phân tích trước để phục vụ kiểm tra robot và trạm
     raw_energy = data.get("energy")
     energy_enabled = False
     rho = 1
@@ -223,7 +217,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
             else:
                 raw_stations = list(stations_field)
 
-    # 7. Robots
     raw_robots = data.get("robots")
     robots: list[Robot] = []
     robot_ids: list[str] = []
@@ -247,7 +240,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                     seen_robot_ids.add(rid)
                     robot_ids.append(rid)
 
-            # available: mặc định mọi slot [1..m]
             if "available" not in raw_r or raw_r["available"] is None:
                 avail_set = frozenset(range(1, m + 1))
             else:
@@ -274,7 +266,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                             valid_slots.add(slot_val)
                     avail_set = frozenset(valid_slots)
 
-            # B_max và b0: chỉ kiểm tra khi energy được bật
             raw_b_max = raw_r.get("B_max")
             raw_b0 = raw_r.get("b0")
             b_max: int | None = None
@@ -322,7 +313,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
             if isinstance(rid, str) and rid:
                 robots.append(Robot(id=rid, available=avail_set, B_max=b_max, b0=b0))
 
-    # 8. Trạm sạc (stations) — gom mã định danh và kiểm tra tọa độ
     stations: list[Station] = []
     seen_station_ids: set[str] = set()
     for idx, raw_s in enumerate(raw_stations):
@@ -374,7 +364,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
         if isinstance(sid, str) and sid and station_cell is not None:
             stations.append(Station(id=sid, cell=station_cell, active=active))
 
-    # 9. Tasks — duyệt lượt 1 để thu thập id, duyệt lượt 2 để kiểm tra chi tiết
     raw_tasks = data.get("tasks")
     tasks: list[Task] = []
     seen_task_ids: set[str] = set()
@@ -405,7 +394,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
             tid = raw_t.get("id")
             tid_label = tid if isinstance(tid, str) and tid else f"#{idx}"
 
-            # pickup
             if "pickup" not in raw_t:
                 errors.append(f"Task '{tid_label}' has no 'pickup' field.")
                 pickup_cell: Cell | None = None
@@ -420,7 +408,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                     errors,
                 )
 
-            # eligible: mặc định tất cả robot
             if "eligible" not in raw_t or raw_t["eligible"] is None:
                 eligible_list = list(robot_ids)
                 if not eligible_list:
@@ -447,7 +434,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                             valid_elig.add(rid)
                     eligible_set = frozenset(valid_elig)
 
-            # window: mặc định [1, m]
             if "window" not in raw_t or raw_t["window"] is None:
                 window_pair: tuple[int, int] = (1, m)
             else:
@@ -471,7 +457,6 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
                         )
                     window_pair = (e_t, l_t)
 
-            # after: mặc định []
             if "after" not in raw_t or raw_t["after"] is None:
                 after_tuple: tuple[str, ...] = ()
             else:
@@ -539,13 +524,13 @@ def _parse_and_validate(data: Any) -> tuple[Instance | None, list[str]]:
 
 
 def validate(data: dict[str, Any]) -> list[str]:
-    """Kiểm tra tính hợp lệ của dict instance và trả về danh sách lỗi tiếng Việt (đặc tả §14.1)."""
+    """Return the list of errors of an instance."""
     _, errors = _parse_and_validate(data)
     return errors
 
 
 def from_dict(data: dict[str, Any]) -> Instance:
-    """Chuyển dict JSON sang Instance sau khi điền mặc định và kiểm tra (đặc tả §14.1)."""
+    """Convert a dictionary to an ``Instance``."""
     instance, errors = _parse_and_validate(data)
     if errors or instance is None:
         raise InstanceError("\n".join(errors))
@@ -553,7 +538,7 @@ def from_dict(data: dict[str, Any]) -> Instance:
 
 
 def to_dict(instance: Instance) -> dict[str, Any]:
-    """Chuyển đối tượng Instance sang dict chuẩn hóa với đầy đủ trường mặc định (đặc tả §14.1)."""
+    """Convert an ``Instance`` to a dictionary."""
     robots_out: list[dict[str, Any]] = []
     for r in instance.robots:
         r_dict: dict[str, Any] = {
@@ -608,7 +593,7 @@ def to_dict(instance: Instance) -> dict[str, Any]:
 
 
 def loads(text: str) -> Instance:
-    """Đọc chuỗi JSON thành đối tượng Instance đã kiểm tra hợp lệ (đặc tả §14.1)."""
+    """Read an instance from a JSON string."""
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
@@ -617,17 +602,17 @@ def loads(text: str) -> Instance:
 
 
 def load(path: str | Path) -> Instance:
-    """Đọc file JSON UTF-8 thành đối tượng Instance đã kiểm tra hợp lệ (đặc tả §14.1)."""
+    """Read an instance from a JSON file."""
     text = Path(path).read_text(encoding="utf-8")
     return loads(text)
 
 
 def dumps(instance: Instance) -> str:
-    """Xuất chuỗi JSON chuẩn hóa ổn định, dùng làm khóa cache (ARCHITECTURE §5.1)."""
+    """Write an instance as a stable JSON string."""
     return json.dumps(to_dict(instance), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def save(instance: Instance, path: str | Path) -> None:
-    """Ghi đối tượng Instance ra file JSON UTF-8 định dạng dễ đọc (đặc tả §14.1)."""
+    """Write an instance to a JSON file."""
     text = json.dumps(to_dict(instance), indent=2, ensure_ascii=False) + "\n"
     Path(path).write_text(text, encoding="utf-8")

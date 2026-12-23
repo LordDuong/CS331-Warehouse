@@ -1,4 +1,4 @@
-"""Kiểm thử móc theo dõi ``trace`` của 5 thuật toán tìm đường (MS15 Part A, ARCHITECTURE C16)."""
+"""Tests for the search trace callback."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def _record_trace(
     goal: Cell,
     algo: str,
 ) -> tuple[object, list[tuple[str, Cell]]]:
-    """Chạy ``search`` có ghi nhận toàn bộ sự kiện ``(kind, cell)``."""
+    """Run a search and record its trace events."""
     events: list[tuple[str, Cell]] = []
 
     def _cb(kind: str, cell: Cell) -> None:
@@ -43,7 +43,6 @@ def test_demo_depot_to_a_trace_counts_and_prefix(
     expected_pushes: int,
     first_three: list[Cell],
 ) -> None:
-    """Số sự kiện expand/push và 3 ô mở rộng đầu tiên trên kho mẫu depot → A khớp số chuẩn."""
     inst = base_default()
     grid = Grid.from_instance(inst)
     start = inst.depot
@@ -65,7 +64,6 @@ def test_demo_depot_to_a_trace_counts_and_prefix(
 
 
 def test_demo_depot_to_a_full_expand_order_bfs_and_astar() -> None:
-    """Thứ tự mở rộng đầy đủ của BFS và A* trên kho mẫu depot → A khớp đúng từng ô."""
     inst = base_default()
     grid = Grid.from_instance(inst)
     start = inst.depot
@@ -108,7 +106,6 @@ def test_demo_depot_to_a_full_expand_order_bfs_and_astar() -> None:
 
 
 def test_walled_case_105000_astar_trace() -> None:
-    """Ca đích bị vây kín walled_case(105000, 10) với A*: 68 expand, 72 push, 4 skip."""
     rows, start, goal = generator.walled_case(105000, 10)
     grid = Grid(rows, instance_io.DEFAULT_TERRAIN, instance_io.DEFAULT_COST)
 
@@ -144,7 +141,6 @@ def test_walled_case_105000_all_algos_exhaust_frontier(
     expected_expand: int,
     expected_skip: int,
 ) -> None:
-    """Khi tìm kiếm cạn kiệt (không có đường), mọi thuật toán thỏa push == expand + skip."""
     rows, start, goal = generator.walled_case(105000, 10)
     grid = Grid(rows, instance_io.DEFAULT_TERRAIN, instance_io.DEFAULT_COST)
 
@@ -175,7 +171,6 @@ def test_skip_counts_on_reference_exp1_seeds(
     algo: str,
     expected_counts: tuple[int, int, int],
 ) -> None:
-    """Số sự kiện (push, expand, skip) trên các seed Exp 1 (201200, 501300) khớp số chuẩn."""
     rows, start, goal = generator.search_case(seed, size, density, True)
     grid = Grid(rows, instance_io.DEFAULT_TERRAIN, instance_io.DEFAULT_COST)
 
@@ -190,7 +185,6 @@ def test_skip_counts_on_reference_exp1_seeds(
 
 
 def test_impassable_start_and_goal_emit_no_events() -> None:
-    """Ô xuất phát hoặc đích là kệ hàng (#) trả về không tìm thấy và không phát sự kiện nào."""
     inst = base_default()
     grid = Grid.from_instance(inst)
     shelf_cell: Cell = (0, 0)
@@ -221,7 +215,6 @@ def test_impassable_start_and_goal_emit_no_events() -> None:
 
 
 def test_trace_parameter_is_keyword_only() -> None:
-    """Tham số ``trace`` phải là keyword-only trên cả 5 thuật toán và hàm điều phối ``search``."""
     inst = base_default()
     grid = Grid.from_instance(inst)
     start = inst.depot
@@ -236,7 +229,6 @@ def test_trace_parameter_is_keyword_only() -> None:
 
 
 def test_trace_agrees_with_plain_run_on_2000_random_cases() -> None:
-    """Trên 200 seed × 2 cỡ × 5 thuật toán (2.000 lượt), kết quả có/không trace khớp tuyệt đối."""
     checked = 0
     for size in (10, 20):
         for seed in range(200):

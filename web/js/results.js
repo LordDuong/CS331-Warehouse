@@ -1,7 +1,4 @@
-/**
- * Hiển thị khu vực kết quả lập lịch: trạng thái, chẩn đoán, thống kê, bảng, biểu đồ và
- * truy vấn độc lập 'Tìm đường có pin' (MS15 §4.3).
- */
+// Result tables of a plan.
 
 import {
   buildTaskColorMap,
@@ -70,6 +67,7 @@ export const DIAGNOSIS_INFO = {
   inconclusive: { step: null, label: "time limit reached — inconclusive" },
 };
 
+// Escape text for HTML.
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -78,11 +76,13 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+// Format a time in milliseconds.
 function formatMs(ms) {
   const val = Number(ms || 0);
   return val < 0.1 ? "< 0.1 ms" : `${val.toFixed(2)} ms`;
 }
 
+// Compare a demo result with its expected result.
 export function formatStepComparison(mode, step, plan) {
   const shortStatus = {
     solved: "Feasible",
@@ -166,9 +166,7 @@ const DIAG_CODE_EXPLAIN = {
   chain_battery: "diag_step5",
 };
 
-/**
- * Tạo hộp cảnh báo chất lượng bảng chặng (C17) dùng chung cho Tab 1 (Base) và Tab 2 (Base + pin).
- */
+// Build the warning about legs that are not optimal.
 export function buildLegQualityAlert(mode, plan) {
   const lq = plan && plan.leg_quality;
   if (!lq || lq.optimal) return null;
@@ -254,9 +252,7 @@ export function buildLegQualityAlert(mode, plan) {
   return box;
 }
 
-/**
- * Hiển thị toàn bộ khu vực kết quả của một chế độ (`base` hoặc `energy`).
- */
+// Show the results of a plan.
 export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo) {
   rootEl.innerHTML = "";
   if (!plan) {
@@ -268,7 +264,6 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
   card.className = "card";
   card.id = `${mode}-results-card`;
 
-  // 1. Tiêu đề + huy hiệu trạng thái
   const headerRow = document.createElement("div");
   headerRow.className = "results-header-row";
   const badgeClass =
@@ -296,13 +291,11 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
   `;
   card.appendChild(headerRow);
 
-  // Cảnh báo chất lượng bảng chặng (C12 sửa đổi, C17) khi thuật toán không tối ưu
   const lqAlert = buildLegQualityAlert(mode, plan);
   if (lqAlert) {
     card.appendChild(lqAlert);
   }
 
-  // 2. Chẩn đoán vô nghiệm / timeout
   if (plan.diagnosis) {
     const diag = plan.diagnosis;
     const diagBox = document.createElement("div");
@@ -329,7 +322,6 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
     card.appendChild(diagBox);
   }
 
-  // 3. Dải chỉ số thống kê
   const stats = plan.stats || {};
   const statsStrip = document.createElement("div");
   statsStrip.className = "stats-strip";
@@ -361,7 +353,6 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
     "Note: the browser clock (<code>perf_counter</code>) only resolves about 0.1 ms; to compare the methods accurately, see Exp 1 / Exp 2 (CPython, <code>results/</code>) in the <strong>Experiments</strong> tab.";
   card.appendChild(clockCaption);
 
-  // 4. Hộp "Vì sao?" (từ plan.explain + liên kết sang từ điển chẩn đoán Bước 1..5)
   if (Array.isArray(plan.explain) && plan.explain.length > 0) {
     const expBox = document.createElement("div");
     expBox.className = "explain-box";
@@ -384,7 +375,6 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
     card.appendChild(expBox);
   }
 
-  // 5. Biểu đồ Gantt + (Kiểm tra 6 tiêu chí ở Base | Biểu đồ pin ở Energy)
   const chartsRow = document.createElement("div");
   chartsRow.className = "results-two-col";
 
@@ -437,7 +427,6 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
   chartsRow.appendChild(rightChartWrap);
   card.appendChild(chartsRow);
 
-  // 6. Thời gian biểu chi tiết
   const ttWrap = document.createElement("div");
   ttWrap.style.marginTop = "16px";
   ttWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Timetable (robot × slot)</h4>';
@@ -510,7 +499,6 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
   ttWrap.appendChild(ttBox);
   card.appendChild(ttWrap);
 
-  // 7. Bảng chặng (Round trip ở Base | Ma trận chặng + Bảng chế độ ở Energy)
   if (mode === "base") {
     const rtWrap = document.createElement("div");
     rtWrap.style.marginTop = "16px";
@@ -539,7 +527,6 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
     tablesRow.className = "results-two-col";
     tablesRow.style.marginTop = "16px";
 
-    // Ma trận chặng
     const legWrap = document.createElement("div");
     legWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Leg matrix (time / battery)</h4>';
     const legBox = document.createElement("div");
@@ -568,7 +555,6 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
     legWrap.appendChild(legBox);
     tablesRow.appendChild(legWrap);
 
-    // Bảng chế độ hoạt động
     const modeWrap = document.createElement("div");
     modeWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Activity modes (mode_table)</h4>';
     const modeBox = document.createElement("div");
@@ -603,9 +589,7 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
   rootEl.appendChild(card);
 }
 
-/**
- * Hiển thị kết quả truy vấn độc lập 'Tìm đường có pin' (View 2).
- */
+// Show the result of one battery-aware path.
 export function renderEnergyPathOutput(container, instance, res, startCell, goalCell) {
   container.innerHTML = "";
   if (!res) {
@@ -650,9 +634,7 @@ export function renderEnergyPathOutput(container, instance, res, startCell, goal
   container.appendChild(grid);
 }
 
-/**
- * Hiển thị bảng so sánh 5 thuật toán lập lịch (MS16 §4.4–§4.5).
- */
+// Show the plans made with the five search algorithms.
 export function renderAlgoCompareTable(
   container,
   mode,
@@ -782,9 +764,7 @@ export function renderAlgoCompareTable(
   container.appendChild(wrap);
 }
 
-/**
- * Hiển thị bảng so sánh 5 thuật toán cho truy vấn 1b 'Tìm đường có pin' (MS16 §4.4).
- */
+// Show the battery-aware paths of the five algorithms.
 export function renderEnergyPathCompareTable(
   container,
   rows,

@@ -1,4 +1,4 @@
-"""Kiểm thử đơn vị cho bộ giải CSP tổng quát warehouse/csp.py (MS02, đặc tả §8.6, §14.3–§14.4)."""
+"""Tests for the generic CSP solver."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _neq(a: Any, b: Any) -> bool:
 
 
 def _triangle_2_coloring() -> CSP:
-    """Đồ thị tam giác X-Y-Z tô 2 màu — vô nghiệm, dùng kiểm tra số đếm tính tay."""
+    """Triangle with two colours, which has no solution."""
     return CSP(
         variables=["X", "Y", "Z"],
         domains={"X": [1, 2], "Y": [1, 2], "Z": [1, 2]},
@@ -27,7 +27,7 @@ def _triangle_2_coloring() -> CSP:
 
 
 def _global_sum_csp(limit: int) -> CSP:
-    """Ba biến a, b, c miền [3, 2, 1] với ràng buộc toàn cục tổng ≤ limit."""
+    """Three variables with a global limit on their sum."""
     scope = frozenset({"a", "b", "c"})
 
     def check_sum(asgn: dict[Any, Any], _domains: dict[Any, Any]) -> bool:
@@ -76,7 +76,7 @@ def _australia_csp(colors: list[str]) -> CSP:
 
 
 def _pigeonhole_csp(n: int) -> CSP:
-    """Bài toán ngăn kéo Dirichlet: n + 1 biến khác nhau từng đôi một trên n giá trị."""
+    """Put n + 1 different variables into n values."""
     variables: list[Var] = list(range(n + 1))
     domains: dict[Var, list[Any]] = {v: list(range(n)) for v in variables}
     constraints: list[BinaryConstraint] = [
@@ -109,11 +109,6 @@ def _assert_valid_solution(csp: CSP, assignment: dict[Any, Any]) -> None:
     singleton_domains = {var: [assignment[var]] for var in csp.variables}
     for _scope, fn in csp.global_checks:
         assert fn(assignment, singleton_domains)
-
-
-# ---------------------------------------------------------------------------
-# 1. Số đếm tính tay chính xác (MS02 §5.1)
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -176,11 +171,6 @@ def test_hand_traced_global_sum_le_2(
     assert res.time_ms >= 0.0
 
 
-# ---------------------------------------------------------------------------
-# 2. N-queens n = 1..8 (MS02 §5.2)
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("n", range(1, 9))
 def test_n_queens_1_to_8_all_methods_agree(n: int) -> None:
     csp = _n_queens_csp(n)
@@ -196,11 +186,6 @@ def test_n_queens_1_to_8_all_methods_agree(n: int) -> None:
             assert res.assignment == {}
 
 
-# ---------------------------------------------------------------------------
-# 3. Australia map colouring (AIMA) (MS02 §5.3)
-# ---------------------------------------------------------------------------
-
-
 def test_australia_map_coloring_3_and_2_colors() -> None:
     csp_3 = _australia_csp(["R", "G", "B"])
     csp_2 = _australia_csp(["R", "G"])
@@ -212,11 +197,6 @@ def test_australia_map_coloring_3_and_2_colors() -> None:
         res_2 = solve(csp_2, method, time_limit_s=None)
         assert res_2.status == "infeasible"
         assert res_2.assignment == {}
-
-
-# ---------------------------------------------------------------------------
-# 4. Miền rỗng ban đầu (MS02 §5.4, C7)
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -236,11 +216,6 @@ def test_empty_initial_domain_returns_zero_calls_and_backtracks(
     assert res.assignment == {}
     assert res.calls == 0
     assert res.backtracks == 0
-
-
-# ---------------------------------------------------------------------------
-# 5. Phân biệt timeout với vô nghiệm (MS02 §5.5)
-# ---------------------------------------------------------------------------
 
 
 def test_pigeonhole_infeasible_vs_timeout() -> None:
@@ -266,11 +241,6 @@ def test_zero_time_limit_times_out_immediately(method: str) -> None:
         assert res.assignment == {}
         assert res.calls == 1
         assert res.backtracks == 0
-
-
-# ---------------------------------------------------------------------------
-# 6. Không sửa đổi miền đầu vào của CSP (MS02 §5.6)
-# ---------------------------------------------------------------------------
 
 
 def test_input_csp_domains_unchanged_after_solving() -> None:
@@ -300,14 +270,8 @@ def test_input_csp_domains_unchanged_after_solving() -> None:
                 assert csp.domains == snapshot
 
 
-# ---------------------------------------------------------------------------
-# 7. Ràng buộc toàn cục chỉ được gọi khi chạm scope (MS02 §5.7)
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("method", METHODS)
 def test_global_check_only_called_when_scope_touched(method: str) -> None:
-    """Thêm nhiều biến và quay lui ngoài scope không làm tăng số lần gọi global check."""
     scope = frozenset({"A", "B"})
 
     def run_with_outside_subproblem(
@@ -320,7 +284,6 @@ def test_global_check_only_called_when_scope_touched(method: str) -> None:
         def wrapped_check(asgn: dict[Any, Any], _doms: dict[Any, Any]) -> bool:
             nonlocal invocations
             invocations += 1
-            # Mỗi lần gọi đều phải có ít nhất một biến trong scope thuộc phép gán.
             assert scope & asgn.keys()
             return True
 
@@ -334,8 +297,6 @@ def test_global_check_only_called_when_scope_touched(method: str) -> None:
         assert res.status == "infeasible"
         return invocations
 
-    # A, B có miền kích thước 1 (< miền >= 2 của các biến ngoài scope) nên cả 3 phương pháp
-    # đều gán A, B trước, sau đó quay lui hoàn toàn trên các biến ngoài scope.
     calls_pair = run_with_outside_subproblem(
         ["C", "D"],
         {"C": [1, 2], "D": [1, 2]},
@@ -361,7 +322,6 @@ def test_global_check_only_called_when_scope_touched(method: str) -> None:
 
 @pytest.mark.parametrize("method", ("bt", "bt_mrv_fc"))
 def test_global_check_never_called_when_outside_subproblem_fails_first(method: str) -> None:
-    """Khi nhánh ngoài scope vô nghiệm trước khi chạm scope, global check bị gọi 0 lần."""
     invocations = 0
 
     def wrapped_check(_asgn: dict[Any, Any], _doms: dict[Any, Any]) -> bool:
@@ -369,8 +329,6 @@ def test_global_check_never_called_when_outside_subproblem_fails_first(method: s
         invocations += 1
         return True
 
-    # C, D, E có bậc 2 > bậc 0 của A, B và đứng trước theo thứ tự khai báo nên cả bt và
-    # bt_mrv_fc đều giải tam giác {C, D, E} trước và chứng minh vô nghiệm không chạm {A, B}.
     csp = CSP(
         variables=["C", "D", "E", "A", "B"],
         domains={"C": [1, 2], "D": [1, 2], "E": [1, 2], "A": [1, 2], "B": [1, 2]},
@@ -382,11 +340,6 @@ def test_global_check_never_called_when_outside_subproblem_fails_first(method: s
     assert invocations == 0
 
 
-# ---------------------------------------------------------------------------
-# 8. Đồng thuận trên >= 100 bài toán tô màu đồ thị ngẫu nhiên theo seed (MS02 §5.8)
-# ---------------------------------------------------------------------------
-
-
 def test_random_graph_coloring_agreement_across_methods() -> None:
     solved_count = 0
     infeasible_count = 0
@@ -395,7 +348,7 @@ def test_random_graph_coloring_agreement_across_methods() -> None:
         csp = _random_graph_coloring_csp(seed)
         results = [solve(csp, method, time_limit_s=None) for method in METHODS]
         statuses = {r.status for r in results}
-        assert len(statuses) == 1, f"Seed {seed}: các phương pháp không đồng thuận {statuses}"
+        assert len(statuses) == 1, f"seed={seed}"
         status = results[0].status
         assert status in ("solved", "infeasible")
         if status == "solved":
@@ -411,11 +364,6 @@ def test_random_graph_coloring_agreement_across_methods() -> None:
     assert infeasible_count > 0
 
 
-# ---------------------------------------------------------------------------
-# 9. Kiểm tra lỗi đầu vào và các trường hợp biên bổ sung (MS02 §5.9)
-# ---------------------------------------------------------------------------
-
-
 @pytest.mark.parametrize("bad_method", ["foo", "mac", "mrv", "mrv_fc", ""])
 def test_unknown_method_raises_value_error(bad_method: str) -> None:
     csp = CSP(variables=["X"], domains={"X": [1]})
@@ -424,17 +372,14 @@ def test_unknown_method_raises_value_error(bad_method: str) -> None:
 
 
 def test_invalid_csp_structure_raises_value_error() -> None:
-    # Thiếu miền cho biến Y
     missing_domain = CSP(variables=["X", "Y"], domains={"X": [1]})
     with pytest.raises(ValueError):
         solve(missing_domain, "bt")
 
-    # Biến trùng lặp
     dup_var = CSP(variables=["X", "X"], domains={"X": [1]})
     with pytest.raises(ValueError):
         solve(dup_var, "bt")
 
-    # Ràng buộc đôi chứa biến ngoài CSP (ở cả vị trí đầu và vị trí thứ hai)
     bad_bin_x = CSP(
         variables=["X"],
         domains={"X": [1]},
@@ -451,7 +396,6 @@ def test_invalid_csp_structure_raises_value_error() -> None:
     with pytest.raises(ValueError):
         solve(bad_bin_y, "bt")
 
-    # Ràng buộc toàn cục chứa biến ngoài CSP
     bad_global = CSP(
         variables=["X"],
         domains={"X": [1]},
@@ -465,7 +409,6 @@ def test_invalid_csp_structure_raises_value_error() -> None:
 def test_asymmetric_and_multiple_binary_constraints_between_same_pair(
     var_order: list[Var],
 ) -> None:
-    """Đảm bảo hướng ràng buộc đôi bất đối xứng và nhiều ràng buộc trên cùng một cặp biến."""
     csp = CSP(
         variables=list(var_order),
         domains={"X": [1, 2, 3, 4], "Y": [1, 2, 3, 4]},
@@ -482,11 +425,6 @@ def test_asymmetric_and_multiple_binary_constraints_between_same_pair(
 
 
 def test_bt_mrv_counts_legal_values_not_raw_domain_size() -> None:
-    """C8: bt_mrv phải chọn biến có ít giá trị hợp lệ hơn kể cả khi miền thô lớn hơn."""
-    # Sau khi gán A=1 (bắt buộc chọn đầu vì chỉ có 1 giá trị):
-    # - C có miền thô [1, 2] và cả 2 giá trị đều hợp lệ (legal=2).
-    # - B có miền thô [1, 2, 3] nhưng ràng buộc B > A + 5 loại hết cả 3 (legal=0).
-    # bt_mrv phải chọn B ngay ở depth=1 (calls=2, backtracks=1) thay vì thử nhánh C trước.
     csp = CSP(
         variables=["A", "C", "B"],
         domains={"A": [1], "C": [1, 2], "B": [1, 2, 3]},
@@ -497,19 +435,12 @@ def test_bt_mrv_counts_legal_values_not_raw_domain_size() -> None:
     res_fc = solve(csp, "bt_mrv_fc", time_limit_s=None)
 
     assert res_bt.status == res_mrv.status == res_fc.status == "infeasible"
-    # bt thử C=1 -> B fail, C=2 -> B fail (4 calls, 3 backtracks).
     assert (res_bt.calls, res_bt.backtracks) == (4, 3)
-    # bt_mrv chọn B ngay sau A=1 vì legal(B)=0 < legal(C)=2 (2 calls, 1 backtrack).
     assert (res_mrv.calls, res_mrv.backtracks) == (2, 1)
-    # bt_mrv_fc cắt rỗng miền B ngay tại A=1 (1 call, 0 backtracks).
     assert (res_fc.calls, res_fc.backtracks) == (1, 0)
 
 
 def test_degree_tiebreak_in_mrv_and_fc() -> None:
-    """Khi hòa kích thước miền, MRV và FC phải ưu tiên biến có bậc chưa gán lớn hơn."""
-    # P không có ràng buộc (bậc 0), còn X, Y, Z lập tam giác 2 màu (bậc 2).
-    # P đứng đầu thứ tự khai báo nên bt phải thử cả 2 giá trị của P;
-    # bt_mrv và bt_mrv_fc phải ưu tiên X (bậc 2 > bậc 0) và chứng minh vô nghiệm ngay.
     csp = CSP(
         variables=["P", "X", "Y", "Z"],
         domains={"P": [1, 2], "X": [1, 2], "Y": [1, 2], "Z": [1, 2]},
@@ -526,10 +457,6 @@ def test_degree_tiebreak_in_mrv_and_fc() -> None:
 
 
 def test_global_check_observes_pruned_domains_in_forward_check() -> None:
-    """Ràng buộc toàn cục trong FC nhận được miền đã cắt tỉa từ bước trước (giống BATTERY_OK)."""
-    # Ràng buộc đôi X != Y khiến sau khi gán X=1, miền Y còn [2].
-    # Ràng buộc toàn cục trên {X, Y, Z}: nếu Y chưa gán và 1 không còn trong domains["Y"],
-    # thì tổng bắt buộc của các biến đã gán cộng 2 (giá trị duy nhất còn của Y) <= 4.
     scope = frozenset({"X", "Y", "Z"})
 
     def domain_aware_check(asgn: dict[Any, Any], doms: dict[Any, Any]) -> bool:
@@ -550,8 +477,6 @@ def test_global_check_observes_pruned_domains_in_forward_check() -> None:
         assert res.status == "solved"
         assert res.assignment == {"X": 1, "Y": 2, "Z": 1}
 
-    # Với bt_mrv_fc: khi X=1, FC cắt Y -> [2], rồi global check cắt Z=2 ngay (1+2+2=5 > 4)
-    # nên không cần quay lui nào.
     res_fc = solve(csp, "bt_mrv_fc", time_limit_s=None)
     assert res_fc.backtracks == 0
 

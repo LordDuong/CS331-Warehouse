@@ -1,39 +1,38 @@
-# Kết quả thí nghiệm — Smart Warehouse Robot Simulator (Standard & Extended)
+# Experiment results
 
-- **Chế độ:** bản đầy đủ (`full`)
-- **Seed gốc:** `0`
-- **Tổng thời gian chạy:** `1.15 s`
-- **Lệnh tái lập:** `uv run python -m experiments.run_all --seed 0`
+- **Mode:** full
+- **Base seed:** `0`
+- **Command:** `uv run python -m experiments.run_all --seed 0`
 
-## Exp 1 — Tìm đường Standard (5 thuật toán)
+## Exp 1 — Search on random grids (5 algorithms)
 
-- **Thời gian chạy:** tái sử dụng kết quả hiện có (`3150` dòng).
-- **Tệp sinh ra:** `exp1_search_raw.csv`, `exp1_search_summary.csv`, `exp1_search_expanded.png`, `exp1_search_cost_ratio.png`, `exp1_search_time.png`
-- Kiểm tra UCS = A*: `0` sai lệch; nhận diện ca không tới được: `100.0%`.
-- Lưới có trọng số lớn nhất (50×50): A* mở rộng TB `333.64` so với UCS `1234.74` (giảm `3.70×`).
+- **Rows:** `3150` (saved results).
+- **Files:** `exp1_search_raw.csv`, `exp1_search_summary.csv`, `exp1_search_expanded.png`, `exp1_search_cost_ratio.png`, `exp1_search_time.png`
+- UCS and A* mismatches: `0`; unreachable cases detected: `100.0%`.
+- Largest weighted grid (50×50): A* expands `333.64` nodes on average, UCS `1234.74` (`3.70×` more).
 
-## Exp 2 — Xếp lịch CSP Standard (3 phương pháp)
+## Exp 2 — Standard CSP (3 solvers)
 
-- **Thời gian chạy:** tái sử dụng kết quả hiện có (`1440` dòng).
-- **Tệp sinh ra:** `exp2_csp_raw.csv`, `exp2_csp_summary.csv`, `exp2_csp_calls.png`, `exp2_csp_time.png`, `exp2_csp_status.png`
-- Mâu thuẫn kết luận giữa các phương pháp: `0`; số lượt timeout: `2`.
-- Tỷ lệ khả thi nhỏ nhất trên mọi điểm dữ liệu: `23.3%`.
-- Số lời gọi đệ quy cực đại: `bt` = `1719325` vs `bt_mrv_fc` = `991564`.
+- **Rows:** `1440` (saved results).
+- **Files:** `exp2_csp_raw.csv`, `exp2_csp_summary.csv`, `exp2_csp_calls.png`, `exp2_csp_time.png`, `exp2_csp_status.png`
+- Status disagreements between solvers: `0`; timeouts: `2`.
+- Lowest solved share over all settings: `23.3%`.
+- Most recursive calls: `bt` = `1719325` vs `bt_mrv_fc` = `991564`.
 
-## Exp 3 — Xếp lịch CSP Extended
+## Exp 3 — Extended CSP (3 solvers)
 
-- **Thời gian chạy:** tái sử dụng kết quả hiện có (`1080` dòng).
-- **Tệp sinh ra:** `exp2p_energy_csp_raw.csv`, `exp2p_energy_csp_summary.csv`, `exp2p_energy_csp_calls.png`, `exp2p_energy_csp_time.png`, `exp2p_energy_csp_status.png`, `exp2p_energy_csp_diagnosis.png`
-- Mâu thuẫn kết luận giữa các phương pháp: `0`; tổng lượt timeout: `6`.
-- Trung vị lời gọi toàn bộ: `bt` = `27.0`, `bt_mrv_fc` = `14.0` (trung bình: `10223.4` vs `105.7`).
-- Phân bố chẩn đoán vô nghiệm (`bt_mrv_fc`): `{'task_time_or_base': 1, 'task_battery': 4, 'base_infeasible': 45, 'chain_battery': 28}`.
+- **Rows:** `1080` (saved results).
+- **Files:** `exp2p_energy_csp_raw.csv`, `exp2p_energy_csp_summary.csv`, `exp2p_energy_csp_calls.png`, `exp2p_energy_csp_time.png`, `exp2p_energy_csp_status.png`, `exp2p_energy_csp_diagnosis.png`
+- Status disagreements between solvers: `0`; timeouts: `6`.
+- Median calls over all runs: `bt` = `27.0`, `bt_mrv_fc` = `14.0` (means: `10223.4` vs `105.7`).
+- Diagnoses of infeasible runs (`bt_mrv_fc`): `{'task_time_or_base': 1, 'task_battery': 4, 'base_infeasible': 45, 'chain_battery': 28}`.
 
-## Exp 4 — Ngưỡng pin, đội robot và dùng chung trạm sạc
+## Exp 4 — Battery size, fleet size and shared stations
 
-- **Thời gian chạy:** tái sử dụng kết quả hiện có (`3324` dòng).
-- **Tệp sinh ra:** `exp3p_battery_raw.csv`, `exp3p_battery_summary.csv`, `exp3p_battery_threshold.png`, `exp3p_battery_hardness.png`, `exp3p_battery_fleet.png`, `exp3p_battery_sharing.png`
-- Lọc Standard-feasible — số lượt bỏ qua theo phần: `A=6, B=0, C=0`.
-- Phần A — ngưỡng pin trên `30` instance Standard-feasible: mâu thuẫn kết luận `0`; vùng khó nhất (`bt_mrv_fc`): `α = 1.75` (theo phương pháp: `{'bt': 1.75, 'bt_mrv': 1.75, 'bt_mrv_fc': 1.75}`).
-- Phần A — mốc kiểm chứng demo: `demo-no-station-27`=infeasible, `demo-no-station-28`=solved, `demo-station-x1`=solved, `demo-station-x2`=solved, `demo-station-x3`=infeasible.
-- Phần B — với 6 task / 4 slot: 1 robot vô nghiệm Standard `100%`; 2 robot cần pin trung vị `3.25×` (0 trạm) và `≤2.75×` (2 trạm); 3 robot cần `2.25×` (0 trạm).
-- Phần C — 1 trạm cho 2 robot (`α=1.5`): tỷ lệ khả thi từ `85.0%` (`N=2`) đến `0.0%` (`N=6`); TB qua các mức `N`: 1 trạm `33.0%`, thêm trạm thứ 2 `43.0%`, sạc nhanh `ρ=2` `36.0%`.
+- **Rows:** `3324` (saved results).
+- **Files:** `exp3p_battery_raw.csv`, `exp3p_battery_summary.csv`, `exp3p_battery_threshold.png`, `exp3p_battery_hardness.png`, `exp3p_battery_fleet.png`, `exp3p_battery_sharing.png`
+- Standard-infeasible draws skipped per part: `A=6, B=0, C=0`.
+- Part A, `30` Standard-feasible instances: disagreements `0`; hardest region (`bt_mrv_fc`): `α = 1.75` (per solver: `{'bt': 1.75, 'bt_mrv': 1.75, 'bt_mrv_fc': 1.75}`).
+- Part A, demo thresholds: `demo-no-station-27`=infeasible, `demo-no-station-28`=solved, `demo-station-x1`=solved, `demo-station-x2`=solved, `demo-station-x3`=infeasible.
+- Part B, 6 tasks / 4 slots: 1 robot is Standard-infeasible in `100%` of cases; 2 robots need a median battery of `3.25×` (0 stations) and `≤2.75×` (2 stations); 3 robots need `2.25×` (0 stations).
+- Part C, 1 station for 2 robots (`α=1.5`): solved share from `85.0%` (`N=2`) to `0.0%` (`N=6`); means over `N`: 1 station `33.0%`, 2 stations `43.0%`, fast charging `ρ=2` `36.0%`.

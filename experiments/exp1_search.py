@@ -1,12 +1,4 @@
-"""Experiment 1 — So sánh 5 thuật toán tìm đường trên lưới Base (đặc tả §14.4, §16.2; §8).
-
-Chạy toàn bộ 5 thuật toán (BFS, DFS, UCS, Greedy, A*) trên cùng bản đồ, cặp (start, goal)
-và chi phí. Bao gồm lưới 10×10, 20×20, 50×50, chi phí đều và không đều, mật độ vật cản
-0.1/0.2/0.3 (30 seed mỗi điểm dữ liệu) cùng các ca không tới được (walled_case).
-
-Chạy dòng lệnh:
-    uv run python -m experiments.exp1_search [--quick] [--seed 0]
-"""
+"""Experiment 1: compare five search algorithms on random grids."""
 
 from __future__ import annotations
 
@@ -64,7 +56,7 @@ _WALLED_DENSITY = 0.2
 
 
 def _random_seed(base_seed: int, size: int, weighted: bool, density: float, idx: int) -> int:
-    """Tính seed tất định, không va chạm cho một ca ngẫu nhiên của Exp 1."""
+    """Return the unique seed of a random case."""
     return (
         base_seed * 1_000_000
         + size * 10_000
@@ -75,16 +67,12 @@ def _random_seed(base_seed: int, size: int, weighted: bool, density: float, idx:
 
 
 def _walled_seed(base_seed: int, size: int, idx: int) -> int:
-    """Tính seed tất định, không va chạm cho một ca không tới được (walled_case) của Exp 1."""
+    """Return the unique seed of an unreachable case."""
     return base_seed * 1_000_000 + size * 10_000 + 5_000 + idx
 
 
 def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
-    """Chạy Experiment 1 cho cả 5 thuật toán tìm đường và trả về DataFrame kết quả (§16.2, §8).
-
-    Thời gian ``time_ms`` do ``warehouse.search.search`` đo bằng ``time.perf_counter()`` chỉ
-    bao quanh bản thân thuật toán, không tính thời gian sinh lưới hay vẽ hình.
-    """
+    """Run all five algorithms and return one row per run."""
     sizes = _QUICK_SIZES if quick else _FULL_SIZES
     densities = _QUICK_DENSITIES if quick else _FULL_DENSITIES
     n_seeds = _QUICK_SEEDS if quick else _FULL_SEEDS
@@ -151,7 +139,7 @@ def run(quick: bool = False, seed: int = 0) -> pd.DataFrame:
 
 
 def ucs_astar_mismatches(df: pd.DataFrame) -> int:
-    """Đếm số bản đồ mà UCS và A* khác kết luận hoặc khác chi phí tối ưu (phải bằng 0, §16.2)."""
+    """Count the maps where UCS and A* disagree (must be 0)."""
     sub = df[df["algo_or_method"].isin(["ucs", "astar"])]
     mismatches = 0
     for _, grp in sub.groupby("instance_id", sort=True):
@@ -170,7 +158,7 @@ def ucs_astar_mismatches(df: pd.DataFrame) -> int:
 
 
 def unreachable_detection_rate(df: pd.DataFrame) -> float:
-    """Tính tỷ lệ nhận diện đúng 'no_path' trên các ca không tới được (walled_case, §16.2)."""
+    """Return the share of unreachable cases reported as ``no_path``."""
     unreach = df[df["case"] == "unreachable"]
     if unreach.empty:
         return 1.0
@@ -178,14 +166,9 @@ def unreachable_detection_rate(df: pd.DataFrame) -> float:
 
 
 def summarize(df: pd.DataFrame) -> pd.DataFrame:
-    """Tổng hợp Exp 1 theo ``(size, weighted, algo_or_method)`` trên bản đồ 5 thuật toán tìm thấy.
-
-    Gắn thêm hai đại lượng vô hướng ``ucs_astar_mismatches`` và ``unreachable_detection_rate``
-    vào ``summary.attrs`` (đặc tả §16.2, ARCHITECTURE §8).
-    """
+    """Summarise the runs by size, weights and algorithm."""
     random_df = df[df["case"] == "random"].copy()
 
-    # Tỷ lệ tìm thấy trên toàn bộ các ca ngẫu nhiên.
     found_rates = (
         random_df.assign(_found=random_df["status"] == "found")
         .groupby(["size", "weighted", "algo_or_method"], sort=False)["_found"]
@@ -194,8 +177,6 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
         .reset_index()
     )
 
-    # Chỉ so sánh số bước, chi phí, tỷ số chi phí vs UCS, số node mở rộng và thời gian trên
-    # các bản đồ mà cả 5 thuật toán đều tìm thấy đường.
     all_found_ids = random_df.groupby("instance_id")["status"].transform(
         lambda s: (s == "found").all()
     )
@@ -235,7 +216,6 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
         .reset_index(drop=True)
     )
 
-    # Đưa n_maps ra ngay trước found_rate cho dễ đọc
     col_order = [
         "size",
         "weighted",
@@ -262,13 +242,12 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def plot(df: pd.DataFrame) -> list[Figure]:
-    """Vẽ 3 biểu đồ Exp 1: node mở rộng (log), tỷ số chi phí vs UCS, thời gian chạy (§16.2, §8)."""
+    """Draw expanded nodes, cost ratio to UCS, and runtime."""
     summary = summarize(df)
     sizes = sorted(int(s) for s in summary["size"].unique())
     x_positions = list(range(len(sizes)))
     x_labels = [f"{s}×{s}" for s in sizes]
 
-    # 1. Số node mở rộng trung bình theo kích thước lưới (thang log)
     fig_exp, axes_exp = new_figure(1, 2, figsize=(11.2, 4.4))
     for ax, is_weighted, subtitle in zip(
         axes_exp,
@@ -303,7 +282,6 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     fig_exp.suptitle("Exp 1 — Mean expanded nodes by algorithm", fontsize=12, y=1.02)
     fig_exp.tight_layout()
 
-    # 2. Tỷ số chi phí trung bình so với UCS trên bản đồ có trọng số
     fig_ratio, ax_ratio = new_figure(1, 1, figsize=(8.8, 4.4))
     weighted_sub = summary[summary["weighted"] == True]  # noqa: E712
     bar_width = 0.15
@@ -349,7 +327,6 @@ def plot(df: pd.DataFrame) -> list[Figure]:
     style_axes(ax_ratio)
     fig_ratio.tight_layout()
 
-    # 3. Thời gian chạy trung bình (ms) theo kích thước lưới
     fig_time, axes_time = new_figure(1, 2, figsize=(11.2, 4.4))
     for ax, is_weighted, subtitle in zip(
         axes_time,
@@ -386,10 +363,10 @@ def plot(df: pd.DataFrame) -> list[Figure]:
 
 
 def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Điểm vào dòng lệnh: chạy Exp 1, lưu CSV/PNG và in bảng tóm tắt (ARCHITECTURE §8)."""
+    """Run Experiment 1 and save its CSV files and charts."""
     args = parse_args(
         argv,
-        description="Experiment 1 — So sánh 5 thuật toán tìm đường trên lưới Standard.",
+        description="Experiment 1 — Compare five search algorithms on random grids.",
     )
     t0 = time.perf_counter()
     raw_df = run(quick=args.quick, seed=args.seed)
@@ -407,13 +384,13 @@ def main(argv: Sequence[str] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]
     mismatches = summary_df.attrs["ucs_astar_mismatches"]
     unreach_rate = summary_df.attrs["unreachable_detection_rate"]
 
-    mode_label = "nhanh (quick)" if args.quick else "đầy đủ (full)"
-    print(f"[Exp 1 — {mode_label}] Hoàn thành sau {elapsed_s:.2f}s ({len(raw_df)} lượt chạy).")
+    mode_label = "quick" if args.quick else "full"
+    print(f"[Exp 1 — {mode_label}] Done in {elapsed_s:.2f}s ({len(raw_df)} runs).")
     print(f"  CSV: {raw_path.name}, {sum_path.name}")
     print(f"  PNG: {', '.join(p.name for p in fig_paths)}")
     print(
-        f"  Kiểm tra UCS = A*: {mismatches} sai lệch  |  "
-        f"Nhận diện ca không tới được: {unreach_rate * 100:.1f}%"
+        f"  UCS and A* mismatches: {mismatches}  |  "
+        f"Unreachable cases detected: {unreach_rate * 100:.1f}%"
     )
     print(summary_df.to_string(index=False))
     return raw_df, summary_df

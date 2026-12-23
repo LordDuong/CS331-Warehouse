@@ -1,4 +1,4 @@
-"""Kiểm thử 5 thuật toán tìm đường trong warehouse/search.py (đặc tả §6, §12.1, §14.3–§14.4)."""
+"""Tests for the five search algorithms."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ ALL_ALGOS: tuple[str, ...] = ("bfs", "dfs", "ucs", "greedy", "astar")
 
 
 def _assert_valid_path(grid: Grid, start: Cell, goal: Cell, res: SearchResult) -> None:
-    """Kiểm tra tính hợp lệ cơ bản của một đường đi tìm được."""
+    """Check that a found path is valid."""
     assert res.found is True
     assert len(res.path) >= 1
     assert res.path[0] == start
@@ -26,12 +26,10 @@ def _assert_valid_path(grid: Grid, start: Cell, goal: Cell, res: SearchResult) -
     assert res.time_ms >= 0.0
 
     for cell in res.path:
-        assert grid.passable(cell), f"Ô {cell} trên đường đi không đi vào được."
+        assert grid.passable(cell)
 
     for prev_cell, cur_cell in zip(res.path, res.path[1:], strict=False):
-        assert manhattan(prev_cell, cur_cell) == 1, (
-            f"Bước đi {prev_cell} -> {cur_cell} không kề 4 hướng."
-        )
+        assert manhattan(prev_cell, cur_cell) == 1
 
 
 def _make_random_grid(
@@ -40,7 +38,7 @@ def _make_random_grid(
     shelf_density: float,
     slow_ratio: float,
 ) -> tuple[Grid, Cell, Cell]:
-    """Sinh bản đồ ngẫu nhiên theo seed cùng cặp ô xuất phát/đích đi được."""
+    """Return a random grid with a start and a goal."""
     cells: list[list[str]] = []
     passable: list[Cell] = []
     for r in range(size):
@@ -57,7 +55,6 @@ def _make_random_grid(
                 passable.append((r, c))
         cells.append(row_chars)
 
-    # Bảo đảm luôn có ít nhất hai ô đi được để chọn start và goal.
     if len(passable) < 2:
         cells[0][0] = "."
         cells[size - 1][size - 1] = "."
@@ -71,7 +68,6 @@ def _make_random_grid(
 
 @pytest.mark.parametrize("algo", ALL_ALGOS)
 def test_start_equals_goal_expands_once(demo_grid: Grid, algo: str) -> None:
-    """Không có nhánh đặc biệt cho start == goal: kiểm tra đích khi pop nên expanded == 1 (C9)."""
     start = (3, 4)
     res = search(demo_grid, start, start, algo)
 
@@ -86,7 +82,6 @@ def test_start_equals_goal_expands_once(demo_grid: Grid, algo: str) -> None:
 
 @pytest.mark.parametrize("algo", ALL_ALGOS)
 def test_unreachable_goal_walled_in(algo: str) -> None:
-    """Đích bị tường kệ bao kín -> không tìm thấy, moves/cost là None, expanded > 0 (C6)."""
     grid = Grid(
         [
             ".....",
@@ -112,10 +107,10 @@ def test_unreachable_goal_walled_in(algo: str) -> None:
 @pytest.mark.parametrize(
     ("start", "goal"),
     [
-        ((3, 4), (0, 0)),  # đích nằm trên kệ
-        ((0, 0), (3, 4)),  # xuất phát nằm trên kệ
-        ((3, 4), (-1, 4)),  # đích ngoài biên
-        ((8, 0), (3, 4)),  # xuất phát ngoài biên
+        ((3, 4), (0, 0)),
+        ((0, 0), (3, 4)),
+        ((3, 4), (-1, 4)),
+        ((8, 0), (3, 4)),
     ],
 )
 def test_impassable_or_out_of_bounds_endpoints_expand_zero(
@@ -124,7 +119,6 @@ def test_impassable_or_out_of_bounds_endpoints_expand_zero(
     start: Cell,
     goal: Cell,
 ) -> None:
-    """Xuất phát hoặc đích là kệ / ngoài biên -> không tìm thấy và expanded == 0 (C6)."""
     res = search(demo_grid, start, goal, algo)
 
     assert res.found is False
@@ -136,7 +130,6 @@ def test_impassable_or_out_of_bounds_endpoints_expand_zero(
 
 @pytest.mark.parametrize("algo", ALL_ALGOS)
 def test_corridor_expands_all_four_cells(algo: str) -> None:
-    """Hành lang 1x4 từ (0, 0) tới (0, 3) phải có expanded == 4 cho mọi thuật toán (C9)."""
     grid = Grid(["...."], DEFAULT_TERRAIN, DEFAULT_COST)
     res = search(grid, (0, 0), (0, 3), algo)
 
@@ -148,7 +141,6 @@ def test_corridor_expands_all_four_cells(algo: str) -> None:
 
 
 def test_weighted_terrain_bfs_vs_ucs_astar() -> None:
-    """Địa hình có ô chậm: BFS tối thiểu số bước (4 bước, 16 phút); UCS và A* tối ưu chi phí (6)."""
     grid = Grid([".~~~.", ".....", "....."], DEFAULT_TERRAIN, DEFAULT_COST)
     start, goal = (0, 0), (0, 4)
 
@@ -171,7 +163,6 @@ def test_weighted_terrain_bfs_vs_ucs_astar() -> None:
 
 
 def test_ucs_and_astar_same_cost_on_random_maps() -> None:
-    """Trên 60 bản đồ ngẫu nhiên (8/12/20): 5 thuật toán đồng nhất found, UCS == A* về cost."""
     sizes = (8, 12, 20)
     found_count = 0
 
@@ -185,7 +176,7 @@ def test_ucs_and_astar_same_cost_on_random_maps() -> None:
         results = {algo: search(grid, start, goal, algo) for algo in ALL_ALGOS}
 
         found_flags = {r.found for r in results.values()}
-        assert len(found_flags) == 1, f"Seed {seed}: các thuật toán bất đồng về found: {results}"
+        assert len(found_flags) == 1, f"seed={seed}"
 
         res_ucs = results["ucs"]
         res_astar = results["astar"]
@@ -214,7 +205,6 @@ def test_ucs_and_astar_same_cost_on_random_maps() -> None:
 
 
 def test_demo_map_depot_to_task_a(energy_instance: Instance, demo_grid: Grid) -> None:
-    """Bản đồ demo (đặc tả §12.1): depot (3,4) -> A (7,4): BFS 4 bước/12, UCS & A* 8 bước/8."""
     start = energy_instance.depot
     goal = energy_instance.task("A").pickup
     assert start == (3, 4)
@@ -241,7 +231,6 @@ def test_demo_map_depot_to_task_a(energy_instance: Instance, demo_grid: Grid) ->
 
 
 def test_figure2_map_depot_to_task_a(figure2_instance: Instance) -> None:
-    """Bản đồ Figure 2: depot (0,0) -> A (0,4): BFS 4 bước/12; UCS và A* 8 bước/8."""
     grid = Grid.from_instance(figure2_instance)
     start = figure2_instance.depot
     goal = figure2_instance.task("A").pickup
@@ -267,7 +256,6 @@ def test_figure2_map_depot_to_task_a(figure2_instance: Instance) -> None:
 
 @pytest.mark.parametrize("algo", ALL_ALGOS)
 def test_determinism_repeated_runs(energy_instance: Instance, demo_grid: Grid, algo: str) -> None:
-    """Chạy lặp lại cùng thuật toán trên cùng đầu vào cho path và expanded giống hệt nhau (R5)."""
     start = energy_instance.depot
     goal = energy_instance.task("D").pickup
 
@@ -282,14 +270,12 @@ def test_determinism_repeated_runs(energy_instance: Instance, demo_grid: Grid, a
 
 
 def test_unknown_algorithm_raises_value_error(demo_grid: Grid) -> None:
-    """Tên thuật toán lạ ném ValueError liệt kê các tên hợp lệ."""
     assert tuple(ALGORITHMS) == ALL_ALGOS
     with pytest.raises(ValueError, match="bfs"):
         search(demo_grid, (3, 4), (7, 4), "foo")
 
 
 def test_heuristic_and_path_cost_helpers(demo_grid: Grid) -> None:
-    """Kiểm tra hàm phụ trợ manhattan, heuristic và path_cost."""
     assert manhattan((3, 4), (7, 4)) == 4
     assert heuristic(demo_grid, (3, 4), (7, 4)) == 4 * demo_grid.min_tau
     assert path_cost(demo_grid, ()) == 0

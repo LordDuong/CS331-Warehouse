@@ -1,10 +1,4 @@
-"""Bộ duyệt vét cạn và kiểm chứng lịch độc lập cho Base + pin (đặc tả §8.1–§8.2, ARCHITECTURE §7).
-
-Oracle độc lập: chỉ import thư viện chuẩn Python và ``warehouse.models``; tuyệt đối KHÔNG import
-``warehouse.battery``, ``warehouse.scheduling_energy`` hay ``warehouse.planner`` (được kiểm tra
-bằng AST trong ``tests/test_architecture.py``). Toàn bộ công thức chi phí hoạt động và hàm chuyển
-pin được cài đặt lại trực tiếp từ đặc tả §8.1–§8.2 để đối chiếu chéo với mô-đun M5.
-"""
+"""Independent brute-force solver for small Extended instances."""
 
 from __future__ import annotations
 
@@ -12,13 +6,13 @@ from collections import defaultdict
 
 from warehouse.models import Instance, LegTable, Robot
 
-ActivityTuple = tuple[str, str | None, str | None]  # (kind, task_id, station_id)
+ActivityTuple = tuple[str, str | None, str | None]
 Schedule = dict[tuple[str, int], ActivityTuple]
 _RobotSeq = tuple[tuple[ActivityTuple, ...], frozenset[str], dict[str, int]]
 
 
 def _leg_cost(legs: LegTable, u: str, v: str) -> tuple[int, int] | None:
-    """Tra cứu ``(T(u, v), E(u, v))`` từ bảng chặng; ``None`` nếu chặng không tới được (§6)."""
+    """Return the time and energy of a leg, or ``None`` if unreachable."""
     leg = legs.get((u, v))
     if leg is None or leg.time is None or leg.energy is None:
         return None
@@ -31,7 +25,7 @@ def _local_activity_cost(
     station_id: str | None,
     legs: LegTable,
 ) -> tuple[int, int | None, int] | None:
-    """Tính trực tiếp ``(τ_a, E₁, E₂)`` theo bảng đặc tả §8.1; ``None`` nếu có chặng đứt."""
+    """Compute an activity's time and energies directly from the legs."""
     if kind == "idle":
         return 0, None, 0
 
@@ -91,12 +85,9 @@ def _local_transition(
     rho: int,
     mu: int,
 ) -> tuple[bool, int | None, str | None]:
-    """Áp dụng trực tiếp công thức hàm chuyển pin ``F_a(b)`` của đặc tả §8.2.
-
-    Trả về ``(feasible, b_end, reason)`` với ``reason`` mô tả lý do không khả thi nếu có.
-    """
+    """Apply an activity's battery change directly."""
     if tau > slot_len:
-        return False, None, f"thời gian di chuyển τ={tau} vượt độ dài slot L={slot_len}"
+        return False, None, f"travel time τ={tau} exceeds slot length L={slot_len}"
 
     if kind == "idle":
         return True, b, None
@@ -104,20 +95,20 @@ def _local_transition(
     if kind == "direct":
         b_end = b - e2
         if b_end < mu:
-            return False, None, f"pin về depot {b_end} < μ={mu} (b={b}, E={e2})"
+            return False, None, f"battery at the depot {b_end} < μ={mu} (b={b}, E={e2})"
         return True, b_end, None
 
     assert e1 is not None
     b1 = b - e1
     if b1 < mu:
-        return False, None, f"pin tới trạm b1={b1} < μ={mu} (b={b}, E1={e1})"
+        return False, None, f"battery at the station b1={b1} < μ={mu} (b={b}, E1={e1})"
 
     need_full = 0 if b1 >= b_max else (b_max - b1 + rho - 1) // rho
     delta = min(need_full, slot_len - tau)
     b2 = min(b_max, b1 + rho * delta)
     b_end = b2 - e2
     if b_end < mu:
-        return False, None, f"pin về depot b'={b_end} < μ={mu} (b2={b2}, E2={e2})"
+        return False, None, f"battery at the depot b'={b_end} < μ={mu} (b2={b2}, E2={e2})"
     return True, b_end, None
 
 
@@ -127,7 +118,7 @@ def _enumerate_robot_sequences(
     active_station_ids: tuple[str, ...],
     cost_map: dict[ActivityTuple, tuple[int, int | None, int]],
 ) -> list[_RobotSeq]:
-    """Liệt kê toàn bộ chuỗi hoạt động khả thi về pin của một robot qua slot 1..m (§8.1–§8.2)."""
+    """List every battery-feasible activity sequence of one robot."""
     assert instance.energy is not None
     assert robot.B_max is not None and robot.b0 is not None
     b_max = robot.B_max
@@ -137,7 +128,6 @@ def _enumerate_robot_sequences(
     refill = instance.energy.refill
     m = instance.m
 
-    # Tiền xử lý các hoạt động ứng viên theo từng slot (tôn trọng available, eligible, window).
     slot_candidates: list[list[ActivityTuple]] = []
     for slot in range(1, m + 1):
         if slot not in robot.available:
@@ -199,7 +189,7 @@ def _enumerate_robot_sequences(
 
 
 def _precedence_ok(instance: Instance, task_slot: dict[str, int]) -> bool:
-    """Kiểm tra mọi quan hệ thứ tự ``u ∈ t.after`` đều thỏa ``slot(u) < slot(t)`` (§8.5)."""
+    """Check that every task comes after its predecessors."""
     for task in instance.tasks:
         t_slot = task_slot[task.id]
         for pred_id in task.after:
@@ -214,32 +204,28 @@ def brute_force(
     *,
     drop_station: bool = False,
 ) -> tuple[str, Schedule | None]:
-    """Duyệt vét cạn toàn bộ tổ hợp lịch hợp lệ cho instance cỡ nhỏ (đặc tả §8, MS08 §4.3).
-
-    Chỉ chấp nhận instance nhỏ (≤ 2 robot, ≤ 3 slot, ≤ 3 task, ≤ 2 trạm đang bật) với cấu hình
-    pin đang bật. Trả về ``("solved", schedule)`` cho tổ hợp hợp lệ đầu tiên với
-    ``schedule[(robot_id, slot)] = (kind, task_id, station_id)``, hoặc ``("infeasible", None)``.
-    """
+    """List every valid schedule of a small instance."""
     assert instance.energy is not None and instance.energy.enabled, (
-        "brute_force yêu cầu instance đã bật cấu hình pin (energy.enabled=True)."
+        "brute_force needs an instance with batteries enabled."
     )
     active_stations = instance.active_stations()
     assert len(instance.robots) <= 2, (
-        f"brute_force chỉ hỗ trợ ≤ 2 robot, nhận {len(instance.robots)}."
+        f"brute_force supports at most 2 robots, got {len(instance.robots)}."
     )
-    assert instance.m <= 3, f"brute_force chỉ hỗ trợ ≤ 3 slot, nhận {instance.m}."
-    assert len(instance.tasks) <= 3, f"brute_force chỉ hỗ trợ ≤ 3 task, nhận {len(instance.tasks)}."
+    assert instance.m <= 3, f"brute_force supports at most 3 slots, got {instance.m}."
+    assert len(instance.tasks) <= 3, (
+        f"brute_force supports at most 3 tasks, got {len(instance.tasks)}."
+    )
     assert len(active_stations) <= 2, (
-        f"brute_force chỉ hỗ trợ ≤ 2 trạm đang bật, nhận {len(active_stations)}."
+        f"brute_force supports at most 2 active stations, got {len(active_stations)}."
     )
     for robot in instance.robots:
         assert robot.B_max is not None and robot.b0 is not None, (
-            f"Robot '{robot.id}' thiếu B_max hoặc b0."
+            f"Robot '{robot.id}' has no B_max or b0."
         )
 
     active_station_ids = tuple(s.id for s in active_stations)
 
-    # Tính một lần (τ, E1, E2) cho mọi hoạt động có thể xuất hiện bằng công thức cục bộ.
     cost_map: dict[ActivityTuple, tuple[int, int | None, int]] = {}
     all_acts: list[ActivityTuple] = [("idle", None, None)]
     for sid in active_station_ids:
@@ -279,7 +265,6 @@ def brute_force(
             return "solved", schedule
         return "infeasible", None
 
-    # n_robots == 2: lập chỉ mục chuỗi của robot 2 theo tập task mà nó hoàn thành.
     r0, r1 = instance.robots[0], instance.robots[1]
     r1_by_tasks: dict[frozenset[str], list[_RobotSeq]] = defaultdict(list)
     for seq1 in robot_seqs[1]:
@@ -321,15 +306,10 @@ def check_schedule(
     *,
     drop_station: bool = False,
 ) -> list[str]:
-    """Kiểm tra độc lập tính hợp lệ của một lịch ``schedule[(r, j)] = (kind, task, station)``.
-
-    Dùng đúng công thức cục bộ của đặc tả §8.1–§8.2 (không import ``battery`` hay
-    ``scheduling_energy``). Trả về danh sách rỗng ``[]`` nếu lịch thỏa mọi ràng buộc, ngược lại
-    liệt kê toàn bộ vi phạm tìm thấy bằng tiếng Việt.
-    """
+    """Check a schedule independently of the solver."""
     errors: list[str] = []
     if instance.energy is None or not instance.energy.enabled:
-        return ["Instance chưa bật cấu hình pin (energy.enabled=True)."]
+        return ["Batteries are not enabled in the instance."]
 
     energy = instance.energy
     rho = energy.rho
@@ -345,14 +325,13 @@ def check_schedule(
     missing_keys = sorted(expected_keys - actual_keys)
     extra_keys = sorted(actual_keys - expected_keys)
     if missing_keys:
-        errors.append(f"Lịch thiếu các cặp (robot, slot): {missing_keys}.")
+        errors.append(f"Missing (robot, slot) pairs: {missing_keys}.")
     if extra_keys:
-        errors.append(f"Lịch chứa các cặp (robot, slot) không hợp lệ: {extra_keys}.")
+        errors.append(f"Invalid (robot, slot) pairs: {extra_keys}.")
 
     task_occurrences: dict[str, list[tuple[str, int]]] = {task.id: [] for task in instance.tasks}
     station_usage_by_slot: dict[int, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
 
-    # Kiểm tra cấu trúc từng ô (robot, slot), tính sẵn sàng, điều kiện task, cửa sổ và dùng trạm.
     for robot in instance.robots:
         for slot in range(1, m + 1):
             key = (robot.id, slot)
@@ -360,27 +339,25 @@ def check_schedule(
                 continue
             entry = schedule[key]
             if not isinstance(entry, tuple) or len(entry) != 3:
-                errors.append(f"Mục {key} phải là bộ 3 (kind, task, station), nhận {entry!r}.")
+                errors.append(f"Entry {key} must be (kind, task, station), got {entry!r}.")
                 continue
             kind, task_id, station_id = entry
 
             if kind == "idle":
                 if task_id is not None or station_id is not None:
-                    errors.append(f"{key}: hoạt động 'idle' không được có task hoặc station.")
+                    errors.append(f"{key}: 'idle' must have no task and no station.")
                 continue
 
             if slot not in robot.available:
                 errors.append(
-                    f"{key}: robot '{robot.id}' không sẵn sàng ở slot {slot} nhưng làm '{kind}'."
+                    f"{key}: robot '{robot.id}' is not available in slot {slot} but does '{kind}'."
                 )
 
             if kind == "charge":
                 if task_id is not None:
-                    errors.append(f"{key}: hoạt động 'charge' không được có task ({task_id!r}).")
+                    errors.append(f"{key}: 'charge' must have no task ({task_id!r}).")
                 if station_id not in active_station_ids:
-                    errors.append(
-                        f"{key}: trạm sạc '{station_id}' không hoạt động hoặc không tồn tại."
-                    )
+                    errors.append(f"{key}: station '{station_id}' is off or does not exist.")
                 else:
                     assert station_id is not None
                     station_usage_by_slot[slot][station_id].append(robot.id)
@@ -388,74 +365,68 @@ def check_schedule(
 
             if kind in ("direct", "pre", "post"):
                 if task_id not in task_by_id:
-                    errors.append(f"{key}: task '{task_id}' không tồn tại.")
+                    errors.append(f"{key}: task '{task_id}' does not exist.")
                 else:
                     assert task_id is not None
                     task = task_by_id[task_id]
                     task_occurrences[task_id].append(key)
                     if robot.id not in task.eligible:
                         errors.append(
-                            f"{key}: robot '{robot.id}' không đủ điều kiện làm task '{task_id}'."
+                            f"{key}: robot '{robot.id}' is not eligible for task '{task_id}'."
                         )
                     if not (task.window[0] <= slot <= task.window[1]):
                         errors.append(
-                            f"{key}: slot {slot} nằm ngoài cửa sổ {task.window} "
-                            f"của task '{task_id}'."
+                            f"{key}: slot {slot} is outside the window {task.window} "
+                            f"of task '{task_id}'."
                         )
 
                 if kind == "direct":
                     if station_id is not None:
-                        errors.append(
-                            f"{key}: chế độ 'direct' không được ghé trạm ({station_id!r})."
-                        )
+                        errors.append(f"{key}: 'direct' must not visit a station ({station_id!r}).")
                 else:
                     if station_id not in active_station_ids:
                         errors.append(
-                            f"{key}: chế độ '{kind}' dùng trạm '{station_id}' "
-                            "không hoạt động hoặc không tồn tại."
+                            f"{key}: '{kind}' uses station '{station_id}', "
+                            "which is off or does not exist."
                         )
                     else:
                         assert station_id is not None
                         station_usage_by_slot[slot][station_id].append(robot.id)
                 continue
 
-            errors.append(f"{key}: loại hoạt động không hợp lệ '{kind}'.")
+            errors.append(f"{key}: invalid activity '{kind}'.")
 
-    # Kiểm tra mỗi task xuất hiện đúng một lần.
     task_slot: dict[str, int] = {}
     for task_id, occs in task_occurrences.items():
         if len(occs) == 0:
-            errors.append(f"Task '{task_id}' chưa được gán trong lịch.")
+            errors.append(f"Task '{task_id}' is not in the schedule.")
         elif len(occs) > 1:
-            errors.append(f"Task '{task_id}' bị gán trùng nhiều lần tại {occs}.")
+            errors.append(f"Task '{task_id}' is assigned more than once, at {occs}.")
         else:
             task_slot[task_id] = occs[0][1]
 
-    # Kiểm tra thứ tự ưu tiên C2.
     for task in instance.tasks:
         if task.id not in task_slot:
             continue
         for pred_id in task.after:
             if pred_id in task_slot and task_slot[pred_id] >= task_slot[task.id]:
                 errors.append(
-                    f"Vi phạm thứ tự C2: task '{pred_id}' (slot {task_slot[pred_id]}) "
-                    f"phải trước task '{task.id}' (slot {task_slot[task.id]})."
+                    f"Precedence broken: task '{pred_id}' (slot {task_slot[pred_id]}) "
+                    f"must come before task '{task.id}' (slot {task_slot[task.id]})."
                 )
 
-    # Kiểm tra độc quyền trạm sạc C4 (trừ khi drop_station=True).
     if not drop_station:
         for slot, by_station in sorted(station_usage_by_slot.items()):
             for station_id, robots_using in sorted(by_station.items()):
                 if len(robots_using) > 1:
                     errors.append(
-                        f"Vi phạm C4 ở slot {slot}: trạm '{station_id}' "
-                        f"bị dùng chung bởi {robots_using}."
+                        f"Station conflict in slot {slot}: '{station_id}' "
+                        f"is shared by {robots_using}."
                     )
 
-    # Kiểm tra chuỗi pin C5 và thời gian slot U2 cho từng robot bằng công thức cục bộ.
     for robot_id, robot in robot_by_id.items():
         if robot.B_max is None or robot.b0 is None:
-            errors.append(f"Robot '{robot_id}' thiếu B_max hoặc b0.")
+            errors.append(f"Robot '{robot_id}' has no B_max or b0.")
             continue
         b_max = robot.B_max
         b = robot.b0
@@ -478,14 +449,14 @@ def check_schedule(
                 b = b_max
             computed = _local_activity_cost(kind, task_id, station_id, legs)
             if computed is None:
-                errors.append(f"{key}: hoạt động {entry} chứa chặng không tới được.")
+                errors.append(f"{key}: activity {entry} has an unreachable leg.")
                 break
             tau, e1, e2 = computed
             ok, b_next, reason = _local_transition(
                 kind, tau, e1, e2, b, instance.slots[slot - 1], b_max, rho, mu
             )
             if not ok or b_next is None:
-                errors.append(f"{key}: vi phạm pin/thời gian ở hoạt động {entry} ({reason}).")
+                errors.append(f"{key}: battery or time rule broken by {entry} ({reason}).")
                 break
             b = b_next
 

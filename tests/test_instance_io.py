@@ -1,4 +1,4 @@
-"""Kiểm thử đọc, ghi, áp dụng mặc định và kiểm tra hợp lệ trong warehouse/instance_io.py."""
+"""Tests for loading, saving and validating instances."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from warehouse.models import Instance
 
 
 def _valid_energy_dict() -> dict[str, Any]:
-    """Tạo một dict instance có pin hợp lệ nhỏ gọn để biến đổi trong các ca kiểm lỗi."""
+    """Return a small valid instance with batteries."""
     return {
         "name": "sample",
         "grid": [
@@ -60,7 +60,6 @@ def test_load_all_four_data_files(
     figure2_instance: Instance,
     legacy_instance: Instance,
 ) -> None:
-    """Cả bốn file JSON trong data/ đọc được và có cấu trúc đúng kỳ vọng."""
     assert energy_instance.name == "assignment_energy"
     assert energy_instance.m == 3
     assert energy_instance.slots == (16, 12, 16)
@@ -99,7 +98,6 @@ def test_load_all_four_data_files(
     ],
 )
 def test_round_trip_and_canonical_dumps(filename: str, tmp_path: Path) -> None:
-    """Kiểm tra vòng tròn from_dict(to_dict), save→load và tính ổn định của dumps."""
     path = DATA_DIR / filename
     inst1 = load(path)
     inst2 = load(path)
@@ -115,7 +113,6 @@ def test_round_trip_and_canonical_dumps(filename: str, tmp_path: Path) -> None:
 
 
 def test_defaults_applied_to_minimal_dict() -> None:
-    """Dict tối giản tự điền đầy đủ terrain, cost, available, eligible, window, after."""
     raw: dict[str, Any] = {
         "name": "minimal",
         "grid": ["...", "..."],
@@ -128,7 +125,7 @@ def test_defaults_applied_to_minimal_dict() -> None:
     assert validate(raw) == []
     inst = from_dict(raw)
 
-    assert raw == snapshot  # không làm thay đổi dict đầu vào
+    assert raw == snapshot
     assert dict(inst.terrain) == DEFAULT_TERRAIN
     assert dict(inst.cost) == DEFAULT_COST
     assert inst.robot("R1").available == frozenset({1, 2})
@@ -142,7 +139,6 @@ def test_defaults_applied_to_minimal_dict() -> None:
 
 
 def test_energy_disabled_without_robot_battery_loads_fine() -> None:
-    """energy.enabled=false với robot không khai báo B_max/b0 vẫn nạp hợp lệ và giữ trạm."""
     data = _valid_energy_dict()
     data["energy"]["enabled"] = False
     data["robots"] = [{"id": "R1"}, {"id": "R2"}]
@@ -159,16 +155,12 @@ def test_energy_disabled_without_robot_battery_loads_fine() -> None:
 
 
 def test_precedence_cycle_is_allowed_by_loader() -> None:
-    """Chu trình thứ tự (A sau B, B sau A) không phải lỗi loader (ARCHITECTURE §5.1)."""
     data = _valid_energy_dict()
     data["tasks"][0]["after"] = ["B"]
     data["tasks"][1]["after"] = ["A"]
     inst = from_dict(data)
     assert inst.task("A").after == ("B",)
     assert inst.task("B").after == ("A",)
-
-
-# --- Các ca kiểm thử đầu vào bị từ chối (một ca cho mỗi lỗi) ---
 
 
 def test_reject_non_rectangular_grid() -> None:
@@ -347,12 +339,11 @@ def test_reject_cell_with_three_numbers() -> None:
 
 
 def test_multiple_errors_reported_together() -> None:
-    """Nhiều lỗi trong cùng một đầu vào đều được gom vào một InstanceError duy nhất."""
     data = _valid_energy_dict()
-    data["depot"] = [1, 1]  # kệ
-    data["slots"] = [0, 12, 14]  # slot 1 bằng 0
-    data["energy"]["rho"] = 0  # rho không hợp lệ
-    data["tasks"][0]["window"] = [3, 1]  # window ngược
+    data["depot"] = [1, 1]
+    data["slots"] = [0, 12, 14]
+    data["energy"]["rho"] = 0
+    data["tasks"][0]["window"] = [3, 1]
 
     with pytest.raises(InstanceError) as exc_info:
         from_dict(data)
@@ -366,11 +357,8 @@ def test_multiple_errors_reported_together() -> None:
     assert "window" in message
 
 
-# --- Hồi quy Fix round 1: kiểm tra rho và mu ngay cả khi energy.enabled=False ---
-
-
 def _disabled_energy_dict() -> dict[str, Any]:
-    """Tạo dict có energy.enabled=False và robot không khai báo pin."""
+    """Return an instance with batteries disabled."""
     data = _valid_energy_dict()
     data["energy"]["enabled"] = False
     data["robots"] = [{"id": "R1"}, {"id": "R2"}]

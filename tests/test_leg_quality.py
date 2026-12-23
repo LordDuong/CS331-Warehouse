@@ -1,4 +1,4 @@
-"""Kiểm thử ``ui/leg_quality.py``: chất lượng bảng chặng (C17) và so sánh 5 thuật toán (TV1)."""
+"""Tests for leg quality and the five-algorithm comparison."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from warehouse.search import build_leg_table
 
 
 def test_ucs_and_astar_zero_extra_minutes_and_no_triangle_violations_on_seeds_0_39() -> None:
-    """UCS và A* luôn có extra_minutes == 0 và 0 vi phạm bất đẳng thức tam giác (seed 0–39)."""
     for seed in range(40):
         inst = generator.energy_instance(seed, n_stations=2)
         opt_legs = build_leg_table(inst, "astar")
@@ -28,7 +27,6 @@ def test_ucs_and_astar_zero_extra_minutes_and_no_triangle_violations_on_seeds_0_
 
 
 def test_triangle_violation_instance_counts_match_architecture_11_1() -> None:
-    """Seed 0–39 (2 trạm): số kho có ≥ 1 vi phạm khớp §11.1 (BFS 15, DFS 19, Greedy 20, UCS 0)."""
     counts = {algo: 0 for algo in ("bfs", "dfs", "greedy", "ucs")}
     for seed in range(40):
         inst = generator.energy_instance(seed, n_stations=2)
@@ -44,7 +42,6 @@ def test_triangle_violation_instance_counts_match_architecture_11_1() -> None:
 
 
 def test_compare_plans_returns_keys_in_algo_order() -> None:
-    """compare_plans trả về đúng thứ tự khóa ALGO_ORDER cho cả Base và Base + pin."""
     base_plans = compare_plans(base_default(), "base", "bt_mrv_fc", 10.0)
     assert tuple(base_plans.keys()) == ALGO_ORDER
 
@@ -59,7 +56,6 @@ def test_compare_plans_returns_keys_in_algo_order() -> None:
 
 
 def test_plan_summary_row_keys_and_unsolved_none_rule() -> None:
-    """plan_summary_row đủ khóa JSON-safe và trả None cho các trường lời giải khi chưa giải được."""
     inst = energy_default()
     opt_legs = build_leg_table(inst, "astar")
     plans = compare_plans(inst, "energy", "bt_mrv_fc", 10.0)
@@ -88,7 +84,6 @@ def test_plan_summary_row_keys_and_unsolved_none_rule() -> None:
         q = leg_quality(inst, plan.legs, algo, optimal_legs=opt_legs)
         row = plan_summary_row(inst, "energy", algo, plan, q)
         assert set(row.keys()) == expected_keys
-        # An toàn JSON
         assert json.loads(json.dumps(row, ensure_ascii=False)) == row
 
         if plan.status == "solved":

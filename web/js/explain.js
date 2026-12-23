@@ -1,8 +1,6 @@
-/**
- * Hệ thống giải thích thuật ngữ: tooltip ngắn khi rê chuột và ngăn kéo chi tiết khi bấm
- * vào bất kỳ phần tử nào mang thuộc tính ``data-explain="<key>"`` (MS15 §4.5).
- */
+// Glossary tooltips and side panel.
 
+// Escape text for HTML.
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -11,6 +9,7 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+// Show a short tooltip on hover and the full entry on click.
 export class GlossaryController {
   constructor() {
     this.glossary = {};
@@ -88,7 +87,6 @@ export class GlossaryController {
     document.addEventListener("click", (ev) => {
       const target = ev.target && ev.target.closest ? ev.target.closest("[data-explain]") : null;
       if (!target) return;
-      // Không chặn checkbox/input nằm bên trong nhãn; chỉ chặn điều hướng mặc định của liên kết
       if (target.tagName === "A") ev.preventDefault();
       const key = target.getAttribute("data-explain");
       if (this.glossary[key]) {

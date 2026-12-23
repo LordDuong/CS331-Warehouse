@@ -1,11 +1,4 @@
-"""Cầu nối JSON duy nhất giữa trang web HTML/JS và lõi Python ``warehouse`` (MS15 §4.2, MS16 §4.3).
-
-Module này chạy bên trong Pyodide với tên top-level ``bridge`` và trong bộ kiểm thử CPython
-với tên ``web.bridge``. Chỉ import thư viện chuẩn Python, ``warehouse.*``, ``ui.validation``,
-``ui.timeline`` và ``ui.leg_quality`` (quy tắc R1, R7). Mọi hàm công khai nhận tham số nguyên
-thủy và trả về chuỗi JSON UTF-8 có cờ ``"ok": true | false``, không bao giờ ném ngoại lệ sang
-JavaScript.
-"""
+"""JSON functions that the web page calls in the Python core."""
 
 from __future__ import annotations
 
@@ -48,22 +41,22 @@ _MODE_LABELS: dict[str, str] = {
 
 
 def _dumps(payload: dict[str, Any]) -> str:
-    """Tuần tự hóa từ điển kết quả sang chuỗi JSON giữ nguyên ký tự Unicode (MS15 §4.2)."""
+    """Convert a result to a JSON string."""
     return json.dumps(payload, ensure_ascii=False)
 
 
 def _count(n: int, noun: str) -> str:
-    """Ghép số lượng với danh từ tiếng Anh, thêm "s" khi khác 1."""
+    """Return a number with its noun, plural when needed."""
     return f"{n} {noun}" if n == 1 else f"{n} {noun}s"
 
 
 def _error(message: str) -> str:
-    """Đóng gói phản hồi lỗi chuẩn ``{"ok": false, "error": ...}`` gửi về JavaScript."""
+    """Return a JSON error reply."""
     return _dumps({"ok": False, "error": message})
 
 
 def _to_cell(raw: Any, label: str) -> Cell:
-    """Chuyển tọa độ ``[row, col]`` từ JSON sang tuple ``(int, int)`` trước khi gọi lõi."""
+    """Convert ``[row, col]`` to a cell."""
     if not isinstance(raw, (list, tuple)) or len(raw) != 2:
         raise ValueError(f"Coordinate {label} must be a [row, column] pair, got {raw!r}.")
     r, c = raw[0], raw[1]
@@ -78,7 +71,7 @@ def _to_cell(raw: Any, label: str) -> Cell:
 
 
 def _serialize_step(step: DemoStep, default_inst: Instance) -> dict[str, Any]:
-    """Chuyển một ``DemoStep`` và instance sau khi áp dụng sang dict JSON (MS15 §4.2)."""
+    """Convert a demo step to a dictionary."""
     applied = step.apply(default_inst)
     return {
         "id": step.id,
@@ -93,7 +86,7 @@ def _serialize_step(step: DemoStep, default_inst: Instance) -> dict[str, Any]:
 
 
 def demo_catalog() -> str:
-    """Trả về danh mục kịch bản demo Base (5 bước) và Base + pin (7 bước) dạng JSON (MS15 §4.2)."""
+    """Return the demo steps of both problems."""
     try:
         base_inst = base_default()
         energy_inst = energy_default()
@@ -115,7 +108,7 @@ def demo_catalog() -> str:
 
 
 def check_instance(instance_json: str) -> str:
-    """Kiểm tra tính hợp lệ của chuỗi JSON instance bằng bộ nạp ``instance_io`` (MS15 §4.2)."""
+    """Validate an instance."""
     try:
         instance_io.loads(instance_json)
         return _dumps({"ok": True})
@@ -126,17 +119,7 @@ def check_instance(instance_json: str) -> str:
 
 
 def _build_events(instance: Instance, mode: str, plan_obj: Plan) -> dict[str, list[dict[str, Any]]]:
-    """Dựng chuỗi sự kiện theo thời gian cho từng robot để hoạt hình và biểu đồ pin (MS15 §4.2.1).
-
-    Với mỗi robot và mỗi slot ``j = 1..m`` bắt đầu tại ``T_j``:
-    1. Phát ``"start"`` tại ``depot`` với mức pin ``row.battery_start`` (``None`` ở Base).
-    2. Nếu ``idle``: dừng slot tại đây.
-    3. Với từng ô ``cells[i]`` (``i ≥ 1``): cộng ``τ(cell)``, trừ ``e(cell)`` (nếu có pin), phát
-       ``"pickup"`` ở lần đầu tới ô lấy hàng của task hoặc ``"move"``. Khi ``i == route.charge_at``
-       và ``row.charge_minutes > 0``: phát từng phút ``"charge"`` (``t += 1``,
-       ``battery = min(B_max, battery + ρ)``).
-    4. Sau ô cuối cùng: phát ``"end"`` tại cùng thời điểm ``t`` và ô cuối (depot).
-    """
+    """Build the timeline of each robot for the replay and battery chart."""
     events_by_robot: dict[str, list[dict[str, Any]]] = {r.id: [] for r in instance.robots}
     if plan_obj.status != "solved":
         return events_by_robot
@@ -240,7 +223,7 @@ def _build_events(instance: Instance, mode: str, plan_obj: Plan) -> dict[str, li
 
 
 def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[str, str]]:
-    """Tạo danh sách câu giải thích tiếng Anh tất định cho bảng 'Vì sao?' (MS15 §4.2.2)."""
+    """Build the sentences of the "Why?" panel."""
     items: list[dict[str, str]] = []
 
     status_label = _STATUS_LABELS.get(plan_obj.status, plan_obj.status)
@@ -352,7 +335,7 @@ def _build_explain(instance: Instance, mode: str, plan_obj: Plan) -> list[dict[s
 
 
 def _validate_plan_params(mode: str, time_limit_s: float) -> float:
-    """Kiểm tra ``mode`` và ``time_limit_s`` dùng chung cho ``plan`` và so sánh 5 thuật toán."""
+    """Check the mode and the time limit."""
     if mode not in ("base", "energy"):
         raise ValueError(f"Invalid planning mode: '{mode}'. Choose 'base' or 'energy'.")
     if isinstance(time_limit_s, bool) or not isinstance(time_limit_s, (int, float)):
@@ -364,7 +347,7 @@ def _validate_plan_params(mode: str, time_limit_s: float) -> float:
 
 
 def _serialize_timetable(plan_obj: Plan) -> list[dict[str, Any]]:
-    """Chuyển ``plan_obj.timetable`` sang danh sách dict JSON."""
+    """Convert the timetable to dictionaries."""
     return [
         {
             "slot": row.slot,
@@ -384,7 +367,7 @@ def _serialize_timetable(plan_obj: Plan) -> list[dict[str, Any]]:
 
 
 def _serialize_routes(plan_obj: Plan) -> list[dict[str, Any]]:
-    """Chuyển ``plan_obj.routes`` sang định dạng JSON dùng chung cho ``renderWarehouseGrid``."""
+    """Convert the routes to dictionaries."""
     return [
         {
             "robot": row.robot,
@@ -398,7 +381,7 @@ def _serialize_routes(plan_obj: Plan) -> list[dict[str, Any]]:
 
 
 def _serialize_outward_paths(instance: Instance, plan_obj: Plan) -> dict[str, list[list[int]]]:
-    """Trích đường đi chiều đi ``depot → task`` cho từng task từ bảng chặng."""
+    """Return the path from the depot to each task."""
     outward_paths: dict[str, list[list[int]]] = {}
     for task in instance.tasks:
         leg = plan_obj.legs.get(("depot", task.id))
@@ -414,11 +397,7 @@ def plan(
     method: str,
     time_limit_s: float,
 ) -> str:
-    """Chạy lập lịch Base hoặc Base + pin và trả về đầy đủ bảng, lộ trình, sự kiện, giải thích.
-
-    Thực hiện MS15 §4.2, MS16 §4.3 và quy ước C12 sửa đổi + C17: luôn chạy đúng thuật toán
-    ``algo`` người dùng chọn (không tự đổi sang A*) và đính kèm ``leg_quality``.
-    """
+    """Make a plan and return its tables, routes, events and explanations."""
     try:
         limit = _validate_plan_params(mode, time_limit_s)
         if algo not in ALGORITHMS:
@@ -518,7 +497,7 @@ def compare_plan_algorithms(
     method: str,
     time_limit_s: float,
 ) -> str:
-    """So sánh kết quả lập lịch của cả 5 thuật toán trên cùng kho và trả kèm lộ trình (C17)."""
+    """Compare the plans made with the five search algorithms."""
     try:
         limit = _validate_plan_params(mode, time_limit_s)
         instance = instance_io.loads(instance_json)
@@ -559,7 +538,7 @@ def compare_plan_algorithms(
 
 
 def _compare_search_impl(case_data: dict[str, Any], with_trace: bool) -> dict[str, Any]:
-    """Chạy cả 5 thuật toán trên một ca tìm đường và kiểm tra nhất quán khi bật trace."""
+    """Run the five algorithms on one search case."""
     if not isinstance(case_data, dict):
         raise ValueError("The search case must be a JSON object (dict).")
 
@@ -608,11 +587,7 @@ def _compare_search_impl(case_data: dict[str, Any], with_trace: bool) -> dict[st
 
 
 def compare_search(case_json: str, with_trace: bool) -> str:
-    """So sánh 5 thuật toán BFS/DFS/UCS/Greedy/A* và ghi trace tùy chọn (MS15 §4.2, C16).
-
-    ``time_ms`` luôn lấy từ lượt chạy không gắn ``trace``; khi ``with_trace=True``, chạy thêm
-    lượt thứ hai gắn ``trace`` và kiểm tra mọi chỉ số đường đi/mở rộng khớp tuyệt đối.
-    """
+    """Compare the five algorithms and optionally record their steps."""
     try:
         case_data = json.loads(case_json)
         return _dumps(_compare_search_impl(case_data, bool(with_trace)))
@@ -629,7 +604,7 @@ def random_search_case(
     seed: int,
     walled: bool,
 ) -> str:
-    """Sinh ca tìm đường ngẫu nhiên Exp 1 dùng cùng bộ sinh với ``ui/route_panel`` (MS15 §4.2)."""
+    """Generate a random search case."""
     try:
         size_i = int(size)
         density_f = float(density)
@@ -677,7 +652,7 @@ def random_instance(
     n_slots: int,
     n_stations: int,
 ) -> str:
-    """Sinh instance ngẫu nhiên Base hoặc Base + pin tất định theo seed (MS15 §4.2, §5.8)."""
+    """Generate a random instance."""
     try:
         seed_i = int(seed)
         size_i = int(size)
@@ -723,7 +698,7 @@ def _run_energy_path_entry(
     prune_dominance: bool,
     b_max: int | None = None,
 ) -> dict[str, Any]:
-    """Chạy một lượt ``energy_search`` và trả về từ điển kết quả dùng chung (MS16 §4.3)."""
+    """Run one battery search and convert its result."""
     res = energy_search(
         instance,
         (int(start_r), int(start_c)),
@@ -761,7 +736,7 @@ def energy_path(
     prune_dominance: bool,
     b_max: int | None = None,
 ) -> str:
-    """Chạy truy vấn độc lập 'Tìm đường có pin' trên không gian ``(ô, pin)`` (đặc tả §7, §4.2)."""
+    """Find one path with a battery."""
     try:
         instance = instance_io.loads(instance_json)
         entry = _run_energy_path_entry(
@@ -792,7 +767,7 @@ def compare_energy_paths(
     prune_dominance: bool,
     b_max: int | None = None,
 ) -> str:
-    """Chạy truy vấn 1b 'Tìm đường có pin' cho cả 5 thuật toán theo ``ALGO_ORDER`` (MS16 §4.3)."""
+    """Compare the five algorithms on a battery search."""
     try:
         instance = instance_io.loads(instance_json)
         rows = [
@@ -816,7 +791,7 @@ def compare_energy_paths(
 
 
 def energy_layer(instance_json: str) -> str:
-    """Tính ma trận 2D năng lượng tối thiểu tới trạm sạc đang bật gần nhất (đặc tả §7, §4.2)."""
+    """Return the energy from every cell to the nearest active station."""
     try:
         instance = instance_io.loads(instance_json)
         active_cells = [s.cell for s in instance.active_stations()]

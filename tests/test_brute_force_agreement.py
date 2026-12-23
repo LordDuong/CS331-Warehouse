@@ -1,4 +1,4 @@
-"""Kiểm thử đồng thuận giữa CSP Base + pin và bộ duyệt vét cạn độc lập (MS08 §5, slow)."""
+"""Agreement tests between the CSP solvers and brute force."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.slow
 
 
 def _decode_assignment(instance: Instance, assignment: dict[Any, Any]) -> Schedule:
-    """Giải mã phép gán CSP thành lịch ``schedule[(r, j)] = (kind, task, station)``."""
+    """Convert a CSP assignment to a schedule."""
     schedule: Schedule = {
         (robot.id, slot): ("idle", None, None)
         for robot in instance.robots
@@ -29,7 +29,7 @@ def _decode_assignment(instance: Instance, assignment: dict[Any, Any]) -> Schedu
         r_id, slot, act = assignment[xvar(task.id)]
         assert isinstance(act, Activity)
         key = (r_id, slot)
-        assert key not in occupied, f"Xung đột C1 khi giải mã: {key}."
+        assert key not in occupied
         occupied.add(key)
         schedule[key] = (act.kind, act.task, act.station)
 
@@ -38,7 +38,7 @@ def _decode_assignment(instance: Instance, assignment: dict[Any, Any]) -> Schedu
             st = assignment[yvar(robot.id, slot)]
             if st is not None:
                 key = (robot.id, slot)
-                assert key not in occupied, f"Xung đột C3 khi giải mã: {key}."
+                assert key not in occupied
                 occupied.add(key)
                 schedule[key] = ("charge", None, st)
 
@@ -47,7 +47,6 @@ def _decode_assignment(instance: Instance, assignment: dict[Any, Any]) -> Schedu
 
 @pytest.mark.slow
 def test_brute_force_agreement_320_seeds_and_kind_coverage() -> None:
-    """Seeds 0..319: CSP (bt, bt_mrv, bt_mrv_fc) khớp 100% brute_force, không timeout, đủ 5 loại."""
     seen_kinds: set[str] = set()
     solved_count = 0
     infeasible_count = 0
@@ -61,7 +60,7 @@ def test_brute_force_agreement_320_seeds_and_kind_coverage() -> None:
             solved_count += 1
             assert bf_sched is not None
             bf_errors = check_schedule(inst, legs, bf_sched)
-            assert bf_errors == [], f"seed={seed}: lịch brute_force không hợp lệ: {bf_errors}"
+            assert bf_errors == [], f"seed={seed}"
             for kind, _task, _station in bf_sched.values():
                 seen_kinds.add(kind)
         else:
@@ -71,29 +70,20 @@ def test_brute_force_agreement_320_seeds_and_kind_coverage() -> None:
         csp = build_energy_csp(inst, legs)
         for method in METHODS:
             res = solve(csp, method, time_limit_s=10)
-            assert res.status != "timeout", f"seed={seed} ({method}): bị timeout."
-            assert res.status == bf_status, (
-                f"seed={seed} ({method}): lệch kết luận "
-                f"CSP={res.status} vs brute_force={bf_status}."
-            )
+            assert res.status != "timeout", f"seed={seed}, method={method}"
+            assert res.status == bf_status, f"seed={seed}, method={method}"
             if res.status == "solved":
                 sched = _decode_assignment(inst, res.assignment)
                 errors = check_schedule(inst, legs, sched)
-                assert errors == [], (
-                    f"seed={seed} ({method}): lời giải CSP không qua check_schedule: {errors}"
-                )
+                assert errors == [], f"seed={seed}, method={method}"
 
     assert solved_count > 0 and infeasible_count > 0
     expected_kinds = {"direct", "pre", "post", "charge", "idle"}
-    assert expected_kinds <= seen_kinds, (
-        f"Lời giải brute_force trên 320 seed chưa phủ đủ 5 loại hoạt động: "
-        f"thiếu {sorted(expected_kinds - seen_kinds)} (đã thấy {sorted(seen_kinds)})."
-    )
+    assert expected_kinds <= seen_kinds
 
 
 @pytest.mark.slow
 def test_brute_force_agreement_100_seeds_partial_check_false() -> None:
-    """Seeds 0..99: partial_check=False khớp 100% brute_force trên cả 3 phương pháp."""
     for seed in range(100):
         inst = small_energy_instance(seed)
         legs = build_leg_table(inst, "ucs")
@@ -110,14 +100,11 @@ def test_brute_force_agreement_100_seeds_partial_check_false() -> None:
             if res.status == "solved":
                 sched = _decode_assignment(inst, res.assignment)
                 errors = check_schedule(inst, legs, sched)
-                assert errors == [], (
-                    f"seed={seed} ({method}, partial_check=False): lỗi check_schedule: {errors}"
-                )
+                assert errors == [], f"seed={seed}, method={method}"
 
 
 @pytest.mark.slow
 def test_brute_force_agreement_100_seeds_drop_station() -> None:
-    """Seeds 0..99: drop_station=True khớp brute_force(drop_station=True) trên 3 phương pháp."""
     for seed in range(100):
         inst = small_energy_instance(seed)
         legs = build_leg_table(inst, "ucs")
@@ -137,6 +124,4 @@ def test_brute_force_agreement_100_seeds_drop_station() -> None:
             if res.status == "solved":
                 sched = _decode_assignment(inst, res.assignment)
                 errors = check_schedule(inst, legs, sched, drop_station=True)
-                assert errors == [], (
-                    f"seed={seed} ({method}, drop_station=True): lỗi check_schedule: {errors}"
-                )
+                assert errors == [], f"seed={seed}, method={method}"

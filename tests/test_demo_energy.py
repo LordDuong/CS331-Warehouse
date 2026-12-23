@@ -1,4 +1,4 @@
-"""Kiểm thử kịch bản demo Tab 2 Base + pin và các mốc ngưỡng trong warehouse/demo.py (MS09 §5)."""
+"""Tests for the Extended demo steps and thresholds."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ from warehouse.planner import diagnose, diagnose_detail, plan_energy
 
 
 def test_energy_default_loads_demo_instance() -> None:
-    """energy_default() nạp đúng data/assignment_energy.json độc lập với thư mục làm việc."""
     inst = energy_default()
     assert inst.name == "assignment_energy"
     assert inst.slots == (16, 12, 16)
@@ -24,7 +23,6 @@ def test_energy_default_loads_demo_instance() -> None:
 
 
 def test_energy_steps_and_checkpoints_metadata() -> None:
-    """ENERGY_STEPS gồm đủ 7 bước chuẩn và ENERGY_CHECKPOINTS gồm đủ 5 mốc ngưỡng."""
     assert [step.id for step in ENERGY_STEPS] == [
         "energy-1",
         "energy-2",
@@ -49,7 +47,6 @@ def test_energy_steps_and_checkpoints_metadata() -> None:
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("step", ENERGY_STEPS, ids=lambda s: s.id)
 def test_energy_steps_match_expectations_all_methods(step: DemoStep, method: str) -> None:
-    """Mọi bước trong ENERGY_STEPS khớp status/code/tasks/no_stations với cả 3 phương pháp CSP."""
     default = energy_default()
     snapshot = dumps(default)
 
@@ -73,7 +70,6 @@ def test_energy_steps_match_expectations_all_methods(step: DemoStep, method: str
 
 @pytest.mark.parametrize("checkpoint", ENERGY_CHECKPOINTS, ids=lambda c: c.id)
 def test_energy_checkpoints_match_bt_mrv_fc(checkpoint: DemoStep) -> None:
-    """Mọi mốc trong ENERGY_CHECKPOINTS khớp kết quả kỳ vọng với bt_mrv_fc."""
     default = energy_default()
     snapshot = dumps(default)
 
