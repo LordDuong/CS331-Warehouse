@@ -1,0 +1,40 @@
+{
+  "name": "cross_aisle_instance",
+  "grid": [
+    "............",
+    ".##.####.##.",
+    ".##.####.##.",
+    "......~.....",
+    ".##.##~#.##.",
+    ".##.##~#.##.",
+    "....~~......",
+    ".##.####.##.",
+    ".##.####.##.",
+    "............"
+  ],
+  "terrain": {
+    "#": "shelf",
+    ".": "normal",
+    "~": "slow"
+  },
+  "cost": {
+    "normal": 1,
+    "slow": 5
+  },
+  "depot": [9, 5],
+  "slots": [28, 18, 24],
+  "robots": [
+    {"id": "R1", "available": [1, 2, 3]},
+    {"id": "R2", "available": [1, 3]},
+    {"id": "R3", "available": [1, 2, 3]}
+  ],
+  "tasks": [
+    {"id": "A", "pickup": [0, 1], "eligible": ["R1", "R2", "R3"], "window": [1, 1], "after": []},
+    {"id": "B", "pickup": [3, 5], "eligible": ["R1", "R3"], "window": [1, 2], "after": []},
+    {"id": "C", "pickup": [6, 10], "eligible": ["R2", "R3"], "window": [1, 3], "after": []},
+    {"id": "D", "pickup": [0, 10], "eligible": ["R1", "R2"], "window": [1, 2], "after": []},
+    {"id": "E", "pickup": [3, 9], "eligible": ["R1", "R2", "R3"], "window": [1, 3], "after": ["B"]},
+    {"id": "F", "pickup": [6, 2], "eligible": ["R1", "R3"], "window": [2, 3], "after": []},
+    {"id": "G", "pickup": [3, 1], "eligible": ["R2"], "window": [2, 3], "after": ["A"]}
+  ]
+}

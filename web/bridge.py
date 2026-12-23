@@ -93,7 +93,7 @@ def _serialize_step(step: DemoStep, default_inst: Instance) -> dict[str, Any]:
 
 
 def demo_catalog() -> str:
-    """Trả về danh mục kịch bản demo Base (5 bước) và Base + pin (7 bước) dạng JSON (MS15 §4.2)."""
+    """Trả về danh mục kịch bản demo Base (6 bước) và Base + pin (7 bước) dạng JSON (MS15 §4.2)."""
     try:
         base_inst = base_default()
         energy_inst = energy_default()

@@ -84,7 +84,7 @@ def test_extracted_bundle_runs_isolated_like_pyodide(tmp_path: Path) -> None:
         "import bridge; "
         "cat = json.loads(bridge.demo_catalog()); "
         "assert cat['ok'] is True; "
-        "assert len(cat['base']['steps']) == 5; "
+        "assert len(cat['base']['steps']) == 6; "
         "assert len(cat['energy']['steps']) == 7; "
         "p = json.loads(bridge.plan(json.dumps(cat['energy']['instance']), "
         "'energy', 'astar', 'bt_mrv_fc', 10.0)); "

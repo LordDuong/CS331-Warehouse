@@ -8,7 +8,7 @@ from tests.base_checks import assert_valid_base_plan
 from warehouse.csp import METHODS
 from warehouse.demo import BASE_STEPS, DemoStep, base_default
 from warehouse.instance_io import dumps
-from warehouse.planner import plan_base
+from warehouse.planner import plan_base, round_trip_table
 
 
 def test_base_default_loads_demo_instance() -> None:
@@ -22,8 +22,15 @@ def test_base_default_loads_demo_instance() -> None:
 
 
 def test_base_steps_ids_and_metadata() -> None:
-    """BASE_STEPS chứa đủ 5 bước demo Base chuẩn theo đúng thứ tự."""
-    assert [step.id for step in BASE_STEPS] == ["base-1", "base-2", "base-3", "base-4a", "base-4b"]
+    """BASE_STEPS chứa đủ 5 bước demo Base chuẩn và bước nạp kho thứ hai theo đúng thứ tự."""
+    assert [step.id for step in BASE_STEPS] == [
+        "base-1",
+        "base-2",
+        "base-3",
+        "base-4a",
+        "base-4b",
+        "base-5",
+    ]
     for step in BASE_STEPS:
         assert step.title
         assert step.note
@@ -64,3 +71,15 @@ def test_base_4a_r1_has_no_task_in_slot_2(method: str) -> None:
     assert r1_slot2[0].activity == "idle"
     assert r1_slot2[0].task_id is None
     assert r1_slot2[0].mode == "none"
+
+
+def test_base_5_loads_a_different_map_with_expected_round_trips() -> None:
+    """Bước base-5 thay cả kho: bản đồ khác kho mặc định, thời gian đi-về đúng như đã tính."""
+    default = base_default()
+    inst = next(step for step in BASE_STEPS if step.id == "base-5").apply(default)
+    assert (len(inst.grid), len(inst.grid[0])) == (10, 12)
+    assert inst.grid != default.grid
+
+    plan = plan_base(inst, algo="astar", method="bt_mrv_fc")
+    trips = {row["task"]: row["round_trip"] for row in round_trip_table(inst, plan.legs)}
+    assert trips == {"A": 26, "B": 20, "C": 16, "D": 28, "E": 20, "F": 12, "G": 20}

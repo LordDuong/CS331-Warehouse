@@ -60,6 +60,11 @@ def _apply_shelf_6_6(instance: Instance) -> Instance:
     return with_cell(instance, (6, 6), "#")
 
 
+def _load_cross_aisle(_instance: Instance) -> Instance:
+    """Thay cả kho bằng bản đồ thứ hai ``data/cross_aisle_instance.json`` (3 robot, 7 task)."""
+    return load(_DATA_DIR / "cross_aisle_instance.json")
+
+
 BASE_STEPS: tuple[DemoStep, ...] = (
     DemoStep(
         id="base-1",
@@ -115,6 +120,17 @@ BASE_STEPS: tuple[DemoStep, ...] = (
             "A shelf at (6, 6) forces a longer route to A (its round trip grows from 16 to 20 "
             "minutes "
             "> 16 minutes of Slot 1); D keeps its 16 minutes, so only task A has an empty domain."
+        ),
+    ),
+    DemoStep(
+        id="base-5",
+        title="New map: 10×12 warehouse, 3 robots, 7 tasks",
+        apply=_load_cross_aisle,
+        expect_status="solved",
+        note=(
+            "Loads a different warehouse: shelf blocks with cross aisles and a slow lane in the "
+            "middle. R2 is off in Slot 2, E comes after B and G comes after A. A* takes the "
+            "side aisles around the slow cells, and all 7 tasks fit in the 3 slots."
         ),
     ),
 )

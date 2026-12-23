@@ -152,11 +152,11 @@ def test_every_public_bridge_function_returns_valid_json_with_ok() -> None:
         assert isinstance(parsed["error"], str) and parsed["error"]
 
 
-def test_demo_catalog_contains_5_base_and_7_energy_steps() -> None:
-    """``demo_catalog`` trả về đúng 5 bước Base và 7 bước Base + pin hợp lệ."""
+def test_demo_catalog_contains_6_base_and_7_energy_steps() -> None:
+    """``demo_catalog`` trả về đúng 6 bước Base và 7 bước Base + pin hợp lệ."""
     data = json.loads(bridge.demo_catalog())
     assert data["ok"] is True
-    assert len(data["base"]["steps"]) == 5 == len(BASE_STEPS)
+    assert len(data["base"]["steps"]) == 6 == len(BASE_STEPS)
     assert len(data["energy"]["steps"]) == 7 == len(ENERGY_STEPS)
 
     for section in ("base", "energy"):
@@ -178,7 +178,7 @@ def test_demo_catalog_contains_5_base_and_7_energy_steps() -> None:
 
 @pytest.mark.parametrize("method", ["bt", "bt_mrv", "bt_mrv_fc"])
 def test_plan_reproduces_all_base_demo_steps_and_invariants(method: str) -> None:
-    """``plan`` tái lập đúng kỳ vọng của 5 bước Base với cả 3 phương pháp CSP và bất biến events."""
+    """``plan`` tái lập đúng kỳ vọng của 6 bước Base với cả 3 phương pháp CSP và bất biến events."""
     catalog = json.loads(bridge.demo_catalog())
     for step in catalog["base"]["steps"]:
         inst_json = json.dumps(step["instance"], ensure_ascii=False)
