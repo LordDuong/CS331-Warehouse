@@ -7,6 +7,7 @@
 import { RobotAnimator } from "./anim.js";
 import {
   buildTaskColorMap,
+  renderGanttChart,
   renderRobotOverlay,
   renderWarehouseGrid,
   updateChartPlayhead,
@@ -198,6 +199,88 @@ export class WarehouseWorkspace {
       ? "Extended — Planning with batteries and charging stations"
       : "Standard — Path search and CSP scheduling";
 
+    // Các bảng sửa slot / robot / (pin, trạm) / task, dùng chung cho cả hai view
+    const editorCardsHtml = `
+          <div class="sub-card">
+            <div class="sub-card-head">
+              <h4><span data-explain="slot">Slot lengths</span> (min)</h4>
+              <div style="display:flex; gap:6px;">
+                <button id="${this._id("btn-add-slot")}" type="button" class="btn btn-xs">+ Add slot</button>
+                <button id="${this._id("btn-del-slot")}" type="button" class="btn btn-xs">− Remove last</button>
+              </div>
+            </div>
+            <div id="${this._id("slots-editor")}" class="slots-strip"></div>
+          </div>
+
+          <div class="sub-card">
+            <div class="sub-card-head">
+              <h4>Robots</h4>
+              <button id="${this._id("btn-add-robot")}" type="button" class="btn btn-xs">+ Add robot</button>
+            </div>
+            ${
+              isEnergy
+                ? `<div class="energy-params-row">
+                     <label class="inline-field">Shared <span data-explain="b_max">B_max</span> (and <span data-explain="b0">b₀</span>):
+                       <input id="energy-bmax-all" type="number" min="1" value="26">
+                     </label>
+                     <button id="energy-btn-bmax-all" type="button" class="btn btn-xs">Apply to all robots</button>
+                   </div>`
+                : ""
+            }
+            <div id="${this._id("robots-editor")}" class="data-table-wrap"></div>
+          </div>
+
+          ${
+            isEnergy
+              ? `<div class="sub-card">
+                   <div class="sub-card-head">
+                     <h4><span data-explain="battery">Battery settings</span> &amp; <span data-explain="station">charging stations</span></h4>
+                   </div>
+                   <div class="energy-params-row">
+                     <label class="inline-field"><span data-explain="rho">Charging rate ρ</span>: <input id="energy-input-rho" type="number" min="1" value="1"></label>
+                     <label class="inline-field"><span data-explain="mu">Reserve μ</span>: <input id="energy-input-mu" type="number" min="0" value="0"></label>
+                     <label class="inline-field"><input id="energy-input-refill" type="checkbox"> <span data-explain="refill">Refill (back to B_max at the start of each slot)</span></label>
+                   </div>
+                   <div id="energy-stations-editor" class="data-table-wrap"></div>
+                 </div>`
+              : ""
+          }
+
+          <div class="sub-card">
+            <div class="sub-card-head">
+              <h4>Tasks (use the Task tool on the map to add or select)</h4>
+            </div>
+            <div id="${this._id("tasks-editor")}" class="data-table-wrap"></div>
+          </div>
+    `;
+
+    // Tab Standard: Gantt nằm cạnh bản đồ, các bảng sửa nằm trong popup.
+    // Tab Extended: các bảng sửa vẫn nằm cạnh bản đồ.
+    const rightColumnHtml = isEnergy
+      ? `<div class="card side-tables">${editorCardsHtml}</div>`
+      : `<div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Gantt chart</h3>
+            <button id="${this._id("btn-open-editor")}" type="button" class="btn btn-primary btn-sm" aria-haspopup="dialog">✎ Edit slots, robots &amp; tasks</button>
+          </div>
+          <div id="${this._id("gantt-chart")}" class="chart-box">
+            <p class="muted">No planning result yet.</p>
+          </div>
+        </div>
+
+        <div id="${this._id("editor-modal")}" class="editor-modal hidden">
+          <div class="editor-modal-panel" role="dialog" aria-modal="true" aria-labelledby="${this._id("editor-title")}" tabindex="-1">
+            <div class="editor-modal-head">
+              <h3 id="${this._id("editor-title")}" class="card-title">Edit slots, robots &amp; tasks</h3>
+              <button id="${this._id("btn-close-editor")}" type="button" class="btn btn-sm">✕ Close</button>
+            </div>
+            <div class="editor-modal-body side-tables">${editorCardsHtml}</div>
+            <div class="editor-modal-foot">
+              <div id="${this._id("editor-validation")}" class="validation-box validation-ok" role="status">✓ Warehouse data is valid.</div>
+            </div>
+          </div>
+        </div>`;
+
     this.container.innerHTML = `
       <div class="card">
         <div class="card-header">
@@ -293,59 +376,7 @@ export class WarehouseWorkspace {
           <div id="${this._id("io-error")}" class="alert alert-error hidden" style="margin-top:8px;"></div>
         </div>
 
-        <div class="card side-tables">
-          <div class="sub-card">
-            <div class="sub-card-head">
-              <h4><span data-explain="slot">Slot lengths</span> (min)</h4>
-              <div style="display:flex; gap:6px;">
-                <button id="${this._id("btn-add-slot")}" type="button" class="btn btn-xs">+ Add slot</button>
-                <button id="${this._id("btn-del-slot")}" type="button" class="btn btn-xs">− Remove last</button>
-              </div>
-            </div>
-            <div id="${this._id("slots-editor")}" class="slots-strip"></div>
-          </div>
-
-          <div class="sub-card">
-            <div class="sub-card-head">
-              <h4>Robots</h4>
-              <button id="${this._id("btn-add-robot")}" type="button" class="btn btn-xs">+ Add robot</button>
-            </div>
-            ${
-              isEnergy
-                ? `<div class="energy-params-row">
-                     <label class="inline-field">Shared <span data-explain="b_max">B_max</span> (and <span data-explain="b0">b₀</span>):
-                       <input id="energy-bmax-all" type="number" min="1" value="26">
-                     </label>
-                     <button id="energy-btn-bmax-all" type="button" class="btn btn-xs">Apply to all robots</button>
-                   </div>`
-                : ""
-            }
-            <div id="${this._id("robots-editor")}" class="data-table-wrap"></div>
-          </div>
-
-          ${
-            isEnergy
-              ? `<div class="sub-card">
-                   <div class="sub-card-head">
-                     <h4><span data-explain="battery">Battery settings</span> &amp; <span data-explain="station">charging stations</span></h4>
-                   </div>
-                   <div class="energy-params-row">
-                     <label class="inline-field"><span data-explain="rho">Charging rate ρ</span>: <input id="energy-input-rho" type="number" min="1" value="1"></label>
-                     <label class="inline-field"><span data-explain="mu">Reserve μ</span>: <input id="energy-input-mu" type="number" min="0" value="0"></label>
-                     <label class="inline-field"><input id="energy-input-refill" type="checkbox"> <span data-explain="refill">Refill (back to B_max at the start of each slot)</span></label>
-                   </div>
-                   <div id="energy-stations-editor" class="data-table-wrap"></div>
-                 </div>`
-              : ""
-          }
-
-          <div class="sub-card">
-            <div class="sub-card-head">
-              <h4>Tasks (use the Task tool on the map to add or select)</h4>
-            </div>
-            <div id="${this._id("tasks-editor")}" class="data-table-wrap"></div>
-          </div>
-        </div>
+        ${rightColumnHtml}
       </div>
 
       <div id="${this._id("results-root")}"></div>
@@ -536,6 +567,10 @@ export class WarehouseWorkspace {
     this._el("btn-del-slot").addEventListener("click", () => this._removeLastSlot());
     this._el("btn-add-robot").addEventListener("click", () => this._addRobot());
 
+    if (this.mode === "base") {
+      this._bindEditorModal();
+    }
+
     // Thông số pin (View 2)
     if (this.mode === "energy") {
       this.container.querySelector("#energy-btn-bmax-all").addEventListener("click", () => {
@@ -583,6 +618,62 @@ export class WarehouseWorkspace {
         this._runEnergyPathCompare();
       });
     }
+  }
+
+  // ---------- Popup sửa slot / robot / task (tab Standard) ----------
+
+  _bindEditorModal() {
+    const modal = this._el("editor-modal");
+    this._el("btn-open-editor").addEventListener("click", () => this._openEditorModal());
+    this._el("btn-close-editor").addEventListener("click", () => this._closeEditorModal());
+    // Chỉ đóng khi nhấn chuột xuống đúng nền mờ, không đóng khi kéo chọn chữ ra ngoài khung
+    modal.addEventListener("mousedown", (ev) => {
+      if (ev.target === modal) {
+        ev.preventDefault();
+        this._closeEditorModal();
+      }
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (modal.classList.contains("hidden")) return;
+      // Ngăn kéo thuật ngữ mở đè lên popup: để Esc đóng ngăn kéo trước
+      const drawer = document.getElementById("glossary-drawer");
+      if (drawer && !drawer.classList.contains("hidden")) return;
+      if (ev.key === "Escape") {
+        this._closeEditorModal();
+      } else if (ev.key === "Tab") {
+        this._keepFocusInModal(ev, modal);
+      }
+    });
+  }
+
+  _keepFocusInModal(ev, modal) {
+    const items = [...modal.querySelectorAll("button:not(:disabled), input:not(:disabled)")];
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    const outside = !modal.contains(active);
+    if (ev.shiftKey && (outside || active === first)) {
+      ev.preventDefault();
+      last.focus();
+    } else if (!ev.shiftKey && (outside || active === last)) {
+      ev.preventDefault();
+      first.focus();
+    }
+  }
+
+  _openEditorModal() {
+    const modal = this._el("editor-modal");
+    modal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    modal.querySelector(".editor-modal-panel").focus();
+    const selected = modal.querySelector("tr.row-selected");
+    if (selected) selected.scrollIntoView({ block: "nearest" });
+  }
+
+  _closeEditorModal() {
+    this._el("editor-modal").classList.add("hidden");
+    document.body.classList.remove("modal-open");
+    this._el("btn-open-editor").focus();
   }
 
   initFromCatalog(section) {
@@ -781,6 +872,8 @@ export class WarehouseWorkspace {
         this.selectedTaskId = existing.id;
         this._renderGrid();
         this._renderTasksTable();
+        // Bảng task ở tab Standard nằm trong popup: mở ra để thấy dòng vừa chọn
+        if (this.mode === "base") this._openEditorModal();
         return;
       }
       const newId = nextFreeTaskId(inst);
@@ -1542,16 +1635,12 @@ export class WarehouseWorkspace {
   _setValidationState(ok, message = "") {
     this.valid = ok;
     this.validationError = message;
-    const box = this._el("validation-box");
-    const planBtn = this._el("btn-plan");
-    if (ok) {
-      box.className = "validation-box validation-ok";
-      box.textContent = "✓ Warehouse data is valid.";
-      planBtn.disabled = false;
-    } else {
-      box.className = "validation-box validation-err";
-      box.textContent = message;
-      planBtn.disabled = true;
+    this._el("btn-plan").disabled = !ok;
+    // Popup sửa dữ liệu (tab Standard) che hộp kiểm hợp lệ ở dưới bản đồ nên có bản sao riêng
+    for (const box of [this._el("validation-box"), this._el("editor-validation")]) {
+      if (!box) continue;
+      box.className = `validation-box ${ok ? "validation-ok" : "validation-err"}`;
+      box.textContent = ok ? "✓ Warehouse data is valid." : message;
     }
   }
 
@@ -1633,6 +1722,9 @@ export class WarehouseWorkspace {
       this._renderGrid();
       this._renderTasksTable();
       renderResultsSection(this._el("results-root"), this.mode, this.instance, res, algo);
+      if (this.mode === "base") {
+        renderGanttChart(this._el("gantt-chart"), this.instance, res, this.mode);
+      }
       this.animator.setPlan(this.instance, res);
       return res;
     } catch (err) {

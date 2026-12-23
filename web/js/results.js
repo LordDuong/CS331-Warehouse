@@ -384,18 +384,21 @@ export function renderResultsSection(rootEl, mode, instance, plan, _selectedAlgo
     card.appendChild(expBox);
   }
 
-  // 5. Biểu đồ Gantt + (Kiểm tra 6 tiêu chí ở Base | Biểu đồ pin ở Energy)
+  // 5. Kiểm tra 6 tiêu chí ở Base (Gantt của Base nằm cạnh bản đồ, do editor.js vẽ) |
+  //    Biểu đồ Gantt + biểu đồ pin ở Energy
   const chartsRow = document.createElement("div");
-  chartsRow.className = "results-two-col";
+  chartsRow.className = mode === "base" ? "results-one-col" : "results-two-col";
 
-  const ganttWrap = document.createElement("div");
-  ganttWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Gantt chart</h4>';
-  const ganttBox = document.createElement("div");
-  ganttBox.className = "chart-box";
-  ganttBox.id = `${mode}-gantt-chart`;
-  renderGanttChart(ganttBox, instance, plan, mode);
-  ganttWrap.appendChild(ganttBox);
-  chartsRow.appendChild(ganttWrap);
+  if (mode === "energy") {
+    const ganttWrap = document.createElement("div");
+    ganttWrap.innerHTML = '<h4 style="margin: 0 0 8px;">Gantt chart</h4>';
+    const ganttBox = document.createElement("div");
+    ganttBox.className = "chart-box";
+    ganttBox.id = `${mode}-gantt-chart`;
+    renderGanttChart(ganttBox, instance, plan, mode);
+    ganttWrap.appendChild(ganttBox);
+    chartsRow.appendChild(ganttWrap);
+  }
 
   const rightChartWrap = document.createElement("div");
   if (mode === "base") {
